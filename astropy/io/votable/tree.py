@@ -1973,7 +1973,7 @@ class ParamRef(SimpleElement, _UtypeProperty, _UcdProperty):
 
     def get_ref(self):
         """
-        Lookup the :class:`Param` instance that this :class:``PARAMref``
+        Lookup the :class:`Param` instance that this class:``PARAMref``
         references.
         """
         for param in self._table._votable.iter_fields_and_params():
@@ -3027,11 +3027,7 @@ class Table(Element, _IDProperty, _NameProperty, _UcdProperty,
             column = table[colname]
             new_table.fields.append(Field.from_table_column(votable, column))
 
-        if table.mask is None:
-            new_table.array = ma.array(np.asarray(table))
-        else:
-            new_table.array = ma.array(np.asarray(table),
-                                       mask=np.asarray(table.mask))
+        new_table.array = ma.array(np.asarray(table), mask=table.mask)
 
         return new_table
 
