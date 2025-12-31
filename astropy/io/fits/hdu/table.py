@@ -90,6 +90,7 @@ class _TableLikeHDU(_ValidHDU):
 
             If these columns have data arrays attached that data may be used in
             initializing the new table.  Otherwise the input columns will be
+
             used as a template for a new table with the requested number of
             rows.
 
@@ -251,11 +252,6 @@ class _TableBaseHDU(ExtensionHDU, _TableLikeHDU):
         Name to be populated in ``EXTNAME`` keyword.
     uint : bool, optional
         Set to `True` if the table contains unsigned integer columns.
-    ver : int > 0 or None, optional
-        The ver of the HDU, will be the value of the keyword ``EXTVER``.
-        If not given or None, it defaults to the value of the ``EXTVER``
-        card of the ``header`` or 1.
-        (default: None)
     character_as_bytes : bool
         Whether to return bytes for string columns. By default this is `False`
         and (unicode) strings are returned, but this does not respect memory
@@ -272,11 +268,13 @@ class _TableBaseHDU(ExtensionHDU, _TableLikeHDU):
     which perform their own heap maintenance.
     """
 
-    def __init__(self, data=None, header=None, name=None, uint=False, ver=None,
+    def __init__(self, data=None, header=None, name=None, uint=False,
                  character_as_bytes=False):
 
-        super().__init__(data=data, header=header, name=name, ver=ver)
+        super().__init__(data=data, header=header, name=name)
 
+        if header is not None and not isinstance(header, Header):
+            raise ValueError('header must be a Header object.')
         self._uint = uint
         self._character_as_bytes = character_as_bytes
 
@@ -371,8 +369,6 @@ class _TableBaseHDU(ExtensionHDU, _TableLikeHDU):
         # created, or that it overrides the existing EXTNAME if different
         if name:
             self.name = name
-        if ver is not None:
-            self.ver = ver
 
     @classmethod
     def match_header(cls, header):
@@ -713,11 +709,6 @@ class TableHDU(_TableBaseHDU):
         Header to be used.
     name : str
         Name to be populated in ``EXTNAME`` keyword.
-    ver : int > 0 or None, optional
-        The ver of the HDU, will be the value of the keyword ``EXTVER``.
-        If not given or None, it defaults to the value of the ``EXTVER``
-        card of the ``header`` or 1.
-        (default: None)
     character_as_bytes : bool
         Whether to return bytes for string columns. By default this is `False`
         and (unicode) strings are returned, but this does not respect memory
@@ -734,8 +725,8 @@ class TableHDU(_TableBaseHDU):
     __format_RE = re.compile(
         r'(?P<code>[ADEFIJ])(?P<width>\d+)(?:\.(?P<prec>\d+))?')
 
-    def __init__(self, data=None, header=None, name=None, ver=None, character_as_bytes=False):
-        super().__init__(data, header, name=name, ver=ver, character_as_bytes=character_as_bytes)
+    def __init__(self, data=None, header=None, name=None, character_as_bytes=False):
+        super().__init__(data, header, name=name, character_as_bytes=character_as_bytes)
 
     @classmethod
     def match_header(cls, header):
@@ -829,11 +820,6 @@ class BinTableHDU(_TableBaseHDU):
         Name to be populated in ``EXTNAME`` keyword.
     uint : bool, optional
         Set to `True` if the table contains unsigned integer columns.
-    ver : int > 0 or None, optional
-        The ver of the HDU, will be the value of the keyword ``EXTVER``.
-        If not given or None, it defaults to the value of the ``EXTVER``
-        card of the ``header`` or 1.
-        (default: None)
     character_as_bytes : bool
         Whether to return bytes for string columns. By default this is `False`
         and (unicode) strings are returned, but this does not respect memory
@@ -844,7 +830,7 @@ class BinTableHDU(_TableBaseHDU):
     _extension = 'BINTABLE'
     _ext_comment = 'binary table extension'
 
-    def __init__(self, data=None, header=None, name=None, uint=False, ver=None,
+    def __init__(self, data=None, header=None, name=None, uint=False,
                  character_as_bytes=False):
         from astropy.table import Table
         if isinstance(data, Table):
@@ -855,7 +841,7 @@ class BinTableHDU(_TableBaseHDU):
             data = hdu.data
             header = hdu.header
 
-        super().__init__(data, header, name=name, uint=uint, ver=ver,
+        super().__init__(data, header, name=name, uint=uint,
                          character_as_bytes=character_as_bytes)
 
     @classmethod
