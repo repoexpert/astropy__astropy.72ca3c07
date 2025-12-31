@@ -2830,21 +2830,18 @@ reduce these to 2 dimensions using the naxis kwarg.
         self._naxis = _naxis
 
     def printwcs(self):
-        print(repr(self))
+        print("WCS Keywords\n")
+        print("Number of WCS axes: {0!r}".format(self.naxis))
+        sfmt = ': ' + "".join(["{"+"{0}".format(i)+"!r}  " for i in range(self.naxis)])
 
-    def __repr__(self):
-        '''
-        Return a short description. Simply porting the behavior from
-        the `printwcs()` method.
-        '''
-        description = ["WCS Keywords\n",
-                       f"Number of WCS axes: {self.naxis!r}"]
-        sfmt = ' : ' + "".join(["{"+f"{i}"+"!r}  " for i in range(self.naxis)])
+        s = 'CTYPE ' + sfmt
+        print(s.format(*self.wcs.ctype))
 
-        keywords = ['CTYPE', 'CRVAL', 'CRPIX']
-        values = [self.wcs.ctype, self.wcs.crval, self.wcs.crpix]
-        for keyword, value in zip(keywords, values):
-            description.append(keyword+sfmt.format(*value))
+        s = 'CRVAL ' + sfmt
+        print(s.format(*self.wcs.crval))
+
+        s = 'CRPIX ' + sfmt
+        print(s.format(*self.wcs.crpix))
 
         if hasattr(self.wcs, 'pc'):
             for i in range(self.naxis):
@@ -2852,19 +2849,18 @@ reduce these to 2 dimensions using the naxis kwarg.
                 for j in range(self.naxis):
                     s += ''.join(['PC', str(i+1), '_', str(j+1), ' '])
                 s += sfmt
-                description.append(s.format(*self.wcs.pc[i]))
-            s = 'CDELT' + sfmt
-            description.append(s.format(*self.wcs.cdelt))
+                print(s.format(*self.wcs.pc[i]))
+            s = 'CDELT ' + sfmt
+            print(s.format(*self.wcs.cdelt))
         elif hasattr(self.wcs, 'cd'):
             for i in range(self.naxis):
                 s = ''
                 for j in range(self.naxis):
                     s += "".join(['CD', str(i+1), '_', str(j+1), ' '])
                 s += sfmt
-                description.append(s.format(*self.wcs.cd[i]))
+                print(s.format(*self.wcs.cd[i]))
 
-        description.append(f"NAXIS : {'  '.join(map(str, self._naxis))}")
-        return '\n'.join(description)
+        print('NAXIS    : {0!r} {1!r}'.format(self._naxis1, self._naxis2))
 
     def get_axis_types(self):
         """
