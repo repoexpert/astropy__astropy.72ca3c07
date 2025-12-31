@@ -97,8 +97,25 @@ class Fits(generic.Generic):
                 cls._to_decomposed_alternative)
 
     @classmethod
-    def _parse_unit(cls, unit, detailed_exception=True):
-        cls._validate_unit(unit)
+    def _parse_unit(cls, s, loc, toks):
+        from astropy.extern import pyparsing as p
+
+        unit = toks[0]
+        if unit not in cls._units:
+            if cls.detailed_exception:
+                raise ValueError(
+                    "Unit '{}' not supported by the FITS standard. {}".format(
+                        unit, utils.did_you_mean_units(
+                            unit, cls._units, cls._deprecated_units,
+                            cls._to_decomposed_alternative)))
+            else:
+                raise ValueError()
+
+        if unit in cls._deprecated_units:
+            utils.unit_deprecation_warning(
+                unit, cls._units[unit], 'FITS',
+                cls._to_decomposed_alternative)
+
         return cls._units[unit]
 
     @classmethod
