@@ -2386,7 +2386,7 @@ class Table:
         if name not in self.colnames:
             raise ValueError(f'column name {name} is not in the table')
 
-        if self[name].info.indices:
+        if self[name].indices:
             raise ValueError('cannot replace a table index column')
 
         col = self._convert_data_to_col(col, name=name, copy=copy)
