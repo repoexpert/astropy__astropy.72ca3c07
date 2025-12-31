@@ -846,11 +846,12 @@ reduce these to 2 dimensions using the naxis kwarg.
             return (tables.get(1), tables.get(2))
 
     def _read_d2im_old_format(self, header, fobj, axiscorr):
-        warnings.warn(
-            "The use of ``AXISCORR`` for D2IM correction has been deprecated."
-            "`~astropy.wcs` will read in files with ``AXISCORR`` but ``to_fits()`` will write "
-            "out files without it.",
-            AstropyDeprecationWarning)
+        warnings.warn("The use of ``AXISCORR`` for D2IM correction has been deprecated."
+                      "The new style of this correction is described at"
+                      ""
+                      "PyWCS will read in files with ``AXISCORR`` but to_fits() will write"
+                      "out files in the new style",
+                      AstropyDeprecationWarning)
         cpdis = [None, None]
         crpix = [0., 0.]
         crval = [0., 0.]
@@ -1964,7 +1965,7 @@ reduce these to 2 dimensions using the naxis kwarg.
                for HST and possibly instruments, it is recommended
                to set ``adaptive`` = `False`. The only danger in
                getting this setting wrong will be a performance
-               penalty.
+-              penalty.
 
             .. note::
                When ``detect_divergence`` is `True`,
@@ -2287,11 +2288,8 @@ reduce these to 2 dimensions using the naxis kwarg.
         return self._array_converter(self._pix2foc, None, *args)
     pix2foc.__doc__ = """
         Convert pixel coordinates to focal plane coordinates using the
-        `SIP`_ polynomial distortion convention and `distortion
-        paper`_ table-lookup correction.
-
-        The output is in absolute pixel coordinates, not relative to
-        ``CRPIX``.
+        `SIP`_ polynomial distortion convention and `Paper IV`_
+        table-lookup distortion correction.
 
         Parameters
         ----------
@@ -2317,10 +2315,7 @@ reduce these to 2 dimensions using the naxis kwarg.
         return self._array_converter(self._p4_pix2foc, None, *args)
     p4_pix2foc.__doc__ = """
         Convert pixel coordinates to focal plane coordinates using
-        `distortion paper`_ table-lookup correction.
-
-        The output is in absolute pixel coordinates, not relative to
-        ``CRPIX``.
+        `Paper IV`_ table-lookup distortion correction.
 
         Parameters
         ----------
@@ -2346,10 +2341,7 @@ reduce these to 2 dimensions using the naxis kwarg.
         return self._array_converter(self._det2im, None, *args)
     det2im.__doc__ = """
         Convert detector coordinates to image plane coordinates using
-        `distortion paper`_ table-lookup correction.
-
-        The output is in absolute pixel coordinates, not relative to
-        ``CRPIX``.
+        `Paper IV`_ table-lookup distortion correction.
 
         Parameters
         ----------
@@ -2384,11 +2376,9 @@ reduce these to 2 dimensions using the naxis kwarg.
         Convert pixel coordinates to focal plane coordinates using the
         `SIP`_ polynomial distortion convention.
 
-        The output is in pixel coordinates, relative to ``CRPIX``.
-
-        FITS WCS `distortion paper`_ table lookup correction is not
-        applied, even if that information existed in the FITS file
-        that initialized this :class:`~astropy.wcs.WCS` object.  To
+        `Paper IV`_ table lookup distortion correction is not applied,
+        even if that information existed in the FITS file that
+        initialized this :class:`~astropy.wcs.WCS` object.  To
         correct for that, use `~astropy.wcs.WCS.pix2foc` or
         `~astropy.wcs.WCS.p4_pix2foc`.
 
