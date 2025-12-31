@@ -147,7 +147,7 @@ def _is_inside(path, parent_path):
 @contextlib.contextmanager
 def get_readable_fileobj(name_or_obj, encoding=None, cache=False,
                          show_progress=True, remote_timeout=None,
-                         sources=None, http_headers=None):
+                         sources=None):
     """Yield a readable, seekable file-like object from a file or URL.
 
     This supports passing filenames, URLs, and readable file-like objects,
@@ -211,13 +211,6 @@ def get_readable_fileobj(name_or_obj, encoding=None, cache=False,
         long waits for a primary server that is known to be inaccessible
         at the moment.
 
-    http_headers : dict or None
-        HTTP request headers to pass into ``urlopen`` if needed. (These headers
-        are ignored if the protocol for the ``name_or_obj``/``sources`` entry
-        is not a remote HTTP URL.) In the default case (None), the headers are
-        ``User-Agent: some_value`` and ``Accept: */*``, where ``some_value``
-        is set by ``astropy.utils.data.conf.default_http_user_agent``.
-
     Returns
     -------
     file : readable file-like object
@@ -247,8 +240,7 @@ def get_readable_fileobj(name_or_obj, encoding=None, cache=False,
         if is_url:
             name_or_obj = download_file(
                 name_or_obj, cache=cache, show_progress=show_progress,
-                timeout=remote_timeout, sources=sources,
-                http_headers=http_headers)
+                timeout=remote_timeout, sources=sources)
         fileobj = io.FileIO(name_or_obj, 'r')
         if is_url and not cache:
             delete_fds.append(fileobj)
@@ -1026,7 +1018,7 @@ class _FTPTLSHandler(urllib.request.FTPHandler):
 
 def _download_file_from_source(source_url, show_progress=True, timeout=None,
                                remote_url=None, cache=False, pkgname='astropy',
-                               http_headers=None, ftp_tls=None):
+                               ftp_tls=None):
     from astropy.utils.console import ProgressBarOrSpinner
 
     if timeout == 0:
@@ -1045,8 +1037,6 @@ def _download_file_from_source(source_url, show_progress=True, timeout=None,
 
     if remote_url is None:
         remote_url = source_url
-    if http_headers is None:
-        http_headers = {}
 
     if ftp_tls is None and urllib.parse.urlparse(remote_url).scheme == "ftp":
         try:
@@ -1056,7 +1046,6 @@ def _download_file_from_source(source_url, show_progress=True, timeout=None,
                                               remote_url=remote_url,
                                               cache=cache,
                                               pkgname=pkgname,
-                                              http_headers=http_headers,
                                               ftp_tls=False)
         except urllib.error.URLError as e:
             # e.reason might not be a string, e.g. socket.gaierror
@@ -1069,8 +1058,7 @@ def _download_file_from_source(source_url, show_progress=True, timeout=None,
     else:
         urlopener = urllib.request.build_opener()
 
-    req = urllib.request.Request(source_url, headers=http_headers)
-    with urlopener.open(req, timeout=timeout) as remote:
+    with urllib.request.urlopen(source_url, timeout=timeout) as remote:
         info = remote.info()
         try:
             size = int(info['Content-Length'])
@@ -1124,7 +1112,7 @@ def _download_file_from_source(source_url, show_progress=True, timeout=None,
 
 
 def download_file(remote_url, cache=False, show_progress=True, timeout=None,
-                  sources=None, pkgname='astropy', http_headers=None):
+                  sources=None, pkgname='astropy'):
     """Downloads a URL and optionally caches the result.
 
     It returns the filename of a file containing the URL's contents.
@@ -1179,13 +1167,6 @@ def download_file(remote_url, cache=False, show_progress=True, timeout=None,
         ``pkgname='astropy'`` the default cache location is
         ``~/.astropy/cache``.
 
-    http_headers : dict or None
-        HTTP request headers to pass into ``urlopen`` if needed. (These headers
-        are ignored if the protocol for the ``name_or_obj``/``sources`` entry
-        is not a remote HTTP URL.) In the default case (None), the headers are
-        ``User-Agent: some_value`` and ``Accept: */*``, where ``some_value``
-        is set by ``astropy.utils.data.conf.default_http_user_agent``.
-
     Returns
     -------
     local_path : str
@@ -1209,9 +1190,6 @@ def download_file(remote_url, cache=False, show_progress=True, timeout=None,
         timeout = conf.remote_timeout
     if sources is None:
         sources = [remote_url]
-    if http_headers is None:
-        http_headers = {'User-Agent': conf.default_http_user_agent,
-                        'Accept': '*/*'}
 
     missing_cache = ""
 
@@ -1247,8 +1225,7 @@ def download_file(remote_url, cache=False, show_progress=True, timeout=None,
                     show_progress=show_progress,
                     cache=cache,
                     remote_url=remote_url,
-                    pkgname=pkgname,
-                    http_headers=http_headers)
+                    pkgname=pkgname)
             # Success!
             break
 
