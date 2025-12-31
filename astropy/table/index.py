@@ -653,27 +653,6 @@ def get_index(table, table_copy=None, names=None):
     return None
 
 
-def get_index_by_names(table, names):
-    '''
-    Returns an index in ``table`` corresponding to the ``names`` columns or None
-    if no such index exists.
-
-    Parameters
-    ----------
-    table : `Table`
-        Input table
-    nmaes : tuple, list
-        Column names
-    '''
-    names = list(names)
-    for index in table.indices:
-        index_names = [col.info.name for col in index.columns]
-        if index_names == names:
-            return index
-    else:
-        return None
-
-
 class _IndexModeContext:
     '''
     A context manager that allows for special indexing modes, which
