@@ -15,10 +15,11 @@ from astropy.utils.data_info import MixinInfo, serialize_context_as
 from astropy.utils.exceptions import (AstropyUserWarning,
                                       AstropyDeprecationWarning)
 from . import HDUList, TableHDU, BinTableHDU, GroupsHDU, append as fits_append
-from .column import KEYWORD_NAMES, _fortran_to_python_format
+from .column import KEYWORD_NAMES, ASCII_DEFAULT_WIDTHS, _fortran_to_python_format
 from .convenience import table_to_hdu
-from .hdu.hdulist import fitsopen as fits_open, FITS_SIGNATURE
+from .hdu.hdulist import fitsopen as fits_open
 from .util import first
+from .verify import VerifyError, VerifyWarning
 
 
 # Keywords to remove for all tables that are read in
@@ -325,7 +326,7 @@ def _encode_mixins(tbl):
     # description or meta) will be silently dropped, consistent with astropy <=
     # 2.0 behavior.
     try:
-        import yaml  # noqa
+        import yaml
     except ImportError:
         for col in tbl.itercols():
             if (has_info_class(col, MixinInfo) and
