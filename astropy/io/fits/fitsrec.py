@@ -837,9 +837,9 @@ class FITS_rec(np.recarray):
         return dummy
 
     def _convert_ascii(self, column, field):
-        """
-        Special handling for ASCII table columns to convert columns containing
-        numeric types to actual numeric arrays from the string representation.
+        """Special handling for ASCII table columns to convert columns
+        containing numeric types to actual numeric arrays from the string
+        representation.
         """
 
         format = column.format
@@ -1146,7 +1146,57 @@ class FITS_rec(np.recarray):
 
                 # ASCII table, convert numbers to strings
                 if isinstance(self._coldefs, _AsciiColDefs):
-                    self._scale_back_ascii(indx, dummy, raw_field)
+                    starts = self._coldefs.starts[:]
+                    spans = self._coldefs.spans
+                    format = self._coldefs.formats[indx].strip()
+
+                    # The the index of the "end" column of the record, beyond
+                    # which we can't write
+                    end = super().field(-1).itemsize
+                    starts.append(end + starts[-1])
+
+                    if indx > 0:
+                        lead = (starts[indx] - starts[indx - 1] -
+                                spans[indx - 1])
+                    else:
+                        lead = 0
+
+                    if lead < 0:
+                        warnings.warn(
+                            'Column %r starting point overlaps the '
+                            'previous column.' % (indx + 1))
+
+                    trail = starts[indx + 1] - starts[indx] - spans[indx]
+
+                    if trail < 0:
+                        warnings.warn(
+                            'Column %r ending point overlaps the next '
+                            'column.' % (indx + 1))
+
+                    # TODO: It would be nice if these string column formatting
+                    # details were left to a specialized class, as is the case
+                    # with FormatX and FormatP
+                    if 'A' in format:
+                        _pc = '%-'
+                    else:
+                        _pc = '%'
+
+                    fmt = ''.join([_pc, format[1:], ASCII2STR[format[0]],
+                                   (' ' * trail)])
+
+                    # not using numarray.strings's num2char because the
+                    # result is not allowed to expand (as C/Python does).
+                    for jdx in range(len(dummy)):
+                        x = fmt % dummy[jdx]
+                        if len(x) > starts[indx + 1] - starts[indx]:
+                            raise ValueError(
+                                "Value %r does not fit into the output's "
+                                "itemsize of %s." % (x, spans[indx]))
+                        else:
+                            raw_field[jdx] = x
+                    # Replace exponent separator in floating point numbers
+                    if 'D' in format:
+                        raw_field.replace(encode_ascii('E'), encode_ascii('D'))
                 # binary table string column
                 elif isinstance(raw_field, chararray.chararray):
                     self._scale_back_strings(indx, dummy, raw_field)
@@ -1216,76 +1266,6 @@ class FITS_rec(np.recarray):
         # converted to nulls instead of spaces, see Trac #15
         # and #111
         _rstrip_inplace(output_field)
-
-    def _scale_back_ascii(self, col_idx, input_field, output_field):
-        """
-        Convert internal array values back to ASCII table representation.
-
-        The ``input_field`` is the internal representation of the values, and
-        the ``output_field`` is the character array representing the ASCII
-        output that will be written.
-        """
-
-        starts = self._coldefs.starts[:]
-        spans = self._coldefs.spans
-        format = self._coldefs[col_idx].format
-
-        # The the index of the "end" column of the record, beyond
-        # which we can't write
-        end = super().field(-1).itemsize
-        starts.append(end + starts[-1])
-
-        if col_idx > 0:
-            lead = starts[col_idx] - starts[col_idx - 1] - spans[col_idx - 1]
-        else:
-            lead = 0
-
-        if lead < 0:
-            warnings.warn('Column {!r} starting point overlaps the previous '
-                          'column.'.format(col_idx + 1))
-
-        trail = starts[col_idx + 1] - starts[col_idx] - spans[col_idx]
-
-        if trail < 0:
-            warnings.warn('Column {!r} ending point overlaps the next '
-                          'column.'.format(col_idx + 1))
-
-        # TODO: It would be nice if these string column formatting
-        # details were left to a specialized class, as is the case
-        # with FormatX and FormatP
-        if 'A' in format:
-            _pc = '{:'
-        else:
-            _pc = '{:>'
-
-        fmt = ''.join([_pc, format[1:], ASCII2STR[format[0]], '}',
-                       (' ' * trail)])
-
-        # Even if the format precision is 0, we should output a decimal point
-        # as long as there is space to do so--not including a decimal point in
-        # a float value is discouraged by the FITS Standard
-        trailing_decimal = (format.precision == 0 and
-                            format.format in ('F', 'E', 'D'))
-
-        # not using numarray.strings's num2char because the
-        # result is not allowed to expand (as C/Python does).
-        for jdx, value in enumerate(input_field):
-            value = fmt.format(value)
-            if len(value) > starts[col_idx + 1] - starts[col_idx]:
-                raise ValueError(
-                    "Value {!r} does not fit into the output's itemsize of "
-                    "{}.".format(value, spans[col_idx]))
-
-            if trailing_decimal and value[0] == ' ':
-                # We have some extra space in the field for the trailing
-                # decimal point
-                value = value[1:] + '.'
-
-            output_field[jdx] = value
-
-        # Replace exponent separator in floating point numbers
-        if 'D' in format:
-            output_field[:] = output_field.replace(b'E', b'D')
 
 
 def _get_recarray_field(array, key):
