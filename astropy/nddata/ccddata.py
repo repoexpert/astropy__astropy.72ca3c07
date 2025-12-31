@@ -489,7 +489,7 @@ def _generate_wcs_and_update_header(hdr):
     wcs_header = wcs.to_header(relax=True)
     for k in wcs_header:
         if k not in _KEEP_THESE_KEYWORDS_IN_HEADER:
-            new_hdr.remove(k, ignore_missing=True)
+            del new_hdr[k]
 
     # Check that this does not result in an inconsistent header WCS if the WCS
     # is converted back to a header.
