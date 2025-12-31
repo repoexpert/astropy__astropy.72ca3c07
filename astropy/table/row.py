@@ -40,7 +40,7 @@ class Row:
                              .format(index, len(table)))
 
         # Finally, ensure the index is positive [#8422] and set Row attributes
-        self._index = index % n
+        self._index = index
         self._table = table
 
     def __getitem__(self, item):
