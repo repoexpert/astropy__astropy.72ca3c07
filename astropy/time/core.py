@@ -1438,8 +1438,8 @@ class Time(TimeBase):
 
     Parameters
     ----------
-    val : sequence, ndarray, number, str, bytes, or `~astropy.time.Time` object
-        Value(s) to initialize the time or times.  Bytes are decoded as ascii.
+    val : sequence, str, or number
+        Value(s) to initialize the time or times
     val2 : sequence, ndarray, or number; optional
         Value(s) to initialize the time or times.  Only used for numerical
         input, to help preserve precision.
@@ -1471,28 +1471,6 @@ class Time(TimeBase):
     FORMATS = TIME_FORMATS
     """Dict of time formats"""
 
-    def __new__(cls, val, val2=None, format=None, scale=None,
-                precision=None, in_subfmt=None, out_subfmt=None,
-                location=None, copy=False):
-
-        # Because of import problems, this can only be done on
-        # first call of Time.
-        global _LEAP_SECONDS_CHECKED
-        if not _LEAP_SECONDS_CHECKED:
-            # *Must* set to True first as update_leap_seconds uses Time.
-            # In principle, this may cause wrong leap seconds in
-            # update_leap_seconds itself, but since expiration is in
-            # units of days, that is fine.
-            _LEAP_SECONDS_CHECKED = True
-            update_leap_seconds()
-
-        if isinstance(val, Time):
-            self = val.replicate(format=format, copy=copy, cls=cls)
-        else:
-            self = super().__new__(cls)
-
-        return self
-
     def __init__(self, val, val2=None, format=None, scale=None,
                  precision=None, in_subfmt=None, out_subfmt=None,
                  location=None, copy=False):
@@ -1509,21 +1487,9 @@ class Time(TimeBase):
             if not hasattr(self, 'location'):
                 self.location = None
 
-        if isinstance(val, Time):
-            # Update _time formatting parameters if explicitly specified
-            if precision is not None:
-                self._time.precision = precision
-            if in_subfmt is not None:
-                self._time.in_subfmt = in_subfmt
-            if out_subfmt is not None:
-                self._time.out_subfmt = out_subfmt
-            self.SCALES = TIME_TYPES[self.scale]
-            if scale is not None:
-                self._set_scale(scale)
-        else:
-            self._init_from_vals(val, val2, format, scale, copy,
-                                 precision, in_subfmt, out_subfmt)
-            self.SCALES = TIME_TYPES[self.scale]
+        self._init_from_vals(val, val2, format, scale, copy,
+                             precision, in_subfmt, out_subfmt)
+        self.SCALES = TIME_TYPES[self.scale]
 
         if self.location is not None and (self.location.size > 1
                                           and self.location.shape != self.shape):
@@ -2146,7 +2112,7 @@ class TimeDelta(TimeBase):
 
     Parameters
     ----------
-    val : sequence, ndarray, number, `~astropy.units.Quantity` or `~astropy.time.TimeDelta` object
+    val : numpy ndarray, list, str, or number
         Value(s) to initialize the time difference(s). Any quantities will
         be converted appropriately (with care taken to avoid rounding
         errors for regular time units).
@@ -2159,8 +2125,6 @@ class TimeDelta(TimeBase):
         ('tdb', 'tt', 'ut1', 'tcg', 'tcb', 'tai'). If not given (or
         ``None``), the scale is arbitrary; when added or subtracted from a
         ``Time`` instance, it will be used without conversion.
-    copy : bool, optional
-        Make a copy of the input values
     """
     SCALES = TIME_DELTA_SCALES
     """List of time delta scales."""
@@ -2182,10 +2146,7 @@ class TimeDelta(TimeBase):
         return self
 
     def __init__(self, val, val2=None, format=None, scale=None, copy=False):
-        if isinstance(val, TimeDelta):
-            if scale is not None:
-                self._set_scale(scale)
-        else:
+        if not isinstance(val, self.__class__):
             if format is None:
                 format = 'datetime' if isinstance(val, timedelta) else 'jd'
 
