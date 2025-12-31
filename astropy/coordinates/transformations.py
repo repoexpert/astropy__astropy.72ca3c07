@@ -1393,7 +1393,7 @@ class CompositeTransform(CoordinateTransform):
 
             if (isinstance(lasttrans, StaticMatrixTransform) and
                     isinstance(currtrans, StaticMatrixTransform)):
-                combinedmat = matrix_product(currtrans.matrix, lasttrans.matrix)
+                combinedmat = np.dot(lasttrans.matrix, currtrans.matrix)
                 newtrans[-1] = StaticMatrixTransform(combinedmat,
                                                      lasttrans.fromsys,
                                                      currtrans.tosys)
