@@ -465,7 +465,7 @@ class Angle(u.SpecificTypeQuantity):
         return self._str_helper()
 
     def _repr_latex_(self):
-        return self._str_helper(format='latex')
+        return str(self.to_string(format='latex'))
 
 
 def _no_angle_subclass(obj):
