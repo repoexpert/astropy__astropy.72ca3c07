@@ -1,104 +1,23 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 
-import warnings
-
 import numpy as np
-
-from astropy.utils import isiterable
-from astropy.utils.exceptions import AstropyUserWarning
-
-
-try:
-    import bottleneck  # pylint: disable=W0611
-    HAS_BOTTLENECK = True
-    from astropy.units import Quantity
-except ImportError:
-    HAS_BOTTLENECK = False
+import warnings
+from ..utils.exceptions import AstropyUserWarning
+from ..utils import isiterable
 
 
 __all__ = ['SigmaClip', 'sigma_clip', 'sigma_clipped_stats']
-
-
-def _move_tuple_axes_first(array, axis):
-    """
-    Bottleneck can only take integer axis, not tuple, so this function
-    takes all the axes to be operated on and combines them into the
-    first dimension of the array so that we can then use axis=0
-    """
-
-    # Figure out how many axes we are operating over
-    naxis = len(axis)
-
-    # Add remaining axes to the axis tuple
-    axis += tuple(i for i in range(array.ndim) if i not in axis)
-
-    # The new position of each axis is just in order
-    destination = tuple(range(array.ndim))
-
-    # Reorder the array so that the axes being operated on are at the beginning
-    array_new = np.moveaxis(array, axis, destination)
-
-    # Collapse the dimensions being operated on into a single dimension so that
-    # we can then use axis=0 with the bottleneck functions
-    array_new = array_new.reshape((-1,) + array_new.shape[naxis:])
-
-    return array_new
-
-
-def _nanmean(array, axis=None):
-    """Bottleneck nanmean function that handle tuple axis."""
-
-    if isinstance(axis, tuple):
-        array = _move_tuple_axes_first(array, axis=axis)
-        axis = 0
-
-    if isinstance(array, Quantity):
-        return array.__array_wrap__(bottleneck.nanmean(array, axis=axis))
-    else:
-        return bottleneck.nanmean(array, axis=axis)
-
-
-def _nanmedian(array, axis=None):
-    """Bottleneck nanmedian function that handle tuple axis."""
-
-    if isinstance(axis, tuple):
-        array = _move_tuple_axes_first(array, axis=axis)
-        axis = 0
-
-    if isinstance(array, Quantity):
-        return array.__array_wrap__(bottleneck.nanmedian(array, axis=axis))
-    else:
-        return bottleneck.nanmedian(array, axis=axis)
-
-
-def _nanstd(array, axis=None, ddof=0):
-    """Bottleneck nanstd function that handle tuple axis."""
-
-    if isinstance(axis, tuple):
-        array = _move_tuple_axes_first(array, axis=axis)
-        axis = 0
-
-    if isinstance(array, Quantity):
-        return array.__array_wrap__(bottleneck.nanstd(array, axis=axis,
-                                                      ddof=ddof))
-    else:
-        return bottleneck.nanstd(array, axis=axis, ddof=ddof)
 
 
 class SigmaClip:
     """
     Class to perform sigma clipping.
 
-    The data will be iterated over, each time rejecting values that are
-    less or more than a specified number of standard deviations from a
-    center value.
-
-    Clipped (rejected) pixels are those where::
-
-        data < cenfunc(data [,axis=int]) - (sigma_lower * stdfunc(data [,axis=int]))
-        data > cenfunc(data [,axis=int]) + (sigma_upper * stdfunc(data [,axis=int]))
-
-    Invalid data values (i.e., NaN or inf) are automatically clipped.
+    The data will be iterated over, each time rejecting points that are
+    discrepant by more than a specified number of standard deviations
+    from a center value. If the data contains invalid values (NaNs or
+    infs), they are automatically masked before performing the sigma
+    clipping.
 
     For a functional interface to sigma clipping, see
     :func:`sigma_clip`.
@@ -106,101 +25,74 @@ class SigmaClip:
     .. note::
         `scipy.stats.sigmaclip
         <https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.sigmaclip.html>`_
-        provides a subset of the functionality in this class.  Also, its
-        input data cannot be a masked array and it does not handle data
-        that contains invalid values (i.e., NaN or inf).  Also note that
-        it uses the mean as the centering function.
-
-        If your data is a `~numpy.ndarray` with no invalid values and
-        you want to use the mean as the centering function with
-        ``axis=None`` and iterate to convergence, then
-        `scipy.stats.sigmaclip` is ~25-30% faster than the equivalent
-        settings here (``s = SigmaClip(cenfunc='mean', maxiters=None);
-        s(data, axis=None)``).
+        provides a subset of the functionality in this class.
 
     Parameters
     ----------
     sigma : float, optional
         The number of standard deviations to use for both the lower and
-        upper clipping limit.  These limits are overridden by
-        ``sigma_lower`` and ``sigma_upper``, if input.  The default is
-        3.
-
+        upper clipping limit. These limits are overridden by
+        ``sigma_lower`` and ``sigma_upper``, if input. Defaults to 3.
     sigma_lower : float or `None`, optional
         The number of standard deviations to use as the lower bound for
-        the clipping limit.  If `None` then the value of ``sigma`` is
-        used.  The default is `None`.
-
+        the clipping limit. If `None` then the value of ``sigma`` is
+        used. Defaults to `None`.
     sigma_upper : float or `None`, optional
         The number of standard deviations to use as the upper bound for
-        the clipping limit.  If `None` then the value of ``sigma`` is
-        used.  The default is `None`.
+        the clipping limit. If `None` then the value of ``sigma`` is
+        used. Defaults to `None`.
+    iters : int or `None`, optional
+        The number of iterations to perform sigma clipping, or `None` to
+        clip until convergence is achieved (i.e., continue until the
+        last iteration clips nothing). Defaults to 5.
+    cenfunc : callable, optional
+        The function used to compute the center for the clipping. Must
+        be a callable that takes in a masked array and outputs the
+        central value. Defaults to the median (`numpy.ma.median`).
+    stdfunc : callable, optional
+        The function used to compute the standard deviation about the
+        center. Must be a callable that takes in a masked array and
+        outputs a width estimator. Masked (rejected) pixels are those
+        where::
 
-    maxiters : int or `None`, optional
-        The maximum number of sigma-clipping iterations to perform or
-        `None` to clip until convergence is achieved (i.e., iterate
-        until the last iteration clips nothing).  If convergence is
-        achieved prior to ``maxiters`` iterations, the clipping
-        iterations will stop.  The default is 5.
+             deviation < (-sigma_lower * stdfunc(deviation))
+             deviation > (sigma_upper * stdfunc(deviation))
 
-    cenfunc : {'median', 'mean'} or callable, optional
-        The statistic or callable function/object used to compute the
-        center value for the clipping.  If set to ``'median'`` or
-        ``'mean'`` then having the optional `bottleneck`_ package
-        installed will result in the best performance.  If using a
-        callable function/object and the ``axis`` keyword is used, then
-        it must be callable that can ignore NaNs (e.g., `numpy.nanmean`)
-        and has an ``axis`` keyword to return an array with axis
-        dimension(s) removed.  The default is ``'median'``.
+        where::
 
-        .. _bottleneck:  https://github.com/pydata/bottleneck
+            deviation = data - cenfunc(data [,axis=int])
 
-    stdfunc : {'std'} or callable, optional
-        The statistic or callable function/object used to compute the
-        standard deviation about the center value.  If set to ``'std'``
-        then having the optional `bottleneck`_ package installed will
-        result in the best performance.  If using a callable
-        function/object and the ``axis`` keyword is used, then it must
-        be callable that can ignore NaNs (e.g., `numpy.nanstd`) and has
-        an ``axis`` keyword to return an array with axis dimension(s)
-        removed.  The default is ``'std'``.
-
-    grow : float or `False`, optional
-        Radius within which to mask the neighbouring pixels of those that
-        fall outwith the clipping limits (only applied along ``axis``, if
-        specified). As an example, for a 2D image a value of 1 will mask the
-        nearest pixels in a cross pattern around each deviant pixel, while
-        1.5 will also reject the nearest diagonal neighbours and so on.
+        Defaults to the standard deviation (`numpy.std`).
 
     See Also
     --------
-    sigma_clip, sigma_clipped_stats
+    sigma_clip
 
     Examples
     --------
-    This example uses a data array of random variates from a Gaussian
-    distribution.  We clip all points that are more than 2 sample
-    standard deviations from the median.  The result is a masked array,
-    where the mask is `True` for clipped data::
+    This example generates random variates from a Gaussian distribution
+    and returns a masked array in which all points that are more than 2
+    sample standard deviations from the median are masked::
 
         >>> from astropy.stats import SigmaClip
         >>> from numpy.random import randn
         >>> randvar = randn(10000)
-        >>> sigclip = SigmaClip(sigma=2, maxiters=5)
+        >>> sigclip = SigmaClip(sigma=2, iters=5)
         >>> filtered_data = sigclip(randvar)
 
-    This example clips all points that are more than 3 sigma relative to
-    the sample *mean*, clips until convergence, returns an unmasked
-    `~numpy.ndarray`, and modifies the data in-place::
+    This example sigma clips on a similar distribution, but uses 3 sigma
+    relative to the sample *mean*, clips until convergence, and does not
+    copy the data::
 
         >>> from astropy.stats import SigmaClip
         >>> from numpy.random import randn
         >>> from numpy import mean
         >>> randvar = randn(10000)
-        >>> sigclip = SigmaClip(sigma=3, maxiters=None, cenfunc='mean')
-        >>> filtered_data = sigclip(randvar, masked=False, copy=False)
+        >>> sigclip = SigmaClip(sigma=3, iters=None, cenfunc=mean)
+        >>> filtered_data = sigclip(randvar, copy=False)
 
-    This example sigma clips along one axis::
+    This example sigma clips along one axis on a similar distribution
+    (with bad points inserted)::
 
         >>> from astropy.stats import SigmaClip
         >>> from numpy.random import normal
@@ -209,484 +101,254 @@ class SigmaClip:
         >>> sigclip = SigmaClip(sigma=2.3)
         >>> filtered_data = sigclip(data, axis=0)
 
-    Note that along the other axis, no points would be clipped, as the
-    standard deviation is higher.
+    Note that along the other axis, no points would be masked, as the
+    variance is higher.
     """
 
-    def __init__(self, sigma=3., sigma_lower=None, sigma_upper=None,
-                 maxiters=5, cenfunc='median', stdfunc='std', grow=False):
-
+    def __init__(self, sigma=3., sigma_lower=None, sigma_upper=None, iters=5,
+                 cenfunc=np.ma.median, stdfunc=np.std):
         self.sigma = sigma
-        self.sigma_lower = sigma_lower or sigma
-        self.sigma_upper = sigma_upper or sigma
-        self.maxiters = maxiters or np.inf
-        self.cenfunc = self._parse_cenfunc(cenfunc)
-        self.stdfunc = self._parse_stdfunc(stdfunc)
-        self.grow = grow
-
-        # This just checks that SciPy is available, to avoid failing later
-        # than necessary if __call__ needs it:
-        if self.grow:
-            from scipy.ndimage import binary_dilation
+        self.sigma_lower = sigma_lower
+        self.sigma_upper = sigma_upper
+        self.iters = iters
+        self.cenfunc = cenfunc
+        self.stdfunc = stdfunc
 
     def __repr__(self):
-        return ('SigmaClip(sigma={}, sigma_lower={}, sigma_upper={}, '
-                'maxiters={}, cenfunc={}, stdfunc={}, grow={})'
+        return ('SigmaClip(sigma={0}, sigma_lower={1}, sigma_upper={2}, '
+                'iters={3}, cenfunc={4}, stdfunc={5})'
                 .format(self.sigma, self.sigma_lower, self.sigma_upper,
-                        self.maxiters, self.cenfunc, self.stdfunc, self.grow))
+                        self.iters, self.cenfunc, self.stdfunc))
 
     def __str__(self):
         lines = ['<' + self.__class__.__name__ + '>']
-        attrs = ['sigma', 'sigma_lower', 'sigma_upper', 'maxiters', 'cenfunc',
-                 'stdfunc', 'grow']
+        attrs = ['sigma', 'sigma_lower', 'sigma_upper', 'iters', 'cenfunc',
+                 'stdfunc']
         for attr in attrs:
-            lines.append(f'    {attr}: {getattr(self, attr)}')
+            lines.append('    {0}: {1}'.format(attr, getattr(self, attr)))
         return '\n'.join(lines)
 
-    def _parse_cenfunc(self, cenfunc):
-        if isinstance(cenfunc, str):
-            if cenfunc == 'median':
-                if HAS_BOTTLENECK:
-                    cenfunc = _nanmedian
-                else:
-                    cenfunc = np.nanmedian  # pragma: no cover
-
-            elif cenfunc == 'mean':
-                if HAS_BOTTLENECK:
-                    cenfunc = _nanmean
-                else:
-                    cenfunc = np.nanmean  # pragma: no cover
-
-            else:
-                raise ValueError(f'{cenfunc} is an invalid cenfunc.')
-
-        return cenfunc
-
-    def _parse_stdfunc(self, stdfunc):
-        if isinstance(stdfunc, str):
-            if stdfunc != 'std':
-                raise ValueError(f'{stdfunc} is an invalid stdfunc.')
-
-            if HAS_BOTTLENECK:
-                stdfunc = _nanstd
-            else:
-                stdfunc = np.nanstd  # pragma: no cover
-
-        return stdfunc
-
-    def _compute_bounds(self, data, axis=None):
-        # ignore RuntimeWarning if the array (or along an axis) has only
-        # NaNs
-        with warnings.catch_warnings():
-            warnings.simplefilter("ignore", category=RuntimeWarning)
-            self._max_value = self.cenfunc(data, axis=axis)
-            std = self.stdfunc(data, axis=axis)
-            self._min_value = self._max_value - (std * self.sigma_lower)
-            self._max_value += std * self.sigma_upper
-
-    def _sigmaclip_noaxis(self, data, masked=True, return_bounds=False,
-                          copy=True):
+    def _perform_clip(self, _filtered_data, axis=None):
         """
-        Sigma clip the data when ``axis`` is None and ``grow`` is not >0.
-
-        In this simple case, we remove clipped elements from the
-        flattened array during each iteration.
+        Perform sigma clip by comparing the data to the minimum and
+        maximum values (median + sig * standard deviation). Use
+        sigma_lower and sigma_upper to get the correct limits. Data
+        values less or greater than the minimum / maximum values
+        will have True set in the mask array.
         """
 
-        filtered_data = data.ravel()
+        if _filtered_data.size == 0:
+            return _filtered_data
 
-        # remove masked values and convert to ndarray
-        if isinstance(filtered_data, np.ma.MaskedArray):
-            filtered_data = filtered_data.data[~filtered_data.mask]
+        max_value = self.cenfunc(_filtered_data, axis=axis)
+        std = self.stdfunc(_filtered_data, axis=axis)
+        min_value = max_value - std * self.sigma_lower
+        max_value += std * self.sigma_upper
 
-        # remove invalid values
-        good_mask = np.isfinite(filtered_data)
-        if np.any(~good_mask):
-            filtered_data = filtered_data[good_mask]
-            warnings.warn('Input data contains invalid values (NaNs or '
-                          'infs), which were automatically clipped.',
-                          AstropyUserWarning)
-
-        nchanged = 1
-        iteration = 0
-        while nchanged != 0 and (iteration < self.maxiters):
-            iteration += 1
-            size = filtered_data.size
-            self._compute_bounds(filtered_data, axis=None)
-            filtered_data = filtered_data[(filtered_data >= self._min_value) &
-                                          (filtered_data <= self._max_value)]
-            nchanged = size - filtered_data.size
-
-        self._niterations = iteration
-
-        if masked:
-            # return a masked array and optional bounds
-            filtered_data = np.ma.masked_invalid(data, copy=copy)
-
-            # update the mask in place, ignoring RuntimeWarnings for
-            # comparisons with NaN data values
-            with np.errstate(invalid='ignore'):
-                filtered_data.mask |= np.logical_or(data < self._min_value,
-                                                    data > self._max_value)
-
-        if return_bounds:
-            return filtered_data, self._min_value, self._max_value
-        else:
-            return filtered_data
-
-    def _sigmaclip_withaxis(self, data, axis=None, masked=True,
-                            return_bounds=False, copy=True):
-        """
-        Sigma clip the data when ``axis`` or ``grow`` is specified.
-
-        In this case, we replace clipped values with NaNs as placeholder
-        values.
-        """
-
-        # float array type is needed to insert nans into the array
-        filtered_data = data.astype(float)    # also makes a copy
-
-        # remove invalid values
-        bad_mask = ~np.isfinite(filtered_data)
-        if np.any(bad_mask):
-            filtered_data[bad_mask] = np.nan
-            warnings.warn('Input data contains invalid values (NaNs or '
-                          'infs), which were automatically clipped.',
-                          AstropyUserWarning)
-
-        # remove masked values and convert to plain ndarray
-        if isinstance(filtered_data, np.ma.MaskedArray):
-            filtered_data = np.ma.masked_invalid(filtered_data).astype(float)
-            filtered_data = filtered_data.filled(np.nan)
-
+        # Ensure min/max can be broadcast with the data (if arrays):
         if axis is not None:
-            # convert negative axis/axes
             if not isiterable(axis):
                 axis = (axis,)
-            axis = tuple(filtered_data.ndim + n if n < 0 else n for n in axis)
 
-            # define the shape of min/max arrays so that they can be broadcast
-            # with the data
-            mshape = tuple(1 if dim in axis else size
-                           for dim, size in enumerate(filtered_data.shape))
+            # Convert negative indices & restore reduced axes, with length 1:
+            axis = tuple(_filtered_data.ndim + n if n < 0 else n for n in axis)
+            mshape = tuple(1 if dim in axis else sz
+                           for dim, sz in enumerate(_filtered_data.shape))
 
-        if self.grow:
-            from scipy.ndimage import binary_dilation
+            min_value = min_value.reshape(mshape)
+            max_value = max_value.reshape(mshape)
 
-            # Construct a growth kernel from the specified radius in pixels
-            # (consider caching this for re-use by subsequent calls?):
-            cenidx = int(self.grow)
-            size = 2 * cenidx + 1
-            indices = np.mgrid[(slice(0, size),) * data.ndim]
-            if axis is not None:
-                for n, dim in enumerate(indices):
-                    # For any axes that we're not clipping over, set their
-                    # indices outside the growth radius, so masked points won't
-                    # "grow" in that dimension:
-                    if n not in axis:
-                        dim[dim != cenidx] = size
-            kernel = sum(((idx - cenidx)**2 for idx in indices)) <= self.grow**2
-            del indices
+        if max_value is np.ma.masked:
+            max_value = np.ma.MaskedArray(np.nan, mask=True)
+            min_value = np.ma.MaskedArray(np.nan, mask=True)
 
-        nchanged = 1
-        iteration = 0
-        while nchanged != 0 and (iteration < self.maxiters):
-            iteration += 1
-            n_nan = np.count_nonzero(np.isnan(filtered_data))
+        _filtered_data.mask |= _filtered_data > max_value
+        _filtered_data.mask |= _filtered_data < min_value
 
-            self._compute_bounds(filtered_data, axis=axis)
-            if not np.isscalar(self._min_value):
-                self._min_value = self._min_value.reshape(mshape)
-                self._max_value = self._max_value.reshape(mshape)
+        return _filtered_data
 
-            with np.errstate(invalid='ignore'):
-                # Since these comparisons are always False for NaNs, the
-                # resulting mask contains only newly-rejected pixels and we
-                # can dilate it without growing masked pixels more than once.
-                new_mask = ((filtered_data < self._min_value) |
-                            (filtered_data > self._max_value))
-            if self.grow:
-                new_mask = binary_dilation(new_mask, kernel)
-            filtered_data[new_mask] = np.nan
-            del new_mask
-
-            nchanged = n_nan - np.count_nonzero(np.isnan(filtered_data))
-
-        self._niterations = iteration
-
-        if masked:
-            # create an output masked array
-            if copy:
-                filtered_data = np.ma.MaskedArray(data,
-                                                  ~np.isfinite(filtered_data),
-                                                  copy=True)
-            else:
-                # ignore RuntimeWarnings for comparisons with NaN data values
-                with np.errstate(invalid='ignore'):
-                    out = np.ma.masked_invalid(data, copy=False)
-
-                    filtered_data = np.ma.masked_where(np.logical_or(
-                        out < self._min_value, out > self._max_value),
-                        out, copy=False)
-
-        if return_bounds:
-            return filtered_data, self._min_value, self._max_value
-        else:
-            return filtered_data
-
-    def __call__(self, data, axis=None, masked=True, return_bounds=False,
-                 copy=True):
+    def __call__(self, data, axis=None, copy=True):
         """
         Perform sigma clipping on the provided data.
 
         Parameters
         ----------
-        data : array_like or `~numpy.ma.MaskedArray`
+        data : array-like
             The data to be sigma clipped.
-
         axis : `None` or int or tuple of int, optional
-            The axis or axes along which to sigma clip the data.  If `None`,
-            then the flattened data will be used.  ``axis`` is passed
-            to the ``cenfunc`` and ``stdfunc``.  The default is `None`.
-
-        masked : bool, optional
-            If `True`, then a `~numpy.ma.MaskedArray` is returned, where
-            the mask is `True` for clipped values.  If `False`, then a
-            `~numpy.ndarray` and the minimum and maximum clipping
-            thresholds are returned.  The default is `True`.
-
-        return_bounds : bool, optional
-            If `True`, then the minimum and maximum clipping bounds are
-            also returned.
-
+            If not `None`, clip along the given axis or axes.  For this case,
+            ``axis`` will be passed on to ``cenfunc`` and ``stdfunc``, which
+            are expected to return an array with the axis dimension(s) removed
+            (like the numpy functions).  If `None`, clip over all axes.
+            Defaults to `None`.
         copy : bool, optional
-            If `True`, then the ``data`` array will be copied.  If
-            `False` and ``masked=True``, then the returned masked array
-            data will contain the same array as the input ``data`` (if
-            ``data`` is a `~numpy.ndarray` or `~numpy.ma.MaskedArray`).
-            The default is `True`.
+            If `True`, the ``data`` array will be copied.  If `False`,
+            the returned masked array data will contain the same array
+            as ``data``.  Defaults to `True`.
 
         Returns
         -------
-        result : flexible
-            If ``masked=True``, then a `~numpy.ma.MaskedArray` is
-            returned, where the mask is `True` for clipped values and
-            where the input mask was `True`.
-
-            If ``masked=False``, then a `~numpy.ndarray` is returned.
-
-            If ``return_bounds=True``, then in addition to the masked
-            array or array above, the minimum and maximum clipping
-            bounds are returned.
-
-            If ``masked=False`` and ``axis=None``, then the output array
-            is a flattened 1D `~numpy.ndarray` where the clipped values
-            have been removed.  If ``return_bounds=True`` then the
-            returned minimum and maximum thresholds are scalars.
-
-            If ``masked=False`` and ``axis`` is specified, then the
-            output `~numpy.ndarray` will have the same shape as the
-            input ``data`` and contain ``np.nan`` where values were
-            clipped.  If the input ``data`` was a masked array, then the
-            output `~numpy.ndarray` will also contain ``np.nan`` where
-            the input mask was `True`.  If ``return_bounds=True`` then
-            the returned minimum and maximum clipping thresholds will be
-            be `~numpy.ndarray`\\s.
+        filtered_data : `numpy.ma.MaskedArray`
+            A masked array with the same shape as ``data`` input, where
+            the points rejected by the algorithm have been masked.
         """
 
-        data = np.asanyarray(data)
+        if self.sigma_lower is None:
+            self.sigma_lower = self.sigma
+        if self.sigma_upper is None:
+            self.sigma_upper = self.sigma
 
-        if data.size == 0:
-            return data
+        if np.any(~np.isfinite(data)):
+            data = np.ma.masked_invalid(data)
+            warnings.warn('Input data contains invalid values (NaNs or '
+                          'infs), which were automatically masked.',
+                          AstropyUserWarning)
 
-        if isinstance(data, np.ma.MaskedArray) and data.mask.all():
-            if masked:
-                return data
-            else:
-                return np.ma.filled(data.astype(float), fill_value=np.nan)
+        filtered_data = np.ma.array(data, copy=copy)
 
-        # These two cases are treated separately because when ``axis=None``
-        # we can simply remove clipped values from the array.  This is not
-        # possible when ``axis`` or ``grow`` is specified, so instead we
-        # replace clipped values with NaNs as a placeholder value.
-        if axis is None and not self.grow:
-            return self._sigmaclip_noaxis(data, masked=masked,
-                                          return_bounds=return_bounds,
-                                          copy=copy)
+        if self.iters is None:
+            lastrej = filtered_data.count() + 1
+            while filtered_data.count() != lastrej:
+                lastrej = filtered_data.count()
+                self._perform_clip(filtered_data, axis=axis)
         else:
-            return self._sigmaclip_withaxis(data, axis=axis, masked=masked,
-                                            return_bounds=return_bounds,
-                                            copy=copy)
+            for i in range(self.iters):
+                self._perform_clip(filtered_data, axis=axis)
+
+        # prevent filtered_data.mask = False (scalar) if no values are clipped
+        if filtered_data.mask.shape == ():
+            # make .mask shape match .data shape
+            filtered_data.mask = False
+
+        return filtered_data
 
 
-def sigma_clip(data, sigma=3, sigma_lower=None, sigma_upper=None, maxiters=5,
-               cenfunc='median', stdfunc='std', axis=None, masked=True,
-               return_bounds=False, copy=True, grow=False):
+def sigma_clip(data, sigma=3, sigma_lower=None, sigma_upper=None, iters=5,
+               cenfunc=np.ma.median, stdfunc=np.std, axis=None, copy=True):
     """
     Perform sigma-clipping on the provided data.
 
-    The data will be iterated over, each time rejecting values that are
-    less or more than a specified number of standard deviations from a
-    center value.
-
-    Clipped (rejected) pixels are those where::
-
-        data < cenfunc(data [,axis=int]) - (sigma_lower * stdfunc(data [,axis=int]))
-        data > cenfunc(data [,axis=int]) + (sigma_upper * stdfunc(data [,axis=int]))
-
-    Invalid data values (i.e., NaN or inf) are automatically clipped.
+    The data will be iterated over, each time rejecting points that are
+    discrepant by more than a specified number of standard deviations from a
+    center value. If the data contains invalid values (NaNs or infs),
+    they are automatically masked before performing the sigma clipping.
 
     For an object-oriented interface to sigma clipping, see
-    :class:`SigmaClip`.
+    :func:`SigmaClip`.
 
     .. note::
         `scipy.stats.sigmaclip
         <https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.sigmaclip.html>`_
-        provides a subset of the functionality in this class.  Also, its
-        input data cannot be a masked array and it does not handle data
-        that contains invalid values (i.e., NaN or inf).  Also note that
-        it uses the mean as the centering function.
-
-        If your data is a `~numpy.ndarray` with no invalid values and
-        you want to use the mean as the centering function with
-        ``axis=None`` and iterate to convergence, then
-        `scipy.stats.sigmaclip` is ~25-30% faster than the equivalent
-        settings here (``sigma_clip(data, cenfunc='mean', maxiters=None,
-        axis=None)``).
+        provides a subset of the functionality in this function.
 
     Parameters
     ----------
-    data : array_like or `~numpy.ma.MaskedArray`
+    data : array-like
         The data to be sigma clipped.
-
     sigma : float, optional
         The number of standard deviations to use for both the lower and
-        upper clipping limit.  These limits are overridden by
-        ``sigma_lower`` and ``sigma_upper``, if input.  The default is
-        3.
-
+        upper clipping limit. These limits are overridden by
+        ``sigma_lower`` and ``sigma_upper``, if input. Defaults to 3.
     sigma_lower : float or `None`, optional
         The number of standard deviations to use as the lower bound for
-        the clipping limit.  If `None` then the value of ``sigma`` is
-        used.  The default is `None`.
-
+        the clipping limit. If `None` then the value of ``sigma`` is
+        used. Defaults to `None`.
     sigma_upper : float or `None`, optional
         The number of standard deviations to use as the upper bound for
-        the clipping limit.  If `None` then the value of ``sigma`` is
-        used.  The default is `None`.
+        the clipping limit. If `None` then the value of ``sigma`` is
+        used. Defaults to `None`.
+    iters : int or `None`, optional
+        The number of iterations to perform sigma clipping, or `None` to
+        clip until convergence is achieved (i.e., continue until the
+        last iteration clips nothing). Defaults to 5.
+    cenfunc : callable, optional
+        The function used to compute the center for the clipping. Must
+        be a callable that takes in a masked array and outputs the
+        central value. Defaults to the median (`numpy.ma.median`).
+    stdfunc : callable, optional
+        The function used to compute the standard deviation about the
+        center. Must be a callable that takes in a masked array and
+        outputs a width estimator. Masked (rejected) pixels are those
+        where::
 
-    maxiters : int or `None`, optional
-        The maximum number of sigma-clipping iterations to perform or
-        `None` to clip until convergence is achieved (i.e., iterate
-        until the last iteration clips nothing).  If convergence is
-        achieved prior to ``maxiters`` iterations, the clipping
-        iterations will stop.  The default is 5.
+             deviation < (-sigma_lower * stdfunc(deviation))
+             deviation > (sigma_upper * stdfunc(deviation))
 
-    cenfunc : {'median', 'mean'} or callable, optional
-        The statistic or callable function/object used to compute the
-        center value for the clipping.  If set to ``'median'`` or
-        ``'mean'`` then having the optional `bottleneck`_ package
-        installed will result in the best performance.  If using a
-        callable function/object and the ``axis`` keyword is used, then
-        it must be callable that can ignore NaNs (e.g., `numpy.nanmean`)
-        and has an ``axis`` keyword to return an array with axis
-        dimension(s) removed.  The default is ``'median'``.
+        where::
 
-        .. _bottleneck:  https://github.com/pydata/bottleneck
+            deviation = data - cenfunc(data [,axis=int])
 
-    stdfunc : {'std'} or callable, optional
-        The statistic or callable function/object used to compute the
-        standard deviation about the center value.  If set to ``'std'``
-        then having the optional `bottleneck`_ package installed will
-        result in the best performance.  If using a callable
-        function/object and the ``axis`` keyword is used, then it must
-        be callable that can ignore NaNs (e.g., `numpy.nanstd`) and has
-        an ``axis`` keyword to return an array with axis dimension(s)
-        removed.  The default is ``'std'``.
-
+        Defaults to the standard deviation (`numpy.std`).
     axis : `None` or int or tuple of int, optional
-        The axis or axes along which to sigma clip the data.  If `None`,
-        then the flattened data will be used.  ``axis`` is passed to the
-        ``cenfunc`` and ``stdfunc``.  The default is `None`.
-
-    masked : bool, optional
-        If `True`, then a `~numpy.ma.MaskedArray` is returned, where the
-        mask is `True` for clipped values.  If `False`, then a
-        `~numpy.ndarray` and the minimum and maximum clipping thresholds
-        are returned.  The default is `True`.
-
-    return_bounds : bool, optional
-        If `True`, then the minimum and maximum clipping bounds are also
-        returned.
-
+        If not `None`, clip along the given axis or axes.  For this case,
+        ``axis`` will be passed on to ``cenfunc`` and ``stdfunc``, which
+        are expected to return an array with the axis dimension(s) removed
+        (like the numpy functions).  If `None`, clip over all axes.
+        Defaults to `None`.
     copy : bool, optional
-        If `True`, then the ``data`` array will be copied.  If `False`
-        and ``masked=True``, then the returned masked array data will
-        contain the same array as the input ``data`` (if ``data`` is a
-        `~numpy.ndarray` or `~numpy.ma.MaskedArray`).  The default is
-        `True`.
-
-    grow : float or `False`, optional
-        Radius within which to mask the neighbouring pixels of those that
-        fall outwith the clipping limits (only applied along ``axis``, if
-        specified). As an example, for a 2D image a value of 1 will mask the
-        nearest pixels in a cross pattern around each deviant pixel, while
-        1.5 will also reject the nearest diagonal neighbours and so on.
+        If `True`, the ``data`` array will be copied.  If `False`, the
+        returned masked array data will contain the same array as
+        ``data``.  Defaults to `True`.
 
     Returns
     -------
-    result : flexible
-        If ``masked=True``, then a `~numpy.ma.MaskedArray` is returned,
-        where the mask is `True` for clipped values and where the input
-        mask was `True`.
+    filtered_data : `numpy.ma.MaskedArray`
+        A masked array with the same shape as ``data`` input, where the
+        points rejected by the algorithm have been masked.
 
-        If ``masked=False``, then a `~numpy.ndarray` is returned.
+    Notes
+    -----
+     1. The routine works by calculating::
 
-        If ``return_bounds=True``, then in addition to the masked array
-        or array above, the minimum and maximum clipping bounds are
-        returned.
+            deviation = data - cenfunc(data [,axis=int])
 
-        If ``masked=False`` and ``axis=None``, then the output array is
-        a flattened 1D `~numpy.ndarray` where the clipped values have
-        been removed.  If ``return_bounds=True`` then the returned
-        minimum and maximum thresholds are scalars.
+        and then setting a mask for points outside the range::
 
-        If ``masked=False`` and ``axis`` is specified, then the output
-        `~numpy.ndarray` will have the same shape as the input ``data``
-        and contain ``np.nan`` where values were clipped.  If the input
-        ``data`` was a masked array, then the output `~numpy.ndarray`
-        will also contain ``np.nan`` where the input mask was `True`.
-        If ``return_bounds=True`` then the returned minimum and maximum
-        clipping thresholds will be be `~numpy.ndarray`\\s.
+           deviation < (-sigma_lower * stdfunc(deviation))
+           deviation > (sigma_upper * stdfunc(deviation))
+
+        It will iterate a given number of times, or until no further
+        data are rejected.
+
+     2. Most numpy functions deal well with masked arrays, but if one
+        would like to have an array with just the good (or bad) values, one
+        can use::
+
+            good_only = filtered_data.data[~filtered_data.mask]
+            bad_only = filtered_data.data[filtered_data.mask]
+
+        However, for multidimensional data, this flattens the array,
+        which may not be what one wants (especially if filtering was
+        done along a subset of the axes).
 
     See Also
     --------
-    SigmaClip, sigma_clipped_stats
+    SigmaClip
 
     Examples
     --------
-    This example uses a data array of random variates from a Gaussian
-    distribution.  We clip all points that are more than 2 sample
-    standard deviations from the median.  The result is a masked array,
-    where the mask is `True` for clipped data::
+    This example generates random variates from a Gaussian distribution
+    and returns a masked array in which all points that are more than 2
+    sample standard deviations from the median are masked::
 
         >>> from astropy.stats import sigma_clip
         >>> from numpy.random import randn
         >>> randvar = randn(10000)
-        >>> filtered_data = sigma_clip(randvar, sigma=2, maxiters=5)
+        >>> filtered_data = sigma_clip(randvar, sigma=2, iters=5)
 
-    This example clips all points that are more than 3 sigma relative to
-    the sample *mean*, clips until convergence, returns an unmasked
-    `~numpy.ndarray`, and does not copy the data::
+    This example sigma clips on a similar distribution, but uses 3 sigma
+    relative to the sample *mean*, clips until convergence, and does not
+    copy the data::
 
         >>> from astropy.stats import sigma_clip
         >>> from numpy.random import randn
         >>> from numpy import mean
         >>> randvar = randn(10000)
-        >>> filtered_data = sigma_clip(randvar, sigma=3, maxiters=None,
-        ...                            cenfunc=mean, masked=False, copy=False)
+        >>> filtered_data = sigma_clip(randvar, sigma=3, iters=None,
+        ...                            cenfunc=mean, copy=False)
 
-    This example sigma clips along one axis::
+    This example sigma clips along one axis on a similar distribution
+    (with bad points inserted)::
 
         >>> from astropy.stats import sigma_clip
         >>> from numpy.random import normal
@@ -694,28 +356,26 @@ def sigma_clip(data, sigma=3, sigma_lower=None, sigma_upper=None, maxiters=5,
         >>> data = arange(5) + normal(0., 0.05, (5, 5)) + diag(ones(5))
         >>> filtered_data = sigma_clip(data, sigma=2.3, axis=0)
 
-    Note that along the other axis, no points would be clipped, as the
-    standard deviation is higher.
+    Note that along the other axis, no points would be masked, as the
+    variance is higher.
     """
 
     sigclip = SigmaClip(sigma=sigma, sigma_lower=sigma_lower,
-                        sigma_upper=sigma_upper, maxiters=maxiters,
-                        cenfunc=cenfunc, stdfunc=stdfunc, grow=grow)
-
-    return sigclip(data, axis=axis, masked=masked,
-                   return_bounds=return_bounds, copy=copy)
+                        sigma_upper=sigma_upper, iters=iters,
+                        cenfunc=cenfunc, stdfunc=stdfunc)
+    return sigclip(data, axis=axis, copy=copy)
 
 
 def sigma_clipped_stats(data, mask=None, mask_value=None, sigma=3.0,
-                        sigma_lower=None, sigma_upper=None, maxiters=5,
-                        cenfunc='median', stdfunc='std', std_ddof=0,
-                        axis=None, grow=False):
+                        sigma_lower=None, sigma_upper=None, iters=5,
+                        cenfunc=np.ma.median, stdfunc=np.std, std_ddof=0,
+                        axis=None):
     """
     Calculate sigma-clipped statistics on the provided data.
 
     Parameters
     ----------
-    data : array_like or `~numpy.ma.MaskedArray`
+    data : array-like
         Data array or object that can be converted to an array.
 
     mask : `numpy.ndarray` (bool), optional
@@ -729,77 +389,64 @@ def sigma_clipped_stats(data, mask=None, mask_value=None, sigma=3.0,
         input ``mask``.
 
     sigma : float, optional
-        The number of standard deviations to use for both the lower and
-        upper clipping limit.  These limits are overridden by
-        ``sigma_lower`` and ``sigma_upper``, if input.  The default is
-        3.
+        The number of standard deviations to use as the lower and upper
+        clipping limit.  These limits are overridden by ``sigma_lower``
+        and ``sigma_upper``, if input. Defaults to 3.
 
-    sigma_lower : float or `None`, optional
+    sigma_lower : float, optional
         The number of standard deviations to use as the lower bound for
-        the clipping limit.  If `None` then the value of ``sigma`` is
-        used.  The default is `None`.
+        the clipping limit.  If `None` then the value of ``sigma`` is used.
+        Defaults to `None`.
 
-    sigma_upper : float or `None`, optional
+    sigma_upper : float, optional
         The number of standard deviations to use as the upper bound for
-        the clipping limit.  If `None` then the value of ``sigma`` is
-        used.  The default is `None`.
+        the clipping limit.  If `None` then the value of ``sigma`` is used.
+        Defaults to `None`.
 
-    maxiters : int or `None`, optional
-        The maximum number of sigma-clipping iterations to perform or
-        `None` to clip until convergence is achieved (i.e., iterate
-        until the last iteration clips nothing).  If convergence is
-        achieved prior to ``maxiters`` iterations, the clipping
-        iterations will stop.  The default is 5.
+    iters : int, optional
+        The number of iterations to perform sigma clipping, or `None` to
+        clip until convergence is achieved (i.e., continue until the
+        last iteration clips nothing) when calculating the statistics.
+        Defaults to 5.
 
-    cenfunc : {'median', 'mean'} or callable, optional
-        The statistic or callable function/object used to compute the
-        center value for the clipping.  If set to ``'median'`` or
-        ``'mean'`` then having the optional `bottleneck`_ package
-        installed will result in the best performance.  If using a
-        callable function/object and the ``axis`` keyword is used, then
-        it must be callable that can ignore NaNs (e.g., `numpy.nanmean`)
-        and has an ``axis`` keyword to return an array with axis
-        dimension(s) removed.  The default is ``'median'``.
+    cenfunc : callable, optional
+        The function used to compute the center for the clipping. Must
+        be a callable that takes in a masked array and outputs the
+        central value. Defaults to the median (`numpy.ma.median`).
 
-        .. _bottleneck:  https://github.com/pydata/bottleneck
+    stdfunc : callable, optional
+        The function used to compute the standard deviation about the
+        center. Must be a callable that takes in a masked array and
+        outputs a width estimator. Masked (rejected) pixels are those
+        where::
 
-    stdfunc : {'std'} or callable, optional
-        The statistic or callable function/object used to compute the
-        standard deviation about the center value.  If set to ``'std'``
-        then having the optional `bottleneck`_ package installed will
-        result in the best performance.  If using a callable
-        function/object and the ``axis`` keyword is used, then it must
-        be callable that can ignore NaNs (e.g., `numpy.nanstd`) and has
-        an ``axis`` keyword to return an array with axis dimension(s)
-        removed.  The default is ``'std'``.
+             deviation < (-sigma_lower * stdfunc(deviation))
+             deviation > (sigma_upper * stdfunc(deviation))
+
+        where::
+
+            deviation = data - cenfunc(data [,axis=int])
+
+        Defaults to the standard deviation (`numpy.std`).
 
     std_ddof : int, optional
         The delta degrees of freedom for the standard deviation
         calculation.  The divisor used in the calculation is ``N -
         std_ddof``, where ``N`` represents the number of elements.  The
-        default is 0.
+        default is zero.
 
     axis : `None` or int or tuple of int, optional
-        The axis or axes along which to sigma clip the data.  If `None`,
-        then the flattened data will be used.  ``axis`` is passed
-        to the ``cenfunc`` and ``stdfunc``.  The default is `None`.
-
-    grow : float or `False`, optional
-        Radius within which to mask the neighbouring pixels of those that
-        fall outwith the clipping limits (only applied along ``axis``, if
-        specified). As an example, for a 2D image a value of 1 will mask the
-        nearest pixels in a cross pattern around each deviant pixel, while
-        1.5 will also reject the nearest diagonal neighbours and so on.
+        If not `None`, clip along the given axis or axes.  For this case,
+        ``axis`` will be passed on to ``cenfunc`` and ``stdfunc``, which
+        are expected to return an array with the axis dimension(s) removed
+        (like the numpy functions).  If `None`, clip over all axes.
+        Defaults to `None`.
 
     Returns
     -------
     mean, median, stddev : float
         The mean, median, and standard deviation of the sigma-clipped
         data.
-
-    See Also
-    --------
-    SigmaClip, sigma_clip
     """
 
     if mask is not None:
@@ -807,22 +454,18 @@ def sigma_clipped_stats(data, mask=None, mask_value=None, sigma=3.0,
     if mask_value is not None:
         data = np.ma.masked_values(data, mask_value)
 
-    if isinstance(data, np.ma.MaskedArray) and data.mask.all():
-        return np.ma.masked, np.ma.masked, np.ma.masked
+    data_clip = sigma_clip(data, sigma=sigma, sigma_lower=sigma_lower,
+                           sigma_upper=sigma_upper, iters=iters,
+                           cenfunc=cenfunc, stdfunc=stdfunc, axis=axis)
 
-    sigclip = SigmaClip(sigma=sigma, sigma_lower=sigma_lower,
-                        sigma_upper=sigma_upper, maxiters=maxiters,
-                        cenfunc=cenfunc, stdfunc=stdfunc, grow=grow)
-    data_clipped = sigclip(data, axis=axis, masked=False, return_bounds=False,
-                           copy=False)
+    mean = np.ma.mean(data_clip, axis=axis)
+    median = np.ma.median(data_clip, axis=axis)
+    std = np.ma.std(data_clip, ddof=std_ddof, axis=axis)
 
-    if HAS_BOTTLENECK:
-        mean = _nanmean(data_clipped, axis=axis)
-        median = _nanmedian(data_clipped, axis=axis)
-        std = _nanstd(data_clipped, ddof=std_ddof, axis=axis)
-    else:  # pragma: no cover
-        mean = np.nanmean(data_clipped, axis=axis)
-        median = np.nanmedian(data_clipped, axis=axis)
-        std = np.nanstd(data_clipped, ddof=std_ddof, axis=axis)
+    if axis is None and np.ma.isMaskedArray(median):
+        # np.ma.median now always return a MaskedArray, even with one
+        # element. So for compatibility with previous versions of astropy,
+        # we keep taking the scalar value.
+        median = median.item()
 
     return mean, median, std
