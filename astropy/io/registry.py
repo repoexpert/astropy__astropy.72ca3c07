@@ -503,8 +503,6 @@ def read(cls, *args, format=None, cache=False, **kwargs):
                     try:
                         ctx = get_readable_fileobj(args[0], encoding='binary', cache=cache)
                         fileobj = ctx.__enter__()
-                    except OSError:
-                        raise
                     except Exception:
                         fileobj = None
                     else:
