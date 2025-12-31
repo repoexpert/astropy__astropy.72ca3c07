@@ -612,7 +612,7 @@ class Table:
     pprint_exclude_names = PprintIncludeExclude()
     pprint_include_names = PprintIncludeExclude()
 
-    def as_array(self, keep_byteorder=False, names=None):
+    def as_array(self, keep_byteorder=False):
         """
         Return a new copy of the table in the form of a structured np.ndarray or
         np.ma.MaskedArray object (as appropriate).
@@ -623,10 +623,6 @@ class Table:
             By default the returned array has all columns in native byte
             order.  However, if this option is `True` this preserves the
             byte order of all columns (if any are non-native).
-
-        names : list, optional:
-            List of column names to include for returned structured array.
-            Default is to include all table columns.
 
         Returns
         -------
@@ -644,9 +640,6 @@ class Table:
         dtype = []
 
         cols = self.columns.values()
-
-        if names is not None:
-            cols = [col for col in cols if col.info.name in names]
 
         for col in cols:
             col_descr = descr(col)
