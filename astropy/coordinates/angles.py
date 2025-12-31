@@ -256,9 +256,8 @@ class Angle(u.SpecificTypeQuantity):
 
         Returns
         -------
-        strrepr : str or array
-            A string representation of the angle. If the angle is an array, this
-            will be an array with a unicode dtype.
+        strrepr : str
+            A string representation of the angle.
 
 
         """
@@ -356,7 +355,7 @@ class Angle(u.SpecificTypeQuantity):
                 s = f'${s}$'
             return s
 
-        format_ufunc = np.vectorize(do_format, otypes=['U'])
+        format_ufunc = np.vectorize(do_format, otypes=[np.object])
         result = format_ufunc(values)
 
         if result.ndim == 0:
