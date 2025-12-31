@@ -115,38 +115,6 @@ class FalseArray(np.ndarray):
                              .format(self.__class__.__name__))
 
 
-def _expand_string_array_for_values(arr, values):
-    """
-    For string-dtype return a version of ``arr`` that is wide enough for ``values``.
-    If ``arr`` is not string-dtype or does not need expansion then return ``arr``.
-
-    Parameters
-    ----------
-    arr : np.ndarray
-        Input array
-    values : scalar or array_like
-        Values for width comparison for string arrays
-
-    Returns
-    -------
-    arr_expanded : np.ndarray
-
-    """
-    if arr.dtype.kind in ('U', 'S') and values is not np.ma.masked:
-        # Find the length of the longest string in the new values.
-        values_str_len = np.char.str_len(values).max()
-
-        # Determine character repeat count of arr.dtype.  Returns a positive
-        # int or None (something like 'U0' is not possible in numpy).  If new values
-        # are longer than current then make a new (wider) version of arr.
-        arr_str_len = dtype_bytes_or_chars(arr.dtype)
-        if arr_str_len and values_str_len > arr_str_len:
-            arr_dtype = arr.dtype.byteorder + arr.dtype.kind + str(values_str_len)
-            arr = arr.astype(arr_dtype)
-
-    return arr
-
-
 def _convert_sequence_data_to_array(data, dtype=None):
     """Convert N-d sequence-like data to ndarray or MaskedArray.
 
@@ -1190,8 +1158,10 @@ class Column(BaseColumn):
             data = np.insert(self, obj, None, axis=axis)
             data[obj] = values
         else:
-            self_for_insert = _expand_string_array_for_values(self, values)
-            data = np.insert(self_for_insert, obj, values, axis=axis)
+            # Explicitly convert to dtype of this column.  Needed because numpy 1.7
+            # enforces safe casting by default, so .  This isn't the case for 1.6 or 1.8+.
+            values = np.asarray(values, dtype=self.dtype)
+            data = np.insert(self, obj, values, axis=axis)
 
         out = data.view(self.__class__)
         out.__array_finalize__(self)
@@ -1503,7 +1473,9 @@ class MaskedColumn(Column, _MaskedColumnGetitemShim, ma.MaskedArray):
             new_data = np.insert(self_ma.data, obj, None, axis=axis)
             new_data[obj] = values
         else:
-            self_ma = _expand_string_array_for_values(self_ma, values)
+            # Explicitly convert to dtype of this column.  Needed because numpy 1.7
+            # enforces safe casting by default, so .  This isn't the case for 1.6 or 1.8+.
+            values = np.asarray(values, dtype=self.dtype)
             new_data = np.insert(self_ma.data, obj, values, axis=axis)
 
         if mask is None:
@@ -1512,7 +1484,7 @@ class MaskedColumn(Column, _MaskedColumnGetitemShim, ma.MaskedArray):
                 if self.dtype.kind == 'O':
                     mask = False
                 else:
-                    mask = np.zeros(np.shape(values), dtype=bool)
+                    mask = np.zeros(values.shape, dtype=bool)
 
         new_mask = np.insert(self_ma.mask, obj, mask, axis=axis)
         new_ma = np.ma.array(new_data, mask=new_mask, copy=False)
