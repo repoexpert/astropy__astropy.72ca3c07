@@ -569,23 +569,21 @@ def brightness_temperature(frequency, beam_area=None):
 
         >>> import numpy as np
         >>> from astropy import units as u
-        >>> beam_sigma = 50*u.arcsec
-        >>> beam_area = 2*np.pi*(beam_sigma)**2
+        >>> beam_area = np.pi*(50*u.arcsec)**2
         >>> freq = 5*u.GHz
-        >>> equiv = u.brightness_temperature(freq)
-        >>> (1*u.Jy/beam_area).to(u.K, equivalencies=equiv)  # doctest: +FLOAT_CMP
-        <Quantity 3.526295144567176 K>
+        >>> equiv = u.brightness_temperature(beam_area, freq)
+        >>> u.Jy.to(u.K, equivalencies=equiv)  # doctest: +FLOAT_CMP
+        7.052588858846446
+        >>> (1*u.Jy).to(u.K, equivalencies=equiv)  # doctest: +FLOAT_CMP
+        <Quantity 7.052588858846446 K>
 
     VLA synthetic beam::
 
-        >>> bmaj = 15*u.arcsec
-        >>> bmin = 15*u.arcsec
-        >>> fwhm_to_sigma = 1./(8*np.log(2))**0.5
-        >>> beam_area = 2.*np.pi*(bmaj*bmin*fwhm_to_sigma**2)
+        >>> beam_area = np.pi*(15*u.arcsec)**2
         >>> freq = 5*u.GHz
-        >>> equiv = u.brightness_temperature(freq)
-        >>> (u.Jy/beam_area).to(u.K, equivalencies=equiv)  # doctest: +FLOAT_CMP
-        <Quantity 217.2658703625732 K>
+        >>> equiv = u.brightness_temperature(beam_area, freq)
+        >>> u.Jy.to(u.K, equivalencies=equiv)  # doctest: +FLOAT_CMP
+        78.36209843162719
 
     Any generic surface brightness:
 
@@ -593,43 +591,8 @@ def brightness_temperature(frequency, beam_area=None):
         >>> surf_brightness.to(u.K, equivalencies=u.brightness_temperature(500*u.GHz)) # doctest: +FLOAT_CMP
         <Quantity 130.1931904778803 K>
     """
-    if frequency.unit.is_equivalent(si.sr):
-        if not beam_area.unit.is_equivalent(si.Hz):
-            raise ValueError("The inputs to `brightness_temperature` are "
-                             "frequency and angular area.")
-        warnings.warn("The inputs to `brightness_temperature` have changed. "
-                      "Frequency is now the first input, and angular area "
-                      "is the second, optional input.",
-                      AstropyDeprecationWarning)
-        frequency, beam_area = beam_area, frequency
-
-    nu = frequency.to(si.GHz, spectral())
-
-    if beam_area is not None:
-        beam = beam_area.to_value(si.sr)
-
-        def convert_Jy_to_K(x_jybm):
-            factor = (2 * _si.k_B * si.K * nu**2 / _si.c**2).to(astrophys.Jy).value
-            return (x_jybm / beam / factor)
-
-        def convert_K_to_Jy(x_K):
-            factor = (astrophys.Jy / (2 * _si.k_B * nu**2 / _si.c**2)).to(si.K).value
-            return (x_K * beam / factor)
-
-        return Equivalency([(astrophys.Jy, si.K, convert_Jy_to_K, convert_K_to_Jy),
-                            (astrophys.Jy/astrophys.beam, si.K, convert_Jy_to_K, convert_K_to_Jy),],
-                           "brightness_temperature", {'frequency': frequency, 'beam_area': beam_area})
-    else:
-        def convert_JySr_to_K(x_jysr):
-            factor = (2 * _si.k_B * si.K * nu**2 / _si.c**2).to(astrophys.Jy).value
-            return (x_jysr / factor)
-
-        def convert_K_to_JySr(x_K):
-            factor = (astrophys.Jy / (2 * _si.k_B * nu**2 / _si.c**2)).to(si.K).value
-            return (x_K / factor) # multiplied by 1x for 1 steradian
-
-        return Equivalency([(astrophys.Jy/si.sr, si.K, convert_JySr_to_K, convert_K_to_JySr)],
-                           "brightness_temperature", {'frequency': frequency, 'beam_area': beam_area})
+    beam = beam_area.to(si.sr).value
+    nu = disp.to(si.GHz, spectral())
 
 
 def beam_angular_area(beam_area):
