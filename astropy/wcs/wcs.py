@@ -466,7 +466,7 @@ class WCS(FITSWCSAPIMixin, WCSBase):
             det2im = self._read_det2im_kw(header, fobj, err=minerr)
             cpdis = self._read_distortion_kw(
                 header, fobj, dist='CPDIS', err=minerr)
-            sip = self._read_sip_kw(header, wcskey=key)
+            sip = self._read_sip_kw(header)
             self._remove_sip_kw(header)
 
             header_string = header.tostring()
@@ -1057,7 +1057,7 @@ reduce these to 2 dimensions using the naxis kwarg.
                        if m is not None):
             del header[key]
 
-    def _read_sip_kw(self, header, wcskey=""):
+    def _read_sip_kw(self, header):
         """
         Reads `SIP`_ header keywords and returns a `~astropy.wcs.Sip`
         object.
@@ -1099,7 +1099,7 @@ reduce these to 2 dimensions using the naxis kwarg.
             del header['A_ORDER']
             del header['B_ORDER']
 
-            ctype = [header[f'CTYPE{nax}{wcskey}'] for nax in range(1, self.naxis + 1)]
+            ctype=[header['CTYPE{0}'.format(nax)] for nax in range(1, self.naxis + 1)]
             if any(not ctyp.endswith('-SIP') for ctyp in ctype):
                 message = """
                 Inconsistent SIP distortion information is present in the FITS header and the WCS object:
@@ -1167,12 +1167,12 @@ reduce these to 2 dimensions using the naxis kwarg.
         if a is None and b is None and ap is None and bp is None:
             return None
 
-        if f"CRPIX1{wcskey}" not in header or f"CRPIX2{wcskey}" not in header:
+        if "CRPIX1" not in header or "CRPIX2" not in header:
             raise ValueError(
                 "Header has SIP keywords without CRPIX keywords")
 
-        crpix1 = header.get(f"CRPIX1{wcskey}")
-        crpix2 = header.get(f"CRPIX2{wcskey}")
+        crpix1 = header.get("CRPIX1")
+        crpix2 = header.get("CRPIX2")
 
         return Sip(a, b, ap, bp, (crpix1, crpix2))
 
