@@ -20,7 +20,6 @@ import contextlib
 from os import path
 from textwrap import TextWrapper
 from warnings import warn
-from contextlib import contextmanager
 
 from astropy.extern.configobj import configobj, validate
 from astropy.utils import find_current_module, silence
@@ -328,34 +327,6 @@ class ConfigItem:
         sec = get_config(self.module, rootname=self.rootname)
 
         sec[self.name] = value
-
-    @contextmanager
-    def set_temp(self, value):
-        """
-        Sets this item to a specified value only inside a with block.
-
-        Use as::
-
-            ITEM = ConfigItem('ITEM', 'default', 'description')
-
-            with ITEM.set_temp('newval'):
-                #... do something that wants ITEM's value to be 'newval' ...
-                print(ITEM)
-
-            # ITEM is now 'default' after the with block
-
-        Parameters
-        ----------
-        value
-            The value to set this item to inside the with block.
-
-        """
-        initval = self()
-        self.set(value)
-        try:
-            yield
-        finally:
-            self.set(initval)
 
     def reload(self):
         """ Reloads the value of this ``ConfigItem`` from the relevant
