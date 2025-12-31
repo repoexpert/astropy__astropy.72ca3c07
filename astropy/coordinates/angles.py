@@ -462,10 +462,16 @@ class Angle(u.SpecificTypeQuantity):
         return np.array2string(self, formatter={'all': formatter})
 
     def __str__(self):
-        return self._str_helper()
+        return str(self.to_string())
 
     def _repr_latex_(self):
-        return self._str_helper(format='latex')
+        if self.isscalar:
+            return self.to_string(format='latex')
+        else:
+            # Need to do a magic incantation to convert to str.  Regular str
+            # or array2string causes all backslashes to get doubled.
+            return np.array2string(self.to_string(format='latex'),
+                                   formatter={'str_kind': lambda x: x})
 
 
 def _no_angle_subclass(obj):
