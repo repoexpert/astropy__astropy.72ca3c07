@@ -704,7 +704,7 @@ def reload_config(packageormod=None, rootname=None):
     sec.reload()
 
 
-def is_unedited_config_file(content, template_content=None):
+def is_unedited_config_file(filename):
     """
     Determines if a config file can be safely replaced because it doesn't
     actually contain any meaningful content.
@@ -720,6 +720,9 @@ def is_unedited_config_file(content, template_content=None):
     # We want to calculate the md5sum using universal line endings, so
     # that even if the files had their line endings converted to \r\n
     # on Windows, this will still work.
+
+    with io.open(filename, 'rt', encoding='latin-1') as fd:
+        content = fd.read()
 
     content = content.encode('latin-1')
 
@@ -798,25 +801,14 @@ def update_default_config(pkg, default_cfg_dir_or_fn, version=None, rootname='as
         # system, so just return.
         return False
 
-    cfgfn = get_config(pkg, rootname=rootname).filename
-
-    with open(default_cfgfn, 'rt', encoding='latin-1') as fr:
-        template_content = fr.read()
+    cfgfn = get_config(pkg).filename
 
     doupdate = False
     if cfgfn is not None:
         if path.exists(cfgfn):
-            with open(cfgfn, 'rt', encoding='latin-1') as fd:
-                content = fd.read()
-
-            identical = (content == template_content)
-
-            if not identical:
-                doupdate = is_unedited_config_file(
-                    content, template_content)
+            doupdate = is_unedited_config_file(cfgfn)
         elif path.exists(path.dirname(cfgfn)):
             doupdate = True
-            identical = False
 
     if version is None:
         version = resolve_name(pkg, '__version__')
@@ -831,13 +823,16 @@ def update_default_config(pkg, default_cfg_dir_or_fn, version=None, rootname='as
         needs_template = False
 
     if doupdate or needs_template:
+        with io.open(default_cfgfn, 'rb') as fr:
+            content = fr.read()
+
         if needs_template:
-            with open(template_path, 'wt', encoding='latin-1') as fw:
-                fw.write(template_content)
+            with io.open(template_path, 'wb') as fw:
+                fw.write(content)
             # If we just installed a new template file and we can't
             # update the main configuration file because it has user
             # changes, display a warning.
-            if not identical and not doupdate:
+            if not doupdate:
                 warn(
                     "The configuration options in {} {} may have changed, "
                     "your configuration file was not updated in order to "
@@ -846,9 +841,9 @@ def update_default_config(pkg, default_cfg_dir_or_fn, version=None, rootname='as
                         pkg, version, template_path),
                     ConfigurationChangedWarning)
 
-        if doupdate and not identical:
-            with open(cfgfn, 'wt', encoding='latin-1') as fw:
-                fw.write(template_content)
+        if doupdate:
+            with io.open(cfgfn, 'wb') as fw:
+                fw.write(content)
             return True
 
     return False
