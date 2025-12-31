@@ -1322,57 +1322,6 @@ class CartesianRepresentation(BaseRepresentation):
     def to_cartesian(self):
         return self
 
-    def transform(self, matrix):
-        """
-        Transform the cartesian coordinates using a 3x3 matrix.
-
-        This returns a new representation and does not modify the original one.
-        Any differentials attached to this representation will also be
-        transformed.
-
-        Parameters
-        ----------
-        matrix : `~numpy.ndarray`
-            A 3x3 transformation matrix, such as a rotation matrix.
-
-
-        Examples
-        --------
-
-        We can start off by creating a cartesian representation object:
-
-            >>> from astropy import units as u
-            >>> from astropy.coordinates import CartesianRepresentation
-            >>> rep = CartesianRepresentation([1, 2] * u.pc,
-            ...                               [2, 3] * u.pc,
-            ...                               [3, 4] * u.pc)
-
-        We now create a rotation matrix around the z axis:
-
-            >>> from astropy.coordinates.matrix_utilities import rotation_matrix
-            >>> rotation = rotation_matrix(30 * u.deg, axis='z')
-
-        Finally, we can apply this transformation:
-
-            >>> rep_new = rep.transform(rotation)
-            >>> rep_new.xyz  # doctest: +FLOAT_CMP
-            <Quantity [[ 1.8660254 , 3.23205081],
-                       [ 1.23205081, 1.59807621],
-                       [ 3.        , 4.        ]] pc>
-        """
-        # erfa rxp: Multiply a p-vector by an r-matrix.
-        p = erfa_ufunc.rxp(matrix, self.get_xyz(xyz_axis=-1))
-        # Handle differentials attached to this representation
-        if self.differentials:
-            # TODO: speed this up going via d.d_xyz.
-            new_diffs = dict(
-                (k, d.from_cartesian(d.to_cartesian().transform(matrix)))
-                for k, d in self.differentials.items())
-        else:
-            new_diffs = None
-
-        return self.__class__(p, xyz_axis=-1, copy=False, differentials=new_diffs)
-
     def _combine_operation(self, op, other, reverse=False):
         self._raise_if_has_differentials(op.__name__)
 

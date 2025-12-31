@@ -1337,8 +1337,23 @@ class DynamicMatrixTransform(BaseAffineTransform):
                          register_graph=register_graph)
 
     def __call__(self, fromcoord, toframe):
-        M = self.matrix_func(fromcoord, toframe)
-        newrep = self._apply_transform(fromcoord, M, None)
+        from .representation import CartesianRepresentation, \
+                                    UnitSphericalRepresentation
+
+        xyz = fromcoord.represent_as(CartesianRepresentation).xyz
+        v = xyz.reshape((3, xyz.size // 3))
+        v2 = np.dot(np.asarray(self.matrix_func(fromcoord, toframe)), v)
+        subshape = xyz.shape[1:]
+        x = v2[0].reshape(subshape)
+        y = v2[1].reshape(subshape)
+        z = v2[2].reshape(subshape)
+
+        newrep = CartesianRepresentation(x, y, z)
+        if issubclass(fromcoord.data.__class__, UnitSphericalRepresentation):
+            #need to special-case this because otherwise the new class will
+            #think it has a valid distance
+            newrep = newrep.represent_as(UnitSphericalRepresentation)
+
         return toframe.realize_frame(newrep)
 
 
