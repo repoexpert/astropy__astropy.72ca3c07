@@ -119,119 +119,122 @@ class NDData(NDDataBase):
     def __init__(self, data, uncertainty=None, mask=None, wcs=None,
                  meta=None, unit=None, copy=False):
 
-        # Rather pointless since the NDDataBase does not implement any setting
-        # but before the NDDataBase did call the uncertainty
-        # setter. But if anyone wants to alter this behavior again the call
-        # to the superclass NDDataBase should be in here.
-        super().__init__()
+        super(NDData, self).__init__()
 
-        # Check if data is any type from which to collect some implicitly
-        # passed parameters.
-        if isinstance(data, NDData):  # don't use self.__class__ (issue #4137)
-            # Of course we need to check the data because subclasses with other
-            # init-logic might be passed in here. We could skip these
-            # tests if we compared for self.__class__ but that has other
-            # drawbacks.
-
-            # Comparing if there is an explicit and an implicit unit parameter.
-            # If that is the case use the explicit one and issue a warning
-            # that there might be a conflict. In case there is no explicit
-            # unit just overwrite the unit parameter with the NDData.unit
-            # and proceed as if that one was given as parameter. Same for the
-            # other parameters.
-            if (unit is not None and data.unit is not None and
-                    unit != data.unit):
-                log.info("overwriting NDData's current "
-                         "unit with specified unit.")
-            elif data.unit is not None:
-                unit = data.unit
-
-            if uncertainty is not None and data.uncertainty is not None:
-                log.info("overwriting NDData's current "
-                         "uncertainty with specified uncertainty.")
-            elif data.uncertainty is not None:
-                uncertainty = data.uncertainty
-
-            if mask is not None and data.mask is not None:
-                log.info("overwriting NDData's current "
-                         "mask with specified mask.")
-            elif data.mask is not None:
-                mask = data.mask
-
-            if wcs is not None and data.wcs is not None:
-                log.info("overwriting NDData's current "
-                         "wcs with specified wcs.")
-            elif data.wcs is not None:
-                wcs = data.wcs
-
-            if meta is not None and data.meta is not None:
-                log.info("overwriting NDData's current "
-                         "meta with specified meta.")
-            elif data.meta is not None:
-                meta = data.meta
-
-            data = data.data
+        if isinstance(data, self.__class__):
+            self._data = np.array(data.data, subok=True, copy=False)
+            self.uncertainty = data.uncertainty
+            self._mask = data.mask
+            self._wcs = data.wcs
+            self.meta = data.meta
+            self._unit = data.unit
 
         else:
-            if hasattr(data, 'mask') and hasattr(data, 'data'):
-                # Separating data and mask
-                if mask is not None:
-                    log.info("overwriting Masked Objects's current "
+            # Check if data is any type from which to collect some implicitly
+            # passed parameters.
+            if isinstance(data, NDData):  # don't use self.__class__ (issue #4137)
+                # Of course we need to check the data because subclasses with other
+                # init-logic might be passed in here. We could skip these
+                # tests if we compared for self.__class__ but that has other
+                # drawbacks.
+
+                # Comparing if there is an explicit and an implicit unit parameter.
+                # If that is the case use the explicit one and issue a warning
+                # that there might be a conflict. In case there is no explicit
+                # unit just overwrite the unit parameter with the NDData.unit
+                # and proceed as if that one was given as parameter. Same for the
+                # other parameters.
+                if (unit is not None and data.unit is not None and
+                        unit != data.unit):
+                    log.info("overwriting NDData's current "
+                             "unit with specified unit.")
+                elif data.unit is not None:
+                    unit = data.unit
+
+                if uncertainty is not None and data.uncertainty is not None:
+                    log.info("overwriting NDData's current "
+                             "uncertainty with specified uncertainty.")
+                elif data.uncertainty is not None:
+                    uncertainty = data.uncertainty
+
+                if mask is not None and data.mask is not None:
+                    log.info("overwriting NDData's current "
                              "mask with specified mask.")
-                else:
+                elif data.mask is not None:
                     mask = data.mask
 
-                # Just save the data for further processing, we could be given
-                # a masked Quantity or something else entirely. Better to check
-                # it first.
+                if wcs is not None and data.wcs is not None:
+                    log.info("overwriting NDData's current "
+                             "wcs with specified wcs.")
+                elif data.wcs is not None:
+                    wcs = data.wcs
+
+                if meta is not None and data.meta is not None:
+                    log.info("overwriting NDData's current "
+                             "meta with specified meta.")
+                elif data.meta is not None:
+                    meta = data.meta
+
                 data = data.data
 
-            if isinstance(data, Quantity):
-                if unit is not None and unit != data.unit:
-                    log.info("overwriting Quantity's current "
-                             "unit with specified unit.")
-                else:
-                    unit = data.unit
-                data = data.value
+            else:
+                if hasattr(data, 'mask') and hasattr(data, 'data'):
+                    # Separating data and mask
+                    if mask is not None:
+                        log.info("overwriting Masked Objects's current "
+                                 "mask with specified mask.")
+                    else:
+                        mask = data.mask
 
-        # Quick check on the parameters if they match the requirements.
-        if (not hasattr(data, 'shape') or not hasattr(data, '__getitem__') or
-                not hasattr(data, '__array__')):
-            # Data doesn't look like a numpy array, try converting it to
-            # one.
-            data = np.array(data, subok=True, copy=False)
+                    # Just save the data for further processing, we could be given
+                    # a masked Quantity or something else entirely. Better to check
+                    # it first.
+                    data = data.data
 
-        # Another quick check to see if what we got looks like an array
-        # rather than an object (since numpy will convert a
-        # non-numerical/non-string inputs to an array of objects).
-        if data.dtype == 'O':
-            raise TypeError("could not convert data to numpy array.")
+                if isinstance(data, Quantity):
+                    if unit is not None and unit != data.unit:
+                        log.info("overwriting Quantity's current "
+                                 "unit with specified unit.")
+                    else:
+                        unit = data.unit
+                    data = data.value
 
-        if unit is not None:
-            unit = Unit(unit)
+            # Quick check on the parameters if they match the requirements.
+            if (not hasattr(data, 'shape') or not hasattr(data, '__getitem__') or
+                    not hasattr(data, '__array__')):
+                # Data doesn't look like a numpy array, try converting it to
+                # one.
+                data = np.array(data, subok=True, copy=False)
 
-        if copy:
-            # Data might have been copied before but no way of validating
-            # without another variable.
-            data = deepcopy(data)
-            mask = deepcopy(mask)
-            wcs = deepcopy(wcs)
-            meta = deepcopy(meta)
-            uncertainty = deepcopy(uncertainty)
-            # Actually - copying the unit is unnecessary but better safe
-            # than sorry :-)
-            unit = deepcopy(unit)
+            # Another quick check to see if what we got looks like an array
+            # rather than an object (since numpy will convert a
+            # non-numerical/non-string inputs to an array of objects).
+            if data.dtype == 'O':
+                raise TypeError("could not convert data to numpy array.")
 
-        # Validate the wcs
+            if unit is not None:
+                unit = Unit(unit)
 
-        # Store the attributes
-        self._data = data
-        self.mask = mask
-        self._wcs = wcs
-        self.meta = meta  # TODO: Make this call the setter sometime
-        self._unit = unit
-        # Call the setter for uncertainty to further check the uncertainty
-        self.uncertainty = uncertainty
+            if copy:
+                # Data might have been copied before but no way of validating
+                # without another variable.
+                data = deepcopy(data)
+                mask = deepcopy(mask)
+                wcs = deepcopy(wcs)
+                meta = deepcopy(meta)
+                uncertainty = deepcopy(uncertainty)
+                # Actually - copying the unit is unnecessary but better safe
+                # than sorry :-)
+                unit = deepcopy(unit)
+
+            # Store the attributes
+            self._data = data
+            self.mask = mask
+            self._wcs = wcs
+            self.meta = meta  # TODO: Make this call the setter sometime
+            self._unit = unit
+            # Call the setter for uncertainty to further check the uncertainty
+            self.uncertainty = uncertainty
 
     def __str__(self):
         return str(self.data)
