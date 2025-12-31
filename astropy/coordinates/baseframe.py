@@ -1066,20 +1066,6 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
         cached_repr = self.cache['representation'].get(cache_key)
         if not cached_repr:
             if differential_cls:
-                # Sanity check to ensure we do not just drop radial
-                # velocity.  TODO: should Representation.represent_as
-                # allow this transformation in the first place?
-                if (isinstance(self.data, r.UnitSphericalRepresentation)
-                    and issubclass(representation_cls, r.CartesianRepresentation)
-                    and not isinstance(self.data.differentials['s'],
-                                       (r.UnitSphericalDifferential,
-                                        r.UnitSphericalCosLatDifferential,
-                                        r.RadialDifferential))):
-                    raise u.UnitConversionError(
-                        'need a distance to retrieve a cartesian representation '
-                        'when both radial velocity and proper motion are present, '
-                        'since otherwise the units cannot match.')
-
                 # TODO NOTE: only supports a single differential
                 data = self.data.represent_as(representation_cls,
                                               differential_cls)
@@ -1126,16 +1112,8 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
                               and comp not in data_diff.__class__.attr_classes):
                             continue
 
-                        # Try to convert to requested units. Since that might
-                        # not be possible (e.g., for a coordinate with proper
-                        # motion but without distance, one cannot convert to a
-                        # cartesian differential in km/s), we allow the unit
-                        # conversion to fail.  See gh-7028 for discussion.
                         if new_attr_unit and hasattr(diff, comp):
-                            try:
-                                diffkwargs[comp] = diffkwargs[comp].to(new_attr_unit)
-                            except Exception:
-                                pass
+                            diffkwargs[comp] = diffkwargs[comp].to(new_attr_unit)
 
                     diff = diff.__class__(copy=False, **diffkwargs)
 
@@ -1827,7 +1805,13 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
             raise ValueError('Frame has no associated velocity (Differential) '
                              'data information.')
 
-        return self.cartesian.differentials['s']
+        try:
+            v = self.cartesian.differentials['s']
+        except Exception:
+            raise ValueError('Could not retrieve a Cartesian velocity. Your '
+                             'frame must include velocity information for this '
+                             'to work.')
+        return v
 
     @property
     def proper_motion(self):
