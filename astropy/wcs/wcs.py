@@ -3135,12 +3135,6 @@ reduce these to 2 dimensions using the naxis kwarg.
         # (wcs[i] -> wcs.sub([i+1])
         return self.slice(item)
 
-    def __iter__(self):
-        # Having __getitem__ makes Python think WCS is iterable. However,
-        # Python first checks whether __iter__ is present, so we can raise an
-        # exception here.
-        raise TypeError(f"'{self.__class__.__name__}' object is not iterable")
-
     @property
     def axis_type_names(self):
         """
