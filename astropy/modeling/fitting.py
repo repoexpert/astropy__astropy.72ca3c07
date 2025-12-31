@@ -941,7 +941,7 @@ class FittingWithOutlierRemoval:
                 # prepare for looping over models:
                 try:
                     filtered_data = self.outlier_func(
-                        filtered_data - model_vals, **self.outlier_kwargs
+                        filtered_data, **self.outlier_kwargs
                     )
                 # If this happens to catch an error with a parameter other
                 # than axis, the next attempt will fail accordingly:
@@ -974,7 +974,7 @@ class FittingWithOutlierRemoval:
                 for row_data, row_mask, row_mod_vals in zip(data_T, mask_T,
                                                             model_vals_T):
                     masked_residuals = self.outlier_func(
-                        row_data - row_mod_vals, **self.outlier_kwargs
+                        row_data, **self.outlier_kwargs
                     )
                     row_data.data[:] = masked_residuals.data
                     row_mask[:] = masked_residuals.mask
@@ -984,9 +984,6 @@ class FittingWithOutlierRemoval:
                 warnings.warn('outlier_func did not accept axis argument; '
                               'reverted to slow loop over models.',
                               AstropyUserWarning)
-
-            # Recombine newly-masked residuals with model to get masked values:
-            filtered_data += model_vals
 
             # Re-fit the data after filtering, passing masked/unmasked values
             # for single models / sets, respectively:
