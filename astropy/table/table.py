@@ -1860,7 +1860,7 @@ class Table:
             return self.Row(self, item)
         elif (isinstance(item, np.ndarray) and item.shape == () and item.dtype.kind == 'i'):
             return self.Row(self, item.item())
-        elif self._is_list_or_tuple_of_str(item):
+        elif isinstance(item, (tuple, list)) and all(x in self.colnames for x in item):
             out = self.__class__([self[x] for x in item],
                                  copy_indices=self._copy_indices)
             out._groups = groups.TableGroups(out, indices=self.groups._indices,
