@@ -35,8 +35,6 @@ __all__ = [
     'ProgressBar', 'Spinner', 'print_code_line', 'ProgressBarOrSpinner',
     'terminal_size']
 
-_DEFAULT_ENCODING = 'utf-8'
-
 
 class _IPython:
     """Singleton class given access to IPython streams, etc."""
@@ -240,59 +238,6 @@ def _color_text(text, color):
     return f'\033[{color_code}m{text}\033[0m'
 
 
-def _decode_preferred_encoding(s):
-    """Decode the supplied byte string using the preferred encoding
-    for the locale (`locale.getpreferredencoding`) or, if the default encoding
-    is invalid, fall back first on utf-8, then on latin-1 if the message cannot
-    be decoded with utf-8.
-    """
-
-    enc = locale.getpreferredencoding()
-    try:
-        try:
-            return s.decode(enc)
-        except LookupError:
-            enc = _DEFAULT_ENCODING
-        return s.decode(enc)
-    except UnicodeDecodeError:
-        return s.decode('latin-1')
-
-
-def _write_with_fallback(s, write, fileobj):
-    """Write the supplied string with the given write function like
-    ``write(s)``, but use a writer for the locale's preferred encoding in case
-    of a UnicodeEncodeError.  Failing that attempt to write with 'utf-8' or
-    'latin-1'.
-    """
-    try:
-        write(s)
-        return write
-    except UnicodeEncodeError:
-        # Let's try the next approach...
-        pass
-
-    enc = locale.getpreferredencoding()
-    try:
-        Writer = codecs.getwriter(enc)
-    except LookupError:
-        Writer = codecs.getwriter(_DEFAULT_ENCODING)
-
-    f = Writer(fileobj)
-    write = f.write
-
-    try:
-        write(s)
-        return write
-    except UnicodeEncodeError:
-        Writer = codecs.getwriter('latin-1')
-        f = Writer(fileobj)
-        write = f.write
-
-    # If this doesn't work let the exception bubble up; I'm out of ideas
-    write(s)
-    return write
-
-
 def color_print(*args, end='\n', **kwargs):
     """
     Prints colors and styles to the terminal uses ANSI escape
@@ -342,7 +287,13 @@ def color_print(*args, end='\n', **kwargs):
             # versions; if this fails try creating a writer using the locale's
             # preferred encoding. If that fails too give up.
 
-            write = _write_with_fallback(msg, write, file)
+            try:
+                write(msg)
+            except UnicodeEncodeError:
+                Writer = codecs.getwriter(locale.getpreferredencoding())
+                file = Writer(file)
+                write = file.write
+                write(msg)
 
         write(end)
     else:
