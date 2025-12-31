@@ -896,7 +896,7 @@ class HeaderDiff(_BaseDiff):
             for keyword, count in sorted(self.diff_duplicate_keywords.items()):
                 self._writeln(f' Inconsistent duplicates of keyword {keyword!r:8}:')
                 self._writeln('  Occurs {} time(s) in a, {} times in (b)'
-                              .format(*count))
+                              .format(count))
 
         if self.diff_keyword_values or self.diff_keyword_comments:
             for keyword in self.common_keywords:
