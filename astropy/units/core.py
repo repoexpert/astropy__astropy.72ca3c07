@@ -1041,14 +1041,9 @@ class UnitBase:
         for funit, tunit, a, b in equivalencies:
             if tunit is not None:
                 if self._is_equivalent(funit):
-                    scale = funit.decompose().scale / unit.scale
-                    units.append(Unit(a(1.0 / scale) * tunit).decompose())
+                    units.append(tunit.decompose())
                 elif self._is_equivalent(tunit):
-                    scale = tunit.decompose().scale / unit.scale
-                    units.append(Unit(b(1.0 / scale) * funit).decompose())
-            else:
-                if self._is_equivalent(funit):
-                    units.append(Unit(unit.scale))
+                    units.append(funit.decompose())
 
         # Store partial results
         partial_results = []
@@ -1086,9 +1081,8 @@ class UnitBase:
         # Do we have any minimal results?
         for final_result in final_results:
             if len(final_result):
-                results = final_results[0].union(final_results[1])
-                cached_results[key] = results
-                return results
+                cached_results[key] = final_result
+                return final_result
 
         partial_results.sort(key=operator.itemgetter(0))
 
@@ -1203,10 +1197,6 @@ class UnitBase:
                             return True
                     elif unit._is_equivalent(tunit):
                         if has_bases_in_common(funit.decompose(), other):
-                            return True
-                else:
-                    if unit._is_equivalent(funit):
-                        if has_bases_in_common(dimensionless_unscaled, other):
                             return True
             return False
 
@@ -1363,15 +1353,12 @@ class UnitBase:
         units = set(unit_registry.get_units_with_physical_type(self))
         for funit, tunit, a, b in equivalencies:
             if tunit is not None:
-                if self.is_equivalent(funit) and tunit not in units:
-                    units.update(
-                        unit_registry.get_units_with_physical_type(tunit))
-                if self._is_equivalent(tunit) and funit not in units:
+                if funit not in units:
                     units.update(
                         unit_registry.get_units_with_physical_type(funit))
-            else:
-                if self.is_equivalent(funit):
-                    units.add(dimensionless_unscaled)
+                if tunit not in units:
+                    units.update(
+                        unit_registry.get_units_with_physical_type(tunit))
         return units
 
     class EquivalentUnitsList(list):
@@ -1475,8 +1462,8 @@ class UnitBase:
         results = self.compose(
             equivalencies=equivalencies, units=units, max_depth=1,
             include_prefix_units=include_prefix_units)
-        results = set(
-            x.bases[0] for x in results if len(x.bases) == 1)
+        results = [
+            x.bases[0] for x in results if len(x.bases) == 1]
         return self.EquivalentUnitsList(results)
 
     def is_unity(self):
