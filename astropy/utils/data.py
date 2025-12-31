@@ -146,7 +146,7 @@ def _is_inside(path, parent_path):
 
 @contextlib.contextmanager
 def get_readable_fileobj(name_or_obj, encoding=None, cache=False,
-                         show_progress=True, remote_timeout=None,
+                         show_progress=True,
                          sources=None, http_headers=None):
     """Yield a readable, seekable file-like object from a file or URL.
 
@@ -200,10 +200,6 @@ def get_readable_fileobj(name_or_obj, encoding=None, cache=False,
         Whether to display a progress bar if the file is downloaded
         from a remote server.  Default is `True`.
 
-    remote_timeout : float
-        Timeout for remote requests in seconds (default is the configurable
-        `astropy.utils.data.Conf.remote_timeout`).
-
     sources : list of str, optional
         If provided, a list of URLs to try to obtain the file from. The
         result will be stored under the original URL. The original URL
@@ -234,9 +230,7 @@ def get_readable_fileobj(name_or_obj, encoding=None, cache=False,
     close_fds = []
     delete_fds = []
 
-    if remote_timeout is None:
-        # use configfile default
-        remote_timeout = conf.remote_timeout
+    remote_timeout = conf.remote_timeout
 
     # Get a file object to the content
     if isinstance(name_or_obj, PATH_TYPES):
@@ -247,7 +241,7 @@ def get_readable_fileobj(name_or_obj, encoding=None, cache=False,
         if is_url:
             name_or_obj = download_file(
                 name_or_obj, cache=cache, show_progress=show_progress,
-                timeout=remote_timeout, sources=sources,
+                sources=sources,
                 http_headers=http_headers)
         fileobj = io.FileIO(name_or_obj, 'r')
         if is_url and not cache:
@@ -523,8 +517,7 @@ def get_pkg_data_fileobj(data_name, package=None, encoding=None, cache=True):
             yield fileobj
 
 
-def get_pkg_data_filename(data_name, package=None, show_progress=True,
-                          remote_timeout=None):
+def get_pkg_data_filename(data_name, package=None, show_progress=True):
     """
     Retrieves a data file from the standard locations for the package and
     provides a local filename for the data.
@@ -561,10 +554,6 @@ def get_pkg_data_filename(data_name, package=None, show_progress=True,
     show_progress : bool, optional
         Whether to display a progress bar if the file is downloaded
         from a remote server.  Default is `True`.
-
-    remote_timeout : float
-        Timeout for the requests in seconds (default is the
-        configurable `astropy.utils.data.Conf.remote_timeout`).
 
     Raises
     ------
@@ -607,9 +596,7 @@ def get_pkg_data_filename(data_name, package=None, show_progress=True,
     get_pkg_data_fileobj : returns a file-like object with the data
     """
 
-    if remote_timeout is None:
-        # use configfile default
-        remote_timeout = conf.remote_timeout
+    remote_timeout = conf.remote_timeout
 
     if data_name.startswith('hash/'):
         # first try looking for a local version if a hash is specified
@@ -618,7 +605,6 @@ def get_pkg_data_filename(data_name, package=None, show_progress=True,
         if hashfn is None:
             return download_file(conf.dataurl + data_name, cache=True,
                                  show_progress=show_progress,
-                                 timeout=remote_timeout,
                                  sources=[conf.dataurl + data_name,
                                           conf.dataurl_mirror + data_name])
         else:
@@ -634,7 +620,6 @@ def get_pkg_data_filename(data_name, package=None, show_progress=True,
         else:  # remote file
             return download_file(conf.dataurl + data_name, cache=True,
                                  show_progress=show_progress,
-                                 timeout=remote_timeout,
                                  sources=[conf.dataurl + data_name,
                                           conf.dataurl_mirror + data_name])
 
@@ -1024,11 +1009,12 @@ class _FTPTLSHandler(urllib.request.FTPHandler):
                               persistent=False)
 
 
-def _download_file_from_source(source_url, show_progress=True, timeout=None,
+def _download_file_from_source(source_url, show_progress=True,
                                remote_url=None, cache=False, pkgname='astropy',
                                http_headers=None, ftp_tls=None):
     from astropy.utils.console import ProgressBarOrSpinner
 
+    timeout = conf.remote_timeout
     if timeout == 0:
         raise urllib.error.URLError(
             f"URL {remote_url} was supposed to be downloaded but timeout was set to 0; "
@@ -1052,7 +1038,6 @@ def _download_file_from_source(source_url, show_progress=True, timeout=None,
         try:
             return _download_file_from_source(source_url,
                                               show_progress=show_progress,
-                                              timeout=timeout,
                                               remote_url=remote_url,
                                               cache=cache,
                                               pkgname=pkgname,
@@ -1123,7 +1108,7 @@ def _download_file_from_source(source_url, show_progress=True, timeout=None,
     return f.name
 
 
-def download_file(remote_url, cache=False, show_progress=True, timeout=None,
+def download_file(remote_url, cache=False, show_progress=True,
                   sources=None, pkgname='astropy', http_headers=None):
     """Downloads a URL and optionally caches the result.
 
@@ -1205,8 +1190,7 @@ def download_file(remote_url, cache=False, show_progress=True, timeout=None,
     `clear_download_cache` before you actually open the file, leaving
     you with a filename that no longer points to a usable file.
     """
-    if timeout is None:
-        timeout = conf.remote_timeout
+    timeout = conf.remote_timeout
     if sources is None:
         sources = [remote_url]
     if http_headers is None:
@@ -1243,7 +1227,6 @@ def download_file(remote_url, cache=False, show_progress=True, timeout=None,
         try:
             f_name = _download_file_from_source(
                     source_url,
-                    timeout=timeout,
                     show_progress=show_progress,
                     cache=cache,
                     remote_url=remote_url,
@@ -1357,7 +1340,6 @@ def _do_download_files_in_parallel(kwargs):
 def download_files_in_parallel(urls,
                                cache="update",
                                show_progress=True,
-                               timeout=None,
                                sources=None,
                                multiprocessing_start_method=None,
                                pkgname='astropy'):
@@ -1395,10 +1377,6 @@ def download_files_in_parallel(urls,
         Whether to display a progress bar during the download (default
         is `True`)
 
-    timeout : float, optional
-        Timeout for each individual requests in seconds (default is the
-        configurable `astropy.utils.data.Conf.remote_timeout`).
-
     sources : dict, optional
         If provided, for each URL a list of URLs to try to obtain the
         file from. The result will be stored under the original URL.
@@ -1433,8 +1411,7 @@ def download_files_in_parallel(urls,
     """
     from .console import ProgressBar
 
-    if timeout is None:
-        timeout = conf.remote_timeout
+    timeout = conf.remote_timeout
     if sources is None:
         sources = {}
 
@@ -1462,7 +1439,6 @@ def download_files_in_parallel(urls,
         [dict(remote_url=u,
               cache=cache,
               show_progress=False,
-              timeout=timeout,
               sources=sources.get(u, None),
               pkgname=pkgname,
               temp_cache=astropy.config.paths.set_temp_cache._temp_path,
