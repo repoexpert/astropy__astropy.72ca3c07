@@ -86,7 +86,7 @@ def_unit(['s', 'second'], namespace=_ns, prefixes=True,
          doc="second: base unit of time in SI.")
 
 def_unit(['min', 'minute'], 60 * s, prefixes=True, namespace=_ns)
-def_unit(['h', 'hour', 'hr'], 3600 * s, namespace=_ns, prefixes=True,
+def_unit(['h', 'hour'], 3600 * s, namespace=_ns, prefixes=True,
          exclude_prefixes=['p'])
 def_unit(['d', 'day'], 24 * h, namespace=_ns, prefixes=True,
          exclude_prefixes=['c', 'y'])
