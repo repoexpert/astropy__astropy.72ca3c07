@@ -384,8 +384,6 @@ def _check_second_range(sec):
     """
     if np.any(sec == 60.):
         warn(IllegalSecondWarning(sec, 'Treating as 0 sec, +1 min'))
-    elif sec is None:
-        pass
     elif np.any(sec < -60.) or np.any(sec > 60.):
         # "Error: seconds not in range [-60,60) ({0}).".format(sec))
         raise IllegalSecondError(sec)
@@ -450,7 +448,7 @@ def degrees_to_dms(d):
     return np.floor(sign * d), sign * np.floor(m), sign * s
 
 
-def dms_to_degrees(d, m, s=None):
+def dms_to_degrees(d, m, s):
     """
     Convert degrees, arcminute, arcsecond to a float degrees value.
     """
@@ -461,14 +459,13 @@ def dms_to_degrees(d, m, s=None):
     # determine sign
     sign = np.copysign(1.0, d)
 
+    # TODO: This will fail if d or m have values after the decimal
+    # place
+
     try:
-        d = np.floor(np.abs(d))
-        if s is None:
-            m = np.abs(m)
-            s = 0
-        else:
-            m = np.floor(np.abs(m))
-            s = np.abs(s)
+        d = np.floor(np.abs(np.asarray(d)))
+        m = np.floor(np.abs(np.asarray(m)))
+        s = np.abs(s)
     except ValueError:
         raise ValueError(format_exception(
             "{func}: dms values ({1[0]},{2[1]},{3[2]}) could not be "
@@ -477,7 +474,7 @@ def dms_to_degrees(d, m, s=None):
     return sign * (d + m / 60. + s / 3600.)
 
 
-def hms_to_hours(h, m, s=None):
+def hms_to_hours(h, m, s):
     """
     Convert hour, minute, second to a float hour value.
     """
@@ -487,14 +484,13 @@ def hms_to_hours(h, m, s=None):
     # determine sign
     sign = np.copysign(1.0, h)
 
+    # TODO: This will fail if d or m have values after the decimal
+    # place
+
     try:
         h = np.floor(np.abs(h))
-        if s is None:
-            m = np.abs(m)
-            s = 0
-        else:
-            m = np.floor(np.abs(m))
-            s = np.abs(s)
+        m = np.floor(np.abs(m))
+        s = np.abs(s)
     except ValueError:
         raise ValueError(format_exception(
             "{func}: HMS values ({1[0]},{2[1]},{3[2]}) could not be "

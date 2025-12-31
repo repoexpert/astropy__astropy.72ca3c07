@@ -62,12 +62,8 @@ class Angle(u.SpecificTypeQuantity):
       <Angle -1.03416667 hourangle>
       >>> Angle('-1h2m3sE')
       <Angle -1.03416667 hourangle>
-      >>> Angle('-1h2.5m')
-      <Angle -1.04166667 hourangle>
       >>> Angle('-1h2.5mW')
       <Angle 1.04166667 hourangle>
-      >>> Angle('-1:2.5', unit=u.deg)
-      <Angle -1.04166667 deg>
       >>> Angle((10, 11, 12), unit='hourangle')  # (h, m, s)
       <Angle 10.18666667 hourangle>
       >>> Angle((-1, 2, 3), unit=u.deg)  # (d, m, s)
@@ -140,16 +136,17 @@ class Angle(u.SpecificTypeQuantity):
     @staticmethod
     def _tuple_to_float(angle, unit):
         """
-        Converts an angle represented as a 3-tuple or 2-tuple into a floating
+        Converts an angle represented as a 3-tuple into a floating
         point number in the given unit.
         """
-        # TODO: Numpy array of tuples?
-        if unit == u.hourangle:
-            return util.hms_to_hours(*angle)
-        elif unit == u.degree:
-            return util.dms_to_degrees(*angle)
-        else:
-            raise u.UnitsError(f"Can not parse '{angle}' as unit '{unit}'")
+        if isinstance(angle, tuple):
+            # TODO: Numpy array of tuples?
+            if unit is u.hourangle:
+                util.check_hms_ranges(*angle)
+                angle = util.hms_to_hours(*angle)
+            elif unit is u.degree:
+                angle = util.dms_to_degrees(*angle)
+        return angle
 
     @staticmethod
     def _convert_unit_to_angle_unit(unit):
