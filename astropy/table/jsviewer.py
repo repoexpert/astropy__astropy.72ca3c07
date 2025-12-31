@@ -171,16 +171,16 @@ class JSViewer:
 
 def write_table_jsviewer(table, filename, table_id=None, max_lines=5000,
                          table_class="display compact", jskwargs=None,
-                         css=DEFAULT_CSS, htmldict=None):
+                         css=DEFAULT_CSS):
     if table_id is None:
-        table_id = f'table{id(table)}'
+        table_id = 'table{id}'.format(id=id(table))
 
     jskwargs = jskwargs or {}
     jsv = JSViewer(**jskwargs)
 
     sortable_columns = [i for i, col in enumerate(table.columns.values())
-                        if col.info.dtype.kind in 'iufc']
-    html_options = {
+                        if col.dtype.kind in 'iufc']
+    htmldict = {
         'table_id': table_id,
         'table_class': table_class,
         'css': css,
@@ -188,12 +188,10 @@ def write_table_jsviewer(table, filename, table_id=None, max_lines=5000,
         'jsfiles': jsv.jquery_urls,
         'js': jsv.html_js(table_id=table_id, sort_columns=sortable_columns)
     }
-    if htmldict:
-        html_options.update(htmldict)
 
     if max_lines < len(table):
         table = table[:max_lines]
-    table.write(filename, format='html', htmldict=html_options)
+    table.write(filename, format='html', htmldict=htmldict)
 
 
 io_registry.register_writer('jsviewer', Table, write_table_jsviewer)
