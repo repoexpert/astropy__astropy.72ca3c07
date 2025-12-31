@@ -16,9 +16,8 @@ import numpy as np
 from astropy.utils.decorators import deprecated_renamed_argument
 from . import _stats
 
-__all__ = ['gaussian_fwhm_to_sigma', 'gaussian_sigma_to_fwhm',
-           'binom_conf_interval', 'binned_binom_proportion',
-           'poisson_conf_interval', 'median_absolute_deviation', 'mad_std',
+__all__ = ['binom_conf_interval', 'binned_binom_proportion',
+           'poisson_conf_interval', 'median_absolute_deviation',
            'signal_to_noise_oir_ccd', 'bootstrap', 'kuiper', 'kuiper_two',
            'kuiper_false_positive_probability', 'cdf_from_intervals',
            'interval_overlap_length', 'histogram_intervals', 'fold_intervals']
@@ -26,19 +25,6 @@ __all__ = ['gaussian_fwhm_to_sigma', 'gaussian_sigma_to_fwhm',
 __doctest_skip__ = ['binned_binom_proportion']
 __doctest_requires__ = {'binom_conf_interval': ['scipy'],
                         'poisson_conf_interval': ['scipy']}
-
-
-gaussian_sigma_to_fwhm = 2.0 * math.sqrt(2.0 * math.log(2.0))
-"""
-Factor with which to multiply Gaussian 1-sigma standard deviation to
-convert it to full width at half maximum (FWHM).
-"""
-
-gaussian_fwhm_to_sigma = 1. / gaussian_sigma_to_fwhm
-"""
-Factor with which to multiply Gaussian full width at half maximum (FWHM)
-to convert it to 1-sigma standard deviation.
-"""
 
 
 # NUMPY_LT_1_18
@@ -856,66 +842,6 @@ def median_absolute_deviation(data, axis=None, func=None, ignore_nan=False):
         result = result.filled(fill_value=np.nan)
 
     return result
-
-
-def mad_std(data, axis=None, func=None, ignore_nan=False):
-    r"""
-    Calculate a robust standard deviation using the `median absolute
-    deviation (MAD)
-    <https://en.wikipedia.org/wiki/Median_absolute_deviation>`_.
-
-    The standard deviation estimator is given by:
-
-    .. math::
-
-        \sigma \approx \frac{\textrm{MAD}}{\Phi^{-1}(3/4)}
-            \approx 1.4826 \ \textrm{MAD}
-
-    where :math:`\Phi^{-1}(P)` is the normal inverse cumulative
-    distribution function evaluated at probability :math:`P = 3/4`.
-
-    Parameters
-    ----------
-    data : array_like
-        Data array or object that can be converted to an array.
-    axis : `None`, int, or tuple of ints, optional
-        The axis or axes along which the robust standard deviations are
-        computed.  The default (`None`) is to compute the robust
-        standard deviation of the flattened array.
-    func : callable, optional
-        The function used to compute the median. Defaults to `numpy.ma.median`
-        for masked arrays, otherwise to `numpy.median`.
-    ignore_nan : bool
-        Ignore NaN values (treat them as if they are not in the array) when
-        computing the median.  This will use `numpy.ma.median` if ``axis`` is
-        specified, or `numpy.nanmedian` if ``axis=None`` and numpy's version is
-        >1.10 because nanmedian is slightly faster in this case.
-
-    Returns
-    -------
-    mad_std : float or `~numpy.ndarray`
-        The robust standard deviation of the input data.  If ``axis`` is
-        `None` then a scalar will be returned, otherwise a
-        `~numpy.ndarray` will be returned.
-
-    Examples
-    --------
-    >>> import numpy as np
-    >>> from astropy.stats import mad_std
-    >>> rand = np.random.RandomState(12345)
-    >>> madstd = mad_std(rand.normal(5, 2, (100, 100)))
-    >>> print(madstd)    # doctest: +FLOAT_CMP
-    2.0232764659422626
-
-    See Also
-    --------
-    biweight_midvariance, biweight_midcovariance, median_absolute_deviation
-    """
-
-    # NOTE: 1. / scipy.stats.norm.ppf(0.75) = 1.482602218505602
-    MAD = median_absolute_deviation(
-        data, axis=axis, func=func, ignore_nan=ignore_nan)
-    return MAD * 1.482602218505602
 
 
 def signal_to_noise_oir_ccd(t, source_eps, sky_eps, dark_eps, rd, npix,
