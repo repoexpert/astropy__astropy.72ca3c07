@@ -27,7 +27,7 @@ __all__ = [
     'PrefixUnit', 'UnrecognizedUnit', 'def_unit', 'get_current_unit_registry',
     'set_enabled_units', 'add_enabled_units',
     'set_enabled_equivalencies', 'add_enabled_equivalencies',
-    'dimensionless_unscaled', 'one']
+    'dimensionless_unscaled']
 
 UNITY = 1.0
 
@@ -2383,8 +2383,6 @@ def _condition_arg(value):
 
 
 dimensionless_unscaled = CompositeUnit(1, [], [], _error_check=False)
-# Abbreviation of the above, see #1980
-one = dimensionless_unscaled
 
 # Maintain error in old location for backward compatibility
 # TODO: Is this still needed? Should there be a deprecation warning?
