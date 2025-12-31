@@ -10,7 +10,6 @@ but will deal with unit conversions internally.
 # Standard library
 import re
 import numbers
-from fractions import Fraction
 import warnings
 
 import numpy as np
@@ -90,12 +89,7 @@ class QuantityIterator:
 
     def __getitem__(self, indx):
         out = self._dataiter.__getitem__(indx)
-        # For single elements, ndarray.flat.__getitem__ returns scalars; these
-        # need a new view as a Quantity.
-        if isinstance(out, type(self._quantity)):
-            return out
-        else:
-            return self._quantity._new_view(out)
+        return self._quantity._new_view(out)
 
     def __setitem__(self, index, value):
         self._dataiter[index] = self._quantity._to_own_unit(value)
@@ -1006,14 +1000,6 @@ class Quantity(np.ndarray):
         """ Division between `Quantity` objects. """
         return self.__rtruediv__(other)
 
-    def __pow__(self, other):
-        if isinstance(other, Fraction):
-            # Avoid getting object arrays by raising the value to a Fraction.
-            return self._new_view(self.value ** float(other),
-                                  self.unit ** other)
-
-        return super().__pow__(other)
-
     # other overrides of special functions
     def __hash__(self):
         return hash(self.value) ^ hash(self.unit)
@@ -1032,22 +1018,12 @@ class Quantity(np.ndarray):
         return quantity_iter()
 
     def __getitem__(self, key):
-        try:
-            out = super().__getitem__(key)
-        except IndexError:
-            # We want zero-dimensional Quantity objects to behave like scalars,
-            # so they should raise a TypeError rather than an IndexError.
-            if self.isscalar:
-                raise TypeError(
-                    "'{cls}' object with a scalar value does not support "
-                    "indexing".format(cls=self.__class__.__name__))
-            else:
-                raise
-        # For single elements, ndarray.__getitem__ returns scalars; these
-        # need a new view as a Quantity.
-        if not isinstance(out, np.ndarray):
-            out = self._new_view(out)
-        return out
+        if self.isscalar and not self.dtype.fields:
+            raise TypeError(
+                "'{cls}' object with a scalar value does not support "
+                "indexing".format(cls=self.__class__.__name__))
+        out = super().__getitem__(key)
+        return self._new_view(out)
 
     def __setitem__(self, i, value):
         # update indices in info if the info property has been accessed
@@ -1324,7 +1300,8 @@ class Quantity(np.ndarray):
     # https://numpy.org/doc/stable/reference/arrays.ndarray.html#array-conversion
 
     def item(self, *args):
-        return self._new_view(super().item(*args))
+        # item returns python built-ins, so use initializer, not _new_view
+        return self.__class__(super().item(*args), self.unit)
 
     def tolist(self):
         raise NotImplementedError("cannot make a list of Quantities.  Get "
