@@ -233,14 +233,6 @@ class NDData(NDDataBase):
         # Call the setter for uncertainty to further check the uncertainty
         self.uncertainty = uncertainty
 
-    def __str__(self):
-        return str(self.data)
-
-    def __repr__(self):
-        prefix = self.__class__.__name__ + '('
-        body = np.array2string(self.data, separator=', ', prefix=prefix)
-        return ''.join([prefix, body, ')'])
-
     @property
     def data(self):
         """
