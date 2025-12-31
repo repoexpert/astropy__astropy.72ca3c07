@@ -956,7 +956,7 @@ class TimeBase(ShapedLikeNDArray):
         the format.
 
         If ``format`` is supplied then the time format of the returned Time
-        object will be set accordingly, otherwise it will be unchanged from the
+        object will be set to accordingly, otherwise it will be unchanged from the
         original.
 
         In this method a full copy of the internal time arrays will be made.
@@ -973,9 +973,9 @@ class TimeBase(ShapedLikeNDArray):
         tm : Time object
             Copy of this object
         """
-        return self._apply('copy', format=format)
+        return self._apply(method='copy', format=format)
 
-    def replicate(self, format=None, copy=False, cls=None):
+    def replicate(self, format=None, copy=False):
         """
         Return a replica of the Time object, optionally changing the format.
 
@@ -1004,22 +1004,18 @@ class TimeBase(ShapedLikeNDArray):
         tm : Time object
             Replica of this object
         """
-        return self._apply('copy' if copy else 'replicate', format=format, cls=cls)
+        return self._apply(method='copy' if copy else None, format=format)
 
-    def _apply(self, method, *args, format=None, cls=None, **kwargs):
+    def _apply(self, method=None, *args, **kwargs):
         """Create a new time object, possibly applying a method to the arrays.
 
         Parameters
         ----------
-        method : str or callable
-            If string, can be 'replicate'  or the name of a relevant
-            `~numpy.ndarray` method. In the former case, a new time instance
-            with unchanged internal data is created, while in the latter the
-            method is applied to the internal ``jd1`` and ``jd2`` arrays, as
-            well as to possible ``location``, ``_delta_ut1_utc``, and
-            ``_delta_tdb_tt`` arrays.
-            If a callable, it is directly applied to the above arrays.
-            Examples: 'copy', '__getitem__', 'reshape', `~numpy.broadcast_to`.
+        method : str, optional
+            If given, the method is applied to the internal ``jd1`` and ``jd2``
+            arrays, as well as to possible ``location``, ``_delta_ut1_utc``,
+            and ``_delta_tdb_tt`` arrays, broadcasting the latter as required.
+            Example methods: ``copy``, ``__getitem__``, ``reshape``.
         args : tuple
             Any positional arguments for ``method``.
         kwargs : dict
@@ -1031,30 +1027,24 @@ class TimeBase(ShapedLikeNDArray):
         --------
         Some ways this is used internally::
 
-            copy : ``_apply('copy')``
-            replicate : ``_apply('replicate')``
+            copy : ``_apply(method='copy')``
+            replicate : ``_apply()``
             reshape : ``_apply('reshape', new_shape)``
             index or slice : ``_apply('__getitem__', item)``
-            broadcast : ``_apply(np.broadcast, shape=new_shape)``
         """
-        new_format = self.format if format is None else format
-
-        if callable(method):
-            apply_method = lambda array: method(array, *args, **kwargs)
-
+        format = kwargs.pop('format', None)
+        if format is None:
+            new_format = self.format
         else:
-            if method == 'replicate':
-                apply_method = None
-            else:
-                apply_method = operator.methodcaller(method, *args, **kwargs)
+            new_format = format
 
         jd1, jd2 = self._time.jd1, self._time.jd2
-        if apply_method:
-            jd1 = apply_method(jd1)
-            jd2 = apply_method(jd2)
+        if method is not None:
+            jd1 = getattr(jd1, method)(*args, **kwargs)
+            jd2 = getattr(jd2, method)(*args, **kwargs)
 
         # Get a new instance of our class and set its attributes directly.
-        tm = super().__new__(cls or self.__class__)
+        tm = super().__new__(self.__class__)
         tm._time = TimeJD(jd1, jd2, self.scale, precision=0,
                           in_subfmt='*', out_subfmt='*', from_jd=True)
 
@@ -1065,19 +1055,20 @@ class TimeBase(ShapedLikeNDArray):
             except AttributeError:
                 continue
 
-            if apply_method:
-                # Apply the method to any value arrays (though skip if there is
-                # only an array scalar and the method would return a view,
-                # since in that case nothing would change).
-                if getattr(val, 'shape', ()):
-                    val = apply_method(val)
-                elif method == 'copy' or method == 'flatten':
-                    # flatten should copy also for a single element array, but
-                    # we cannot use it directly for array scalars, since it
-                    # always returns a one-dimensional array. So, just copy.
-                    val = copy.copy(val)
+            # Apply the method to any value arrays (though skip if there is only
+            # a single element and the method would return a view, since in
+            # that case nothing would change).
+            if method is not None and val is not None:
+                if method == 'copy' or method == 'flatten' and val.size == 1:
+                    val = val.copy()
+
+                elif val.size > 1:
+                    val = getattr(val, method)(*args, **kwargs)
 
             setattr(tm, attr, val)
+
+        for attr in ('precision', 'in_subfmt', 'out_subfmt'):
+            setattr(tm, attr, getattr(self, attr))
 
         # Copy other 'info' attr only if it has actually been defined and the
         # time object is not a scalar (issue #10688).
