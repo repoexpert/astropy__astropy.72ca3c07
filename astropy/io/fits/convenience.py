@@ -573,10 +573,6 @@ def table_to_hdu(table, character_as_bytes=False):
                 f"with a FITS reserved keyword", AstropyUserWarning)
             continue
 
-        # Convert to FITS format
-        if key == 'comments':
-            key = 'comment'
-
         if isinstance(value, list):
             for item in value:
                 try:

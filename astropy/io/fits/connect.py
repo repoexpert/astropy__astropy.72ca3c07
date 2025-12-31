@@ -273,10 +273,6 @@ def read_table_fits(input, hdu=None, astropy_native=False, memmap=False,
     for key, value, comment in hdr.cards:
 
         if key in ['COMMENT', 'HISTORY']:
-            # Convert to io.ascii format
-            if key == 'COMMENT':
-                key = 'comments'
-
             if key in t.meta:
                 t.meta[key].append(value)
             else:
