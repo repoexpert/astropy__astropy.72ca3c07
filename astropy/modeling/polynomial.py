@@ -211,8 +211,8 @@ class OrthoPolynomialBase(PolynomialBase):
         {keyword: value} pairs, representing {parameter_name: value}
     """
 
-    n_inputs = 2
-    n_outputs = 1
+    inputs = ('x', 'y')
+    outputs = ('z',)
 
     def __init__(self, x_degree, y_degree, x_domain=None, x_window=None,
                  y_domain=None, y_window=None, n_models=None,
@@ -445,9 +445,8 @@ class Chebyshev1D(_PolyDomainWindow1D):
     third Chebyshev polynomial (T2) is 2x^2-1, but if x was specified with
     units, 2x^2 and -1 would have incompatible units.
     """
-    n_inputs = 1
-    n_outputs = 1
-
+    inputs = ('x',)
+    outputs = ('y',)
     _separable = True
 
     def __init__(self, degree, domain=None, window=None, n_models=None,
@@ -552,9 +551,8 @@ class Hermite1D(_PolyDomainWindow1D):
     third Hermite polynomial (H2) is 4x^2-2, but if x was specified with units,
     4x^2 and -2 would have incompatible units.
     """
-    n_inputs = 1
-    n_outputs = 1
-
+    inputs = ('x')
+    outputs = ('y')
     _separable = True
 
     def __init__(self, degree, domain=None, window=None, n_models=None,
@@ -792,10 +790,9 @@ class Legendre1D(_PolyDomainWindow1D):
     units, 1.5x^2 and -0.5 would have incompatible units.
     """
 
-    n_inputs = 1
-    n_outputs = 1
-
-    _separable = True
+    inputs = ('x',)
+    outputs = ('y',)
+    _separable = False
 
     def __init__(self, degree, domain=None, window=None, n_models=None,
                  model_set_axis=None, name=None, meta=None, **params):
@@ -888,9 +885,8 @@ class Polynomial1D(_PolyDomainWindow1D):
 
     """
 
-    n_inputs = 1
-    n_outputs = 1
-
+    inputs = ('x',)
+    outputs = ('y',)
     _separable = True
 
     def __init__(self, degree, domain=None, window=None, n_models=None,
@@ -1005,9 +1001,8 @@ class Polynomial2D(PolynomialModel):
         keyword: value pairs, representing parameter_name: value
     """
 
-    n_inputs = 2
-    n_outputs = 1
-
+    inputs = ('x', 'y')
+    outputs = ('z',)
     _separable = False
 
     def __init__(self, degree, x_domain=None, y_domain=None,
@@ -1476,9 +1471,8 @@ class _SIP1D(PolynomialBase):
     and SIP should be used instead.
     """
 
-    n_inputs = 2
-    n_outputs = 1
-
+    inputs = ('u', 'v')
+    outputs = ('w',)
     _separable = False
 
     def __init__(self, order, coeff_prefix, n_models=None,
@@ -1601,9 +1595,8 @@ class SIP(Model):
     .. [1] `David Shupe, et al, ADASS, ASP Conference Series, Vol. 347, 2005 <https://ui.adsabs.harvard.edu/abs/2005ASPC..347..491S>`_
     """
 
-    n_inputs = 2
-    n_outputs = 2
-
+    inputs = ('u', 'v')
+    outputs = ('x', 'y')
     _separable = False
 
     def __init__(self, crpix, a_order, b_order, a_coeff={}, b_coeff={},
@@ -1626,8 +1619,6 @@ class SIP(Model):
                               model_set_axis=model_set_axis, **b_coeff)
         super().__init__(n_models=n_models, model_set_axis=model_set_axis,
                          name=name, meta=meta)
-        self._inputs = ("u", "v")
-        self._outputs = ("x", "y")
 
     def __repr__(self):
         return '<{}({!r})>'.format(self.__class__.__name__,
@@ -1674,9 +1665,8 @@ class InverseSIP(Model):
 
     """
 
-    n_inputs = 2
-    n_outputs = 2
-
+    inputs = ('x', 'y')
+    outputs = ('u', 'v')
     _separable = False
 
     def __init__(self, ap_order, bp_order, ap_coeff={}, bp_coeff={},

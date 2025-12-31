@@ -2,6 +2,7 @@
 # -*- coding: utf-8 -*-
 
 from asdf.versioning import AsdfVersion
+from asdf import yamlutil
 
 from astropy.modeling import mappings
 from astropy.modeling import functional_models
@@ -14,7 +15,7 @@ __all__ = ['TransformType', 'IdentityType', 'ConstantType']
 
 
 class TransformType(AstropyAsdfType):
-    version = '1.2.0'
+    version = '1.1.0'
     requires = ['astropy']
 
     @classmethod
@@ -23,30 +24,9 @@ class TransformType(AstropyAsdfType):
             model.name = node['name']
 
         if 'bounding_box' in node:
-            model.bounding_box = node['bounding_box']
+            model.bounding_box = yamlutil.tagged_tree_to_custom_tree(node['bounding_box'], ctx)
 
-        if "inputs" in node:
-            if model.n_inputs == 1:
-                model.inputs = (node["inputs"],)
-            else:
-                model.inputs = tuple(node["inputs"])
-
-        if "outputs" in node:
-            if model.n_outputs == 1:
-                model.outputs = (node["outputs"],)
-            else:
-                model.outputs = tuple(node["outputs"])
-
-        param_and_model_constraints = {}
-        for constraint in ['fixed', 'bounds']:
-            if constraint in node:
-                param_and_model_constraints[constraint] = node[constraint]
-        model._initialize_constraints(param_and_model_constraints)
-
-        yield model
-
-        if 'inverse' in node:
-            model.inverse = node['inverse']
+        return model
 
     @classmethod
     def from_tree_transform(cls, node, ctx):
@@ -56,7 +36,8 @@ class TransformType(AstropyAsdfType):
     @classmethod
     def from_tree(cls, node, ctx):
         model = cls.from_tree_transform(node, ctx)
-        return cls._from_tree_base_transform_members(model, node, ctx)
+        for m in cls._from_tree_base_transform_members(model, node, ctx):
+            yield m
 
     @classmethod
     def _to_tree_base_transform_members(cls, model, node, ctx):
@@ -76,10 +57,7 @@ class TransformType(AstropyAsdfType):
                 bb = list(bb)
             else:
                 bb = [list(item) for item in model.bounding_box]
-            node['bounding_box'] = bb
-        if type(model.__class__.inputs) != property:
-            node['inputs'] = model.inputs
-            node['outputs'] = model.outputs
+            node['bounding_box'] = yamlutil.custom_tree_to_tagged_tree(bb, ctx)
 
         # model / parameter constraints
         if not isinstance(model, CompoundModel):

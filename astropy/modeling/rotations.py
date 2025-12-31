@@ -217,8 +217,8 @@ class EulerAngleRotation(_EulerRotation, Model):
         where each character denotes an axis in 3D space.
     """
 
-    n_inputs = 2
-    n_outputs = 2
+    inputs = ('alpha', 'delta')
+    outputs = ('alpha', 'delta')
 
     phi = Parameter(default=0, getter=_to_orig_unit, setter=_to_radian)
     theta = Parameter(default=0, getter=_to_orig_unit, setter=_to_radian)
@@ -240,8 +240,6 @@ class EulerAngleRotation(_EulerRotation, Model):
             raise TypeError("All parameters should be of the same type - float or Quantity.")
 
         super().__init__(phi=phi, theta=theta, psi=psi, **kwargs)
-        self._inputs = ('alpha', 'delta')
-        self._outputs = ('alpha', 'delta')
 
     @property
     def inverse(self):
@@ -297,13 +295,14 @@ class RotateNative2Celestial(_SkyRotation):
 
     Notes
     -----
-    If ``lon``, ``lat`` and ``lon_pole`` are numerical values they
-    should be in units of deg. Inputs are angles on the native sphere.
-    Outputs are angles on the celestial sphere.
+    If ``lon``, ``lat`` and ``lon_pole`` are numerical values they should be in units of deg.
     """
 
-    n_inputs = 2
-    n_outputs = 2
+    #: Inputs are angles on the native sphere
+    inputs = ('phi_N', 'theta_N')
+
+    #: Outputs are angles on the celestial sphere
+    outputs = ('alpha_C', 'delta_C')
 
     @property
     def input_units(self):
@@ -318,8 +317,6 @@ class RotateNative2Celestial(_SkyRotation):
 
     def __init__(self, lon, lat, lon_pole, **kwargs):
         super().__init__(lon, lat, lon_pole, **kwargs)
-        self.inputs = ('phi_N', 'theta_N')
-        self.outputs = ('alpha_C', 'delta_C')
 
     def evaluate(self, phi_N, theta_N, lon, lat, lon_pole):
         """
@@ -368,12 +365,14 @@ class RotateCelestial2Native(_SkyRotation):
 
     Notes
     -----
-    If ``lon``, ``lat`` and ``lon_pole`` are numerical values they should be
-    in units of deg. Inputs are angles on the celestial sphere.
-    Outputs are angles on the native sphere.
+    If ``lon``, ``lat`` and ``lon_pole`` are numerical values they should be in units of deg.
     """
-    n_inputs = 2
-    n_outputs = 2
+
+    #: Inputs are angles on the celestial sphere
+    inputs = ('alpha_C', 'delta_C')
+
+    #: Outputs are angles on the native sphere
+    outputs = ('phi_N', 'theta_N')
 
     @property
     def input_units(self):
@@ -389,11 +388,6 @@ class RotateCelestial2Native(_SkyRotation):
 
     def __init__(self, lon, lat, lon_pole, **kwargs):
         super().__init__(lon, lat, lon_pole, **kwargs)
-
-        # Inputs are angles on the celestial sphere
-        self.inputs = ('alpha_C', 'delta_C')
-        # Outputs are angles on the native sphere
-        self.outputs = ('phi_N', 'theta_N')
 
     def evaluate(self, alpha_C, delta_C, lon, lat, lon_pole):
         """
@@ -438,17 +432,11 @@ class Rotation2D(Model):
     angle : float or `~astropy.units.Quantity`
         Angle of rotation (if float it should be in deg).
     """
-    n_inputs = 2
-    n_outputs = 2
-
+    inputs = ('x', 'y')
+    outputs = ('x', 'y')
     _separable = False
 
     angle = Parameter(default=0.0, getter=_to_orig_unit, setter=_to_radian)
-
-    def __init__(self, angle=angle, **kwargs):
-        super().__init__(angle=angle, **kwargs)
-        self._inputs = ("x", "y")
-        self._outputs = ("x", "y")
 
     @property
     def inverse(self):

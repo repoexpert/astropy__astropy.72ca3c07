@@ -80,6 +80,7 @@ class _Tabular(Model):
     fittable = False
 
     standard_broadcasting = False
+    outputs = ('y',)
 
     @property
     @abc.abstractmethod
@@ -97,7 +98,7 @@ class _Tabular(Model):
         if n_models > 1:
             raise NotImplementedError('Only n_models=1 is supported.')
         super().__init__(**kwargs)
-        self.outputs = ("y",)
+
         if lookup_table is None:
             raise ValueError('Must provide a lookup table.')
 
@@ -144,8 +145,8 @@ class _Tabular(Model):
         default_keywords = [
             ('Model', self.__class__.__name__),
             ('Name', self.name),
-            ('N_inputs', self.n_inputs),
-            ('N_outputs', self.n_outputs),
+            ('Inputs', self.inputs),
+            ('Outputs', self.outputs),
             ('Parameters', ""),
             ('  points', self.points),
             ('  lookup_table', self.lookup_table),
@@ -276,8 +277,8 @@ def tabular_model(dim, name=None):
     >>> print(tab)
     <class 'astropy.modeling.tabular.Tabular2D'>
     Name: Tabular2D
-    N_inputs: 2
-    N_outputs: 1
+    Inputs: (u'x0', u'x1')
+    Outputs: (u'y',)
 
     >>> points = ([1, 2, 3], [1, 2, 3])
 
@@ -294,7 +295,8 @@ def tabular_model(dim, name=None):
         raise ValueError('Lookup table must have at least one dimension.')
 
     table = np.zeros([2] * dim)
-    members = {'lookup_table': table, 'n_inputs': dim, 'n_outputs': 1}
+    inputs = tuple(f'x{idx}' for idx in range(table.ndim))
+    members = {'lookup_table': table, 'inputs': inputs}
 
     if dim == 1:
         members['_separable'] = True

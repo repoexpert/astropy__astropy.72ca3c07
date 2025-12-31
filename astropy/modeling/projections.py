@@ -118,51 +118,37 @@ class Projection(Model):
 class Pix2SkyProjection(Projection):
     """Base class for all Pix2Sky projections."""
 
-    n_inputs = 2
-    n_outputs = 2
+    inputs = ('x', 'y')
+    outputs = ('phi', 'theta')
 
     _input_units_strict = True
     _input_units_allow_dimensionless = True
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.inputs = ('x', 'y')
-        self.outputs = ('phi', 'theta')
-
     @property
     def input_units(self):
-        return {self.inputs[0]: u.deg,
-                self.inputs[1]: u.deg}
+        return {'x': u.deg, 'y': u.deg}
 
     @property
     def return_units(self):
-        return {self.outputs[0]: u.deg,
-                self.outputs[1]: u.deg}
+        return {'phi': u.deg, 'theta': u.deg}
 
 
 class Sky2PixProjection(Projection):
     """Base class for all Sky2Pix projections."""
 
-    n_inputs = 2
-    n_outputs = 2
+    inputs = ('phi', 'theta')
+    outputs = ('x', 'y')
 
     _input_units_strict = True
     _input_units_allow_dimensionless = True
 
-    def __init__(self, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        self.inputs = ('phi', 'theta')
-        self.outputs = ('x', 'y')
-
     @property
     def input_units(self):
-        return {self.inputs[0]: u.deg,
-                self.inputs[1]: u.deg}
+        return {'phi': u.deg, 'theta': u.deg}
 
     @property
     def return_units(self):
-        return {self.outputs[0]: u.deg,
-                self.outputs[1]: u.deg}
+        return {'x': u.deg, 'y': u.deg}
 
 
 class Zenithal(Projection):
@@ -1960,8 +1946,8 @@ class AffineTransformation2D(Model):
         translation to apply to the inputs
     """
 
-    n_inputs = 2
-    n_outputs = 2
+    inputs = ('x', 'y')
+    outputs = ('x', 'y')
 
     standard_broadcasting = False
 
@@ -1991,11 +1977,6 @@ class AffineTransformation2D(Model):
             raise InputParameterError(
                 "Expected translation vector to be a 2 element row or column "
                 "vector array")
-
-    def __init__(self, matrix=matrix, translation=translation, **kwargs):
-        super().__init__(matrix=matrix, translation=translation, **kwargs)
-        self.inputs = ("x", "y")
-        self.outputs = ("x", "y")
 
     @property
     def inverse(self):
@@ -2075,6 +2056,10 @@ class AffineTransformation2D(Model):
         if self.translation.unit is None and self.matrix.unit is None:
             return None
         elif self.translation.unit is not None:
-            return dict(zip(self.inputs, [self.translation.unit] * 2))
+            return {'x': self.translation.unit,
+                    'y': self.translation.unit
+                    }
         else:
-            return dict(zip(self.inputs, [self.matrix.unit] * 2))
+            return {'x': self.matrix.unit,
+                    'y': self.matrix.unit
+                    }
