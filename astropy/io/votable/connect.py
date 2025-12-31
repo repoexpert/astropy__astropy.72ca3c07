@@ -28,18 +28,7 @@ def is_votable(origin, filepath, fileobj, *args, **kwargs):
     """
     from . import is_votable
     if origin == 'read':
-        if fileobj is not None:
-            try:
-                result = is_votable(fileobj)
-            finally:
-                fileobj.seek(0)
-            return result
-        elif filepath is not None:
-            return is_votable(filepath)
-        elif isinstance(args[0], (VOTableFile, VOTable)):
-            return True
-        else:
-            return False
+        return is_votable(args[0])
     else:
         return False
 
