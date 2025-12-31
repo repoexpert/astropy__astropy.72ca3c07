@@ -2,7 +2,6 @@
 
 import collections
 from collections import OrderedDict
-from operator import index as operator_index
 
 import numpy as np
 
@@ -31,7 +30,6 @@ class Row:
 
     def __init__(self, table, index):
         # Ensure that the row index is a valid index (int)
-        index = operator_index(index)
 
         n = len(table)
 
