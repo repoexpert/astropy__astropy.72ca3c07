@@ -4,11 +4,12 @@
 Contains the transformation functions for getting to/from ecliptic systems.
 """
 import erfa
+import numpy as np
 
 from astropy import units as u
 from astropy.coordinates.baseframe import frame_transform_graph
 from astropy.coordinates.transformations import (
-    FunctionTransformWithFiniteDifference, DynamicMatrixTransform,
+    FunctionTransform, FunctionTransformWithFiniteDifference, DynamicMatrixTransform,
     AffineTransform,
 )
 from astropy.coordinates.matrix_utilities import (rotation_matrix,
@@ -139,26 +140,33 @@ def helioecliptic_to_icrs(from_coo, to_frame):
 # TrueEcliptic frames
 
 
-@frame_transform_graph.transform(FunctionTransformWithFiniteDifference,
-                                 GCRS, GeocentricTrueEcliptic,
-                                 finite_difference_frameattr_name='equinox')
-def gcrs_to_true_geoecliptic(gcrs_coo, to_frame):
-    # first get us to a 0 pos/vel GCRS at the target equinox
-    gcrs_coo2 = gcrs_coo.transform_to(GCRS(obstime=to_frame.obstime))
+@frame_transform_graph.transform(FunctionTransform, GCRS, GeocentricTrueEcliptic)
+def gcrs_to_true_geoecliptic(from_coo, to_frame):
+    if np.any(from_coo.obstime != to_frame.equinox):
+        # if they GCRS obstime and ecliptic equinox are not the same, we first
+        # have to move to a GCRS where they are.
+        frameattrs = from_coo.get_frame_attr_names()
+        frameattrs['obstime'] = to_frame.equinox
+        from_coo = from_coo.transform_to(GCRS(**frameattrs))
 
     rmat = _true_ecliptic_rotation_matrix(to_frame.equinox)
-    newrepr = gcrs_coo2.cartesian.transform(rmat)
+    newrepr = from_coo.cartesian.transform(rmat)
     return to_frame.realize_frame(newrepr)
 
 
-@frame_transform_graph.transform(FunctionTransformWithFiniteDifference, GeocentricTrueEcliptic, GCRS)
-def true_geoecliptic_to_gcrs(from_coo, gcrs_frame):
+@frame_transform_graph.transform(FunctionTransform, GeocentricTrueEcliptic, GCRS)
+def true_geoecliptic_to_gcrs(from_coo, to_frame):
     rmat = _true_ecliptic_rotation_matrix(from_coo.equinox)
     newrepr = from_coo.cartesian.transform(matrix_transpose(rmat))
-    gcrs = GCRS(newrepr, obstime=from_coo.obstime)
 
-    # now do any needed offsets (no-op if same obstime and 0 pos/vel)
-    return gcrs.transform_to(gcrs_frame)
+    if np.all(from_coo.equinox == to_frame.obstime):
+        return to_frame.realize_frame(newrepr)
+    else:
+        # if the GCRS obstime and ecliptic equinox don't match, need to move
+        # to one where they do
+        frameattrs = to_frame.get_frame_attr_names()
+        frameattrs['obstime'] = from_coo.equinox
+        return GCRS(newrepr, **frameattrs).transform_to(to_frame)
 
 
 @frame_transform_graph.transform(DynamicMatrixTransform, ICRS, BarycentricTrueEcliptic)
