@@ -425,19 +425,24 @@ def writeto(filename, data, header=None, output_verify='exception',
                 checksum=checksum)
 
 
-def table_to_hdu(table, character_as_bytes=False):
+def table_to_hdu(table, astropy_native=False):
     """
     Convert an `~astropy.table.Table` object to a FITS
     `~astropy.io.fits.BinTableHDU`.
+
+    If the ``astropy_native`` argument is ``True``, then astropy core objects in
+    the input Table, also called "mixin columns", will be converted to their
+    respective representations in FITS binary tables. Currently this is limited to
+    `~astropy.time.Time` columns in the input Table, in which case they will be
+    converted to FITS columns which adhere to the FITS Time standard.
 
     Parameters
     ----------
     table : astropy.table.Table
         The table to convert.
-    character_as_bytes : bool
-        Whether to return bytes for string columns when accessed from the HDU.
-        By default this is `False` and (unicode) strings are returned, but for
-        large tables this may use up a lot of memory.
+    astropy_native : bool
+        Write native astropy objects as per their respective FITS standard
+        specifications. Default is False.
 
     Returns
     -------
@@ -446,7 +451,7 @@ def table_to_hdu(table, character_as_bytes=False):
     """
     # Avoid circular imports
     from .connect import is_column_keyword, REMOVE_KEYWORDS
-    from .column import python_to_tdisp
+    from .column import python_to_tdisp, Column
 
     # Header to store Time related metadata
     hdr = None
@@ -470,7 +475,13 @@ def table_to_hdu(table, character_as_bytes=False):
 
         time_cols = table.columns.isinstance(Time)
         if time_cols:
-            table, hdr = time_to_fits(table)
+            if astropy_native is True:
+                table, hdr = time_to_fits(table)
+            else:
+                # Shallow copy of the input table
+                table = table.copy(copy_data=False)
+                for col in time_cols:
+                    table.replace_column(col.info.name, Column(col.value))
 
     # Create a new HDU object
     if table.masked:
