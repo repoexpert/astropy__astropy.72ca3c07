@@ -215,7 +215,7 @@ class TableFormatter:
         return max_lines, max_width
 
     def _pformat_col(self, col, max_lines=None, show_name=True, show_unit=None,
-                     show_dtype=False, show_length=None, html=False, align=None):
+                     show_dtype=False, show_length=None, html=False):
         """Return a list of formatted string representation of column values.
 
         Parameters
@@ -241,11 +241,6 @@ class TableFormatter:
         html : bool
             Output column as HTML
 
-        align : str
-            Left/right alignment of columns. Default is '>' (right) for all
-            columns. Other allowed values are '<', '^', and '0=' for left,
-            centered, and 0-padded, respectively.
-
         Returns
         -------
         lines : list
@@ -260,15 +255,11 @@ class TableFormatter:
             show_unit = col.info.unit is not None
 
         outs = {}  # Some values from _pformat_col_iter iterator that are needed here
-        col_strs_iter = self._pformat_col_iter(col, max_lines, show_name=show_name,
-                                               show_unit=show_unit,
-                                               show_dtype=show_dtype,
-                                               show_length=show_length,
+        col_strs_iter = self._pformat_col_iter(col, max_lines, show_name=show_name, show_unit=show_unit,
+                                               show_dtype=show_dtype, show_length=show_length,
                                                outs=outs)
 
         col_strs = list(col_strs_iter)
-        if len(col_strs) > 0:
-            col_width = max(len(x) for x in col_strs)
 
         if html:
             from astropy.utils.xml.writer import xml_escape
@@ -300,40 +291,12 @@ class TableFormatter:
             if outs['i_dashes'] is not None:
                 col_strs[outs['i_dashes']] = '-' * col_width
 
-            # Format columns according to alignment.  `align` arg has precedent, otherwise
-            # use `col.format` if it starts as a legal alignment string.  If neither applies
-            # then right justify.
-            re_fill_align = re.compile(r'(?P<fill>.?)(?P<align>[<^>=])')
-            match = None
-            if align:
-                # If there is an align specified then it must match
-                match = re_fill_align.match(align)
-                if not match:
-                    raise ValueError("column align must be one of '<', '^', '>', or '='")
-            elif isinstance(col.info.format, str):
-                # col.info.format need not match, in which case rjust gets used
-                match = re_fill_align.match(col.info.format)
-
-            if match:
-                fill_char = match.group('fill')
-                align_char = match.group('align')
-                if align_char == '=':
-                    if fill_char != '0':
-                        raise ValueError("fill character must be '0' for '=' align")
-                    fill_char = ''  # str.zfill gets used which does not take fill char arg
-            else:
-                fill_char = ''
-                align_char = '>'
-
-            justify_methods = {'<': 'ljust', '^': 'center', '>': 'rjust', '=': 'zfill'}
-            justify_method = justify_methods[align_char]
-            justify_args = (col_width, fill_char) if fill_char else (col_width,)
-
+            # Now bring all the column string values to the same fixed width
             for i, col_str in enumerate(col_strs):
-                col_strs[i] = getattr(col_str, justify_method)(*justify_args)
+                col_strs[i] = col_str.rjust(col_width)
 
         if outs['show_length']:
-            col_strs.append(f'Length = {len(col)} rows')
+            col_strs.append('Length = {0} rows'.format(len(col)))
 
         return col_strs, outs
 
@@ -485,7 +448,7 @@ class TableFormatter:
 
     def _pformat_table(self, table, max_lines=None, max_width=None,
                        show_name=True, show_unit=None, show_dtype=False,
-                       html=False, tableid=None, tableclass=None, align=None):
+                       html=False, tableid=None, tableclass=None):
         """Return a list of lines for the formatted string representation of
         the table.
 
@@ -520,12 +483,6 @@ class TableFormatter:
             CSS classes for the table; only used if html is set.  Default is
             none
 
-        align : str or list or tuple
-            Left/right alignment of columns. Default is '>' (right) for all
-            columns. Other allowed values are '<', '^', and '0=' for left,
-            centered, and 0-padded, respectively. A list of strings can be
-            provided for alignment of tables with multiple columns.
-
         Returns
         -------
         rows : list
@@ -544,31 +501,16 @@ class TableFormatter:
         if show_unit is None:
             show_unit = any(col.info.unit for col in table.columns.values())
 
-        # Coerce align into a correctly-sized list of alignments (if possible)
-        n_cols = len(table.columns)
-        if align is None or isinstance(align, str):
-            align = [align] * n_cols
-
-        elif isinstance(align, (list, tuple)):
-            if len(align) != n_cols:
-                raise ValueError('got {} alignment values instead of '
-                                 'the number of columns ({})'
-                                 .format(len(align), n_cols))
-        else:
-            raise TypeError('align keyword must be str or list or tuple (got {})'
-                            .format(type(align)))
-
         # Process column visibility from table pprint_include_names and
         # pprint_exclude_names attributes and get the set of columns to show.
         pprint_include_names = _get_pprint_include_names(table)
 
-        for align_, col in zip(align, table.columns.values()):
+        for col in table.columns.values():
             if col.info.name not in pprint_include_names:
                 continue
 
             lines, outs = self._pformat_col(col, max_lines, show_name=show_name,
-                                            show_unit=show_unit, show_dtype=show_dtype,
-                                            align=align_)
+                                            show_unit=show_unit, show_dtype=show_dtype)
             if outs['show_length']:
                 lines = lines[:-1]
             cols.append(lines)

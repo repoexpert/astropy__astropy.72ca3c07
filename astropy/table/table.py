@@ -93,13 +93,6 @@ _pprint_docs = """
 
     show_dtype : bool
         Include a header row for column dtypes. Default is True.
-
-    align : str or list or tuple or `None`
-        Left/right alignment of columns. Default is right (None) for all
-        columns. Other allowed values are '>', '<', '^', and '0=' for
-        right, left, centered, and 0-padded, respectively. A list of
-        strings can be provided for alignment of tables with multiple
-        columns.
     """
 
 _pformat_docs = """
@@ -131,13 +124,6 @@ _pformat_docs = """
         An ID tag for the table; only used if html is set.  Default is
         "table{id}", where id is the unique integer id of the table object,
         id(self)
-
-    align : str or list or tuple or `None`
-        Left/right alignment of columns. Default is right (None) for all
-        columns. Other allowed values are '>', '<', '^', and '0=' for
-        right, left, centered, and 0-padded, respectively. A list of
-        strings can be provided for alignment of tables with multiple
-        columns.
 
     tableclass : str or list of str or `None`
         CSS classes for the table; only used if html is set.  Default is
@@ -1570,7 +1556,7 @@ class Table:
 
     @format_doc(_pprint_docs)
     def pprint(self, max_lines=None, max_width=None, show_name=True,
-               show_unit=None, show_dtype=False, align=None):
+               show_unit=None, show_dtype=False):
         """Print a formatted string representation of the table.
 
         If no value of ``max_lines`` is supplied then the height of the
@@ -1586,7 +1572,7 @@ class Table:
         """
         lines, outs = self.formatter._pformat_table(self, max_lines, max_width,
                                                     show_name=show_name, show_unit=show_unit,
-                                                    show_dtype=show_dtype, align=align)
+                                                    show_dtype=show_dtype)
         if outs['show_length']:
             lines.append(f'Length = {len(self)} rows')
 
@@ -1600,7 +1586,7 @@ class Table:
 
     @format_doc(_pprint_docs)
     def pprint_all(self, max_lines=-1, max_width=-1, show_name=True,
-                   show_unit=None, show_dtype=False, align=None):
+                   show_unit=None, show_dtype=False):
         """Print a formatted string representation of the entire table.
 
         This method is the same as `astropy.table.Table.pprint` except that
@@ -1610,7 +1596,7 @@ class Table:
 
         """
         return self.pprint(max_lines, max_width, show_name,
-                           show_unit, show_dtype, align)
+                           show_unit, show_dtype)
 
     def _make_index_row_display_table(self, index_row_name):
         if index_row_name not in self.columns:
@@ -1766,7 +1752,7 @@ class Table:
     @format_doc(_pformat_docs, id="{id}")
     def pformat(self, max_lines=None, max_width=None, show_name=True,
                 show_unit=None, show_dtype=False, html=False, tableid=None,
-                align=None, tableclass=None):
+                tableclass=None):
         """Return a list of lines for the formatted string representation of
         the table.
 
@@ -1785,7 +1771,7 @@ class Table:
         lines, outs = self.formatter._pformat_table(
             self, max_lines, max_width, show_name=show_name,
             show_unit=show_unit, show_dtype=show_dtype, html=html,
-            tableid=tableid, tableclass=tableclass, align=align)
+            tableid=tableid, tableclass=tableclass)
 
         if outs['show_length']:
             lines.append(f'Length = {len(self)} rows')
@@ -1795,7 +1781,7 @@ class Table:
     @format_doc(_pformat_docs, id="{id}")
     def pformat_all(self, max_lines=-1, max_width=-1, show_name=True,
                     show_unit=None, show_dtype=False, html=False, tableid=None,
-                    align=None, tableclass=None):
+                    tableclass=None):
         """Return a list of lines for the formatted string representation of
         the entire table.
 
@@ -1813,7 +1799,7 @@ class Table:
 
         return self.pformat(max_lines, max_width, show_name,
                             show_unit, show_dtype, html, tableid,
-                            align, tableclass)
+                            tableclass)
 
     def more(self, max_lines=None, max_width=None, show_name=True,
              show_unit=None, show_dtype=False):
