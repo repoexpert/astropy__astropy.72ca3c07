@@ -1254,9 +1254,7 @@ def download_file(remote_url, cache=False, show_progress=True, timeout=None,
 
         except urllib.error.URLError as e:
             # errno 8 is from SSL "EOF occurred in violation of protocol"
-            if (hasattr(e, 'reason')
-                    and hasattr(e.reason, 'errno')
-                    and e.reason.errno == 8):
+            if e.reason.errno == 8:
                 e.reason.strerror = (e.reason.strerror +
                                      '. requested URL: '
                                      + remote_url)
