@@ -1,6 +1,7 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 
 import itertools
+import operator
 import warnings
 import weakref
 
@@ -10,7 +11,9 @@ import numpy as np
 from numpy import ma
 
 from astropy.units import Unit, Quantity
+from astropy.utils import deprecated
 from astropy.utils.console import color_print
+from astropy.utils.exceptions import AstropyDeprecationWarning
 from astropy.utils.metadata import MetaData
 from astropy.utils.data_info import BaseColumnInfo, dtype_info_name
 from astropy.utils.misc import dtype_bytes_or_chars
@@ -47,13 +50,18 @@ def _auto_names(n_cols):
     return [str(conf.auto_colname).format(i) for i in range(n_cols)]
 
 
-# list of one and two-dimensional comparison functions, which sometimes return
-# a Column class and sometimes a plain array. Used in __array_wrap__ to ensure
-# they only return plain (masked) arrays (see #1446 and #1685)
-_comparison_functions = set(
-    [np.greater, np.greater_equal, np.less, np.less_equal,
-     np.not_equal, np.equal,
-     np.isfinite, np.isinf, np.isnan, np.sign, np.signbit])
+def _column_compare(op):
+    """
+    Convenience function to return a function that properly does a
+    comparison between a column object and something else.
+    """
+    def compare(self, other):
+        # We have to define this to ensure that we always return boolean arrays
+        # (otherwise in some cases, Column objects are returned).
+        if isinstance(other, BaseColumn):
+            other = other.data
+        return op(self.data, other)
+    return compare
 
 
 def col_copy(col, copy_indices=True):
@@ -333,9 +341,17 @@ class ColumnInfo(BaseColumnInfo):
         return [self._parent]
 
 
-class BaseColumn(_ColumnGetitemShim, np.ndarray):
+class BaseColumn(np.ndarray):
 
     meta = MetaData()
+
+    # Define comparison operators
+    __eq__ = _column_compare(operator.eq)
+    __ne__ = _column_compare(operator.ne)
+    __lt__ = _column_compare(operator.lt)
+    __le__ = _column_compare(operator.le)
+    __gt__ = _column_compare(operator.gt)
+    __ge__ = _column_compare(operator.ge)
 
     def __new__(cls, data=None, name=None,
                 dtype=None, shape=(), length=0,
@@ -452,19 +468,16 @@ class BaseColumn(_ColumnGetitemShim, np.ndarray):
             if copy_data:
                 data = data.copy(order)
 
-        out = data.view(self.__class__)
-        out.__array_finalize__(self)
+        # Create the new instance with all available kwargs.
+        kwargs = dict(name=self.name, data=data, unit=self.unit,
+                      format=self.format, description=self.description,
+                      meta=deepcopy(self.meta))
+        # Use `kwargs.update` instead of `kwargs['fill_value'] =` since some
+        # versions of Python 2.6.x will blow up on unicode keyword arguments
+        if hasattr(self, 'fill_value'):
+            kwargs.update(fill_value=self.fill_value)
 
-        # If there is meta on the original column then deepcopy (since "copy" of column
-        # implies complete independence from original).  __array_finalize__ will have already
-        # made a light copy.  I'm not sure how to avoid that initial light copy.
-        if self.meta is not None:
-            out.meta = self.meta  # MetaData descriptor does a deepcopy here
-
-        # for MaskedColumn, MaskedArray.__array_finalize__ also copies mask
-        # from self, which is not the idea here, so undo
-        if isinstance(self, MaskedColumn):
-            out._mask = data._mask
+        out = self.__class__(**kwargs)
 
         self._copy_groups(out)
 
@@ -532,30 +545,20 @@ class BaseColumn(_ColumnGetitemShim, np.ndarray):
         """
         __array_wrap__ is called at the end of every ufunc.
 
-        Normally, we want a Column object back and do not have to do anything
-        special. But there are two exceptions:
+        If the output is the same shape as the column then call the standard
+        ndarray __array_wrap__ which will return a Column object.
 
-        1) If the output shape is different (e.g. for reduction ufuncs
-           like sum() or mean()), a Column still linking to a parent_table
-           makes little sense, so we return the output viewed as the
-           column content (ndarray or MaskedArray).
-           For this case, we use "[()]" to select everything, and to ensure we
-           convert a zero rank array to a scalar. (For some reason np.sum()
-           returns a zero rank scalar array while np.mean() returns a scalar;
-           So the [()] is needed for this case.
-
-        2) When the output is created by any function that returns a boolean
-           we also want to consistently return an array rather than a column
-           (see #1446 and #1685)
+        If instead the output shape is different (e.g. for reduction ufuncs
+        like sum() or mean()) then return the output viewed as a standard
+        np.ndarray.  The "[()]" selects everything, but also converts a zero
+        rank array to a scalar.  For some reason np.sum() returns a zero rank
+        scalar array while np.mean() returns a scalar.  So the [()] is needed
+        for this case.
         """
-        out_arr = super().__array_wrap__(out_arr, context)
-        if (self.shape != out_arr.shape
-            or (isinstance(out_arr, BaseColumn)
-                and (context is not None
-                     and context[0] in _comparison_functions))):
-            return out_arr.data[()]
+        if self.shape == out_arr.shape:
+            return np.ndarray.__array_wrap__(self, out_arr, context)
         else:
-            return out_arr
+            return out_arr.view(np.ndarray)[()]
 
     @property
     def name(self):
