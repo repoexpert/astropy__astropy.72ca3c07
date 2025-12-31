@@ -1177,22 +1177,8 @@ class Quantity(np.ndarray):
         # with array2string
         pops = np.get_printoptions()
 
-        format_spec = f".{precision if precision is not None else pops['precision']}g"
-
-        def float_formatter(value):
-            return Latex.format_exponential_notation(value,
-                                                     format_spec=format_spec)
-
-        def complex_formatter(value):
-            return '({}{}i)'.format(
-                Latex.format_exponential_notation(value.real,
-                                                  format_spec=format_spec),
-                Latex.format_exponential_notation(value.imag,
-                                                  format_spec='+' + format_spec))
-
         try:
-            formatter = {'float_kind': float_formatter,
-                         'complex_kind': complex_formatter}
+            formatter = {'float_kind': Latex.format_exponential_notation}
             if conf.latex_array_threshold > -1:
                 np.set_printoptions(threshold=conf.latex_array_threshold,
                                     formatter=formatter)
@@ -1200,6 +1186,8 @@ class Quantity(np.ndarray):
             # the view is needed for the scalar case - value might be float
             latex_value = np.array2string(
                 self.view(np.ndarray),
+                style=(Latex.format_exponential_notation
+                       if self.dtype.kind == 'f' else repr),
                 max_line_width=np.inf, separator=',~')
 
             latex_value = latex_value.replace('...', r'\dots')
