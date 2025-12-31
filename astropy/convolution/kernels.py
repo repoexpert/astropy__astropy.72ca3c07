@@ -34,10 +34,10 @@ class Gaussian1DKernel(Kernel1D):
 
     Parameters
     ----------
-    stddev : number
-        Standard deviation of the Gaussian kernel.
+    width : number
+        Width of the filter kernel.
     x_size : odd int, optional
-        Size of the kernel array. Default = 8 * stddev
+        Size of the kernel array. Default = 8 * width.
     mode : str, optional
         One of the following discretization modes:
             * 'center' (default)
@@ -80,12 +80,12 @@ class Gaussian1DKernel(Kernel1D):
     _separable = True
     _is_bool = False
 
-    def __init__(self, stddev, **kwargs):
-        self._model = models.Gaussian1D(1. / (np.sqrt(2 * np.pi) * stddev),
-                                        0, stddev)
-        self._default_size = _round_up_to_odd_integer(8 * stddev)
-        super().__init__(**kwargs)
-        self._truncation = np.abs(1. - self._array.sum())
+    def __init__(self, width, **kwargs):
+        self._model = models.Gaussian1D(1. / (np.sqrt(2 * np.pi) * width),
+                                        0, width)
+        self._default_size = _round_up_to_odd_integer(8 * width)
+        super(Gaussian1DKernel, self).__init__(**kwargs)
+        self._truncation = np.abs(1. - 1 / self._normalization)
 
 
 class Gaussian2DKernel(Kernel2D):
@@ -159,8 +159,8 @@ class Gaussian2DKernel(Kernel2D):
                                         y_stddev=y_stddev, theta=theta)
         self._default_size = _round_up_to_odd_integer(
             8 * np.max([x_stddev, y_stddev]))
-        super().__init__(**kwargs)
-        self._truncation = np.abs(1. - self._array.sum())
+        super(Gaussian2DKernel, self).__init__(**kwargs)
+        self._truncation = np.abs(1. - 1 / self._normalization)
 
 
 class Box1DKernel(Kernel1D):
