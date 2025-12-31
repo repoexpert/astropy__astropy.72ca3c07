@@ -651,12 +651,8 @@ class UnitBase:
                 return self
             return CompositeUnit(1, [self, m], [1, -1], _error_check=False)
 
-        try:
-            # Cannot handle this as Unit, re-try as Quantity
-            from .quantity import Quantity
-            return Quantity(1, self) / m
-        except TypeError:
-            return NotImplemented
+        from .quantity import Quantity
+        return Quantity(1. / m, self)
 
     def __rdiv__(self, m):
         if isinstance(m, (bytes, str)):
@@ -691,12 +687,8 @@ class UnitBase:
                 return m
             return CompositeUnit(1, [self, m], [1, 1], _error_check=False)
 
-        # Cannot handle this as Unit, re-try as Quantity.
-        try:
-            from .quantity import Quantity
-            return Quantity(1, self) * m
-        except TypeError:
-            return NotImplemented
+        from .quantity import Quantity
+        return Quantity(m, self)
 
     def __rmul__(self, m):
         if isinstance(m, (bytes, str)):
