@@ -1765,11 +1765,7 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
         # subtraction
         self_car = self.data.without_differentials().represent_as(r.CartesianRepresentation)
         other_car = other_in_self_system.data.without_differentials().represent_as(r.CartesianRepresentation)
-        dist = (self_car - other_car).norm()
-        if dist.unit == u.one:
-            return dist
-        else:
-            return Distance(dist)
+        return Distance((self_car - other_car).norm())
 
     @property
     def cartesian(self):
