@@ -214,7 +214,7 @@ class TableFormatter:
 
         return max_lines, max_width
 
-    def _pformat_col(self, col, max_lines=None, show_name=True, show_unit=None,
+    def _pformat_col(self, col, max_lines=None, show_name=True, show_unit=False,
                      show_dtype=False, show_length=None, html=False, align=None):
         """Return a list of formatted string representation of column values.
 
@@ -227,9 +227,7 @@ class TableFormatter:
             Include column name. Default is True.
 
         show_unit : bool
-            Include a header row for unit.  Default is to show a row
-            for units only if one or more columns has a defined value
-            for the unit.
+            Include a header row for unit.  Default is False.
 
         show_dtype : bool
             Include column dtype. Default is False.
@@ -256,9 +254,6 @@ class TableFormatter:
             defined within the iterator.
 
         """
-        if show_unit is None:
-            show_unit = col.info.unit is not None
-
         outs = {}  # Some values from _pformat_col_iter iterator that are needed here
         col_strs_iter = self._pformat_col_iter(col, max_lines, show_name=show_name,
                                                show_unit=show_unit,
@@ -350,9 +345,7 @@ class TableFormatter:
             Include column name. Default is True.
 
         show_unit : bool
-            Include a header row for unit.  Default is to show a row
-            for units only if one or more columns has a defined value
-            for the unit.
+            Include a header row for unit.  Default is False.
 
         outs : dict
             Must be a dict which is used to pass back additional values
@@ -484,7 +477,7 @@ class TableFormatter:
         outs['i_dashes'] = i_dashes
 
     def _pformat_table(self, table, max_lines=None, max_width=None,
-                       show_name=True, show_unit=None, show_dtype=False,
+                       show_name=True, show_unit=False, show_dtype=False,
                        html=False, tableid=None, tableclass=None, align=None):
         """Return a list of lines for the formatted string representation of
         the table.
@@ -501,9 +494,7 @@ class TableFormatter:
             Include a header row for column names. Default is True.
 
         show_unit : bool
-            Include a header row for unit.  Default is to show a row
-            for units only if one or more columns has a defined value
-            for the unit.
+            Include a header row for unit.  Default is False.
 
         show_dtype : bool
             Include a header row for column dtypes. Default is False.
@@ -540,9 +531,6 @@ class TableFormatter:
         # use and to determine the width
         max_lines, max_width = self._get_pprint_size(max_lines, max_width)
         cols = []
-
-        if show_unit is None:
-            show_unit = any(col.info.unit for col in table.columns.values())
 
         # Coerce align into a correctly-sized list of alignments (if possible)
         n_cols = len(table.columns)
@@ -633,7 +621,7 @@ class TableFormatter:
         return rows, outs
 
     def _more_tabcol(self, tabcol, max_lines=None, max_width=None,
-                     show_name=True, show_unit=None, show_dtype=False):
+                     show_name=True, show_unit=False, show_dtype=False):
         """Interactive "more" of a table or column.
 
         Parameters
@@ -648,9 +636,7 @@ class TableFormatter:
             Include a header row for column names. Default is True.
 
         show_unit : bool
-            Include a header row for unit.  Default is to show a row
-            for units only if one or more columns has a defined value
-            for the unit.
+            Include a header row for unit.  Default is False.
 
         show_dtype : bool
             Include a header row for column dtypes. Default is False.

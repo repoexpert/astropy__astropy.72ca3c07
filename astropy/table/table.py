@@ -87,9 +87,7 @@ _pprint_docs = """
         Include a header row for column names. Default is True.
 
     show_unit : bool
-        Include a header row for unit.  Default is to show a row
-        for units only if one or more columns has a defined value
-        for the unit.
+        Include a header row for unit (default=False)
 
     show_dtype : bool
         Include a header row for column dtypes. Default is True.
@@ -117,9 +115,7 @@ _pformat_docs = """
         Include a header row for column names. Default is True.
 
     show_unit : bool
-        Include a header row for unit.  Default is to show a row
-        for units only if one or more columns has a defined value
-        for the unit.
+        Include a header row for unit (default=False)
 
     show_dtype : bool
         Include a header row for column dtypes. Default is True.
@@ -1570,7 +1566,7 @@ class Table:
 
     @format_doc(_pprint_docs)
     def pprint(self, max_lines=None, max_width=None, show_name=True,
-               show_unit=None, show_dtype=False, align=None):
+               show_unit=False, show_dtype=False, align=None):
         """Print a formatted string representation of the table.
 
         If no value of ``max_lines`` is supplied then the height of the
@@ -1600,7 +1596,7 @@ class Table:
 
     @format_doc(_pprint_docs)
     def pprint_all(self, max_lines=-1, max_width=-1, show_name=True,
-                   show_unit=None, show_dtype=False, align=None):
+                   show_unit=False, show_dtype=False, align=None):
         """Print a formatted string representation of the entire table.
 
         This method is the same as `astropy.table.Table.pprint` except that
@@ -1765,7 +1761,7 @@ class Table:
 
     @format_doc(_pformat_docs, id="{id}")
     def pformat(self, max_lines=None, max_width=None, show_name=True,
-                show_unit=None, show_dtype=False, html=False, tableid=None,
+                show_unit=False, show_dtype=False, html=False, tableid=None,
                 align=None, tableclass=None):
         """Return a list of lines for the formatted string representation of
         the table.
@@ -1794,7 +1790,7 @@ class Table:
 
     @format_doc(_pformat_docs, id="{id}")
     def pformat_all(self, max_lines=-1, max_width=-1, show_name=True,
-                    show_unit=None, show_dtype=False, html=False, tableid=None,
+                    show_unit=False, show_dtype=False, html=False, tableid=None,
                     align=None, tableclass=None):
         """Return a list of lines for the formatted string representation of
         the entire table.
@@ -1816,7 +1812,7 @@ class Table:
                             align, tableclass)
 
     def more(self, max_lines=None, max_width=None, show_name=True,
-             show_unit=None, show_dtype=False):
+             show_unit=False, show_dtype=False):
         """Interactively browse table with a paging interface.
 
         Supported keys::
@@ -1843,9 +1839,7 @@ class Table:
             Include a header row for column names. Default is True.
 
         show_unit : bool
-            Include a header row for unit.  Default is to show a row
-            for units only if one or more columns has a defined value
-            for the unit.
+            Include a header row for unit (default=False)
 
         show_dtype : bool
             Include a header row for column dtypes. Default is True.
