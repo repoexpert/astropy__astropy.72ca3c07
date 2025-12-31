@@ -47,23 +47,13 @@ class Distance(u.SpecificTypeQuantity):
         If `None`, the current cosmology will be used (see
         `astropy.cosmology` for details).
     distmod : float or `~astropy.units.Quantity`
-        The distance modulus for this distance. Note that if ``unit`` is not
-        provided, a guess will be made at the unit between AU, pc, kpc, and Mpc.
+        The distance modulus for this distance.
     parallax : `~astropy.units.Quantity` or `~astropy.coordinates.Angle`
         The parallax in angular units.
     dtype : `~numpy.dtype`, optional
-        See `~astropy.units.Quantity`.
+        See `~astropy.units.Quantity`. Must be given as a keyword argument.
     copy : bool, optional
-        See `~astropy.units.Quantity`.
-    order : {'C', 'F', 'A'}, optional
-        See `~astropy.units.Quantity`.
-    subok : bool, optional
-        See `~astropy.units.Quantity`.
-    ndmin : int, optional
-        See `~astropy.units.Quantity`.
-    allow_negative : bool, optional
-        Whether to allow negative distances (which are possible is some
-        cosmologies).  Default: ``False``.
+        See `~astropy.units.Quantity`. Must be given as a keyword argument.
 
     Raises
     ------
@@ -94,100 +84,78 @@ class Distance(u.SpecificTypeQuantity):
     _include_easy_conversion_members = True
 
     def __new__(cls, value=None, unit=None, z=None, cosmology=None,
-                distmod=None, parallax=None, dtype=None, copy=True, order=None,
-                subok=False, ndmin=0, allow_negative=False):
+                distmod=None, dtype=None, copy=True, allow_negative=False):
+        from astropy.cosmology import default_cosmology
 
-        if z is not None:
-            if value is not None or distmod is not None:
-                raise ValueError('Should given only one of `value`, `z` '
-                                 'or `distmod` in Distance constructor.')
+        if isinstance(value, u.Quantity):
+            # This includes Distances as well
+            if z is not None or distmod is not None:
+                raise ValueError('`value` was given along with `z` or `distmod`'
+                                 ' in Quantity constructor.')
 
-            if cosmology is None:
-                from astropy.cosmology import default_cosmology
-                cosmology = default_cosmology.get()
+            if unit is not None:
+                value = value.to(unit).value
+            else:
+                unit = value.unit
+                value = value.value
+        elif value is None:
+            if z is not None:
+                if distmod is not None:
+                    raise ValueError('Both `z` and `distmod` given in Distance '
+                                     'constructor')
 
-            value = cosmology.luminosity_distance(z)
-            # Continue on to take account of unit and other arguments
-            # but a copy is already made, so no longer necessary
-            copy = False
+                if cosmology is None:
+                    cosmology = default_cosmology.get()
 
-        else:
-            if cosmology is not None:
-                raise ValueError('A `cosmology` was given but `z` was not '
-                                 'provided in Distance constructor')
+                ld = cosmology.luminosity_distance(z)
 
-            value_msg = ('Should given only one of `value`, `z`, `distmod`, or '
-                         '`parallax` in Distance constructor.')
-            n_not_none = np.sum([x is not None
-                                 for x in [value, z, distmod, parallax]])
-            if n_not_none > 1:
-                raise ValueError(value_msg)
+                if unit is not None:
+                    ld = ld.to(unit)
+                value = ld.value
+                unit = ld.unit
 
-            if distmod is not None:
+            elif distmod is not None:
                 value = cls._distmod_to_pc(distmod)
                 if unit is None:
-                    # if the unit is not specified, guess based on the mean of
-                    # the log of the distance
-                    meanlogval = np.log10(value.value).mean()
-                    if meanlogval > 6:
-                        unit = u.Mpc
-                    elif meanlogval > 3:
-                        unit = u.kpc
-                    elif meanlogval < -3:  # ~200 AU
-                        unit = u.AU
+                    # choose unit based on most reasonable of Mpc, kpc, or pc
+                    if value > 1e6:
+                        value = value / 1e6
+                        unit = u.megaparsec
+                    elif value > 1e3:
+                        value = value / 1e3
+                        unit = u.kiloparsec
                     else:
-                        unit = u.pc
+                        unit = u.parsec
+                else:
+                    value = u.Quantity(value, u.parsec).to(unit).value
+            else:
+                raise ValueError('None of `value`, `z`, or `distmod` were given'
+                                 ' to Distance constructor')
 
-                # Continue on to take account of unit and other arguments
-                # but a copy is already made, so no longer necessary
-                copy = False
+        elif z is not None:  # and value is not None based on above
+            raise ValueError('Both `z` and a `value` were provided in Distance '
+                             'constructor')
+        elif cosmology is not None:
+            raise ValueError('A `cosmology` was given but `z` was not provided '
+                             'in Distance constructor')
+        elif unit is None:
+            raise u.UnitsError('No unit was provided for Distance')
+        # "else" the baseline ``value`` + ``unit`` case
 
-            elif parallax is not None:
-                value = parallax.to_value(u.pc, equivalencies=u.parallax())
-                unit = u.pc
+        try:
+            value = np.asarray(value)
+        except ValueError as e:
+            raise TypeError(str(e))
 
-                # Continue on to take account of unit and other arguments
-                # but a copy is already made, so no longer necessary
-                copy = False
+        if value.dtype.kind not in 'iuf':
+            raise TypeError("Unsupported dtype '{0}'".format(value.dtype))
 
-                if np.any(parallax < 0):
-                    if allow_negative:
-                        warnings.warn(
-                            "Negative parallaxes are converted to NaN "
-                            "distances even when `allow_negative=True`, "
-                            "because negative parallaxes cannot be transformed "
-                            "into distances. See discussion in this paper: "
-                            "https://arxiv.org/abs/1507.02105", AstropyWarning)
-                    else:
-                        raise ValueError("Some parallaxes are negative, which "
-                                         "are notinterpretable as distances. "
-                                         "See the discussion in this paper: "
-                                         "https://arxiv.org/abs/1507.02105 . "
-                                         "If you want parallaxes to pass "
-                                         "through, with negative parallaxes "
-                                         "instead becoming NaN, use the "
-                                         "`allow_negative=True` argument.")
-
-            elif value is None:
-                raise ValueError('None of `value`, `z`, `distmod`, or '
-                                 '`parallax` were given to Distance '
-                                 'constructor')
-
-        # now we have arguments like for a Quantity, so let it do the work
-        distance = super().__new__(
-            cls, value, unit, dtype=dtype, copy=copy, order=order,
-            subok=subok, ndmin=ndmin)
-
-        # This invalid catch block can be removed when the minimum numpy
-        # version is >= 1.19 (NUMPY_LT_1_19)
-        with np.errstate(invalid='ignore'):
-            any_negative = np.any(distance.value < 0)
-
-        if not allow_negative and any_negative:
-            raise ValueError("Distance must be >= 0.  Use the argument "
+        if np.any(value < 0) and not allow_negative:
+            raise ValueError("Distance must be >= 0. Set the kwarg "
                              "'allow_negative=True' to allow negative values.")
 
-        return distance
+        return super(Distance, cls).__new__(cls, value, unit, dtype=dtype,
+                                            copy=copy)
 
     @property
     def z(self):
@@ -220,14 +188,13 @@ class Distance(u.SpecificTypeQuantity):
 
     @property
     def distmod(self):
-        """The distance modulus as a `~astropy.units.Quantity`"""
+        """  The distance modulus of this distance as a `~astropy.units.Quantity` """
         val = 5. * np.log10(self.to_value(u.pc)) - 5.
-        return u.Quantity(val, u.mag, copy=False)
+        return u.Quantity(val, u.mag)
 
-    @classmethod
-    def _distmod_to_pc(cls, dm):
-        dm = u.Quantity(dm, u.mag)
-        return cls(10 ** ((dm.value + 5) / 5.), u.pc, copy=False)
+    @staticmethod
+    def _distmod_to_pc(dm):
+        return 10 ** ((dm + 5) / 5.)
 
     @property
     def parallax(self):
