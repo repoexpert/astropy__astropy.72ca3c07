@@ -26,7 +26,7 @@ def _stat_functions(data, ignore_nan=False):
     return median_func, sum_func
 
 
-def biweight_location(data, c=6.0, M=None, axis=None, *, ignore_nan=False):
+def biweight_location(data, c=6.0, M=None, axis=None):
     r"""
     Compute the biweight location.
 
@@ -72,8 +72,6 @@ def biweight_location(data, c=6.0, M=None, axis=None, *, ignore_nan=False):
         The axis or axes along which the biweight locations are
         computed.  If `None` (default), then the biweight location of
         the flattened input array will be computed.
-    ignore_nan : bool, optional
-        Whether to ignore NaN values in the input ``data``.
 
     Returns
     -------
@@ -105,15 +103,10 @@ def biweight_location(data, c=6.0, M=None, axis=None, *, ignore_nan=False):
     -0.0175741540445
     """
 
-    median_func, sum_func = _stat_functions(data, ignore_nan=ignore_nan)
-
-    if isinstance(data, np.ma.MaskedArray) and ignore_nan:
-        data = np.ma.masked_where(np.isnan(data), data, copy=True)
-
     data = np.asanyarray(data).astype(np.float64)
 
     if M is None:
-        M = median_func(data, axis=axis)
+        M = np.median(data, axis=axis)
     if axis is not None:
         M = _expand_dims(M, axis=axis)  # NUMPY_LT_1_18
 
@@ -121,43 +114,29 @@ def biweight_location(data, c=6.0, M=None, axis=None, *, ignore_nan=False):
     d = data - M
 
     # set up the weighting
-    mad = median_absolute_deviation(data, axis=axis, ignore_nan=ignore_nan)
+    mad = median_absolute_deviation(data, axis=axis)
 
-    # mad = 0 means data is constant or mostly constant
-    # mad = np.nan means data contains NaNs and ignore_nan=False
-    if axis is None and (mad == 0. or np.isnan(mad)):
-        return M
+    if axis is None and mad == 0.:
+        return M  # return median if data is a constant array
 
     if axis is not None:
         mad = _expand_dims(mad, axis=axis)  # NUMPY_LT_1_18
+        const_mask = (mad == 0.)
+        mad[const_mask] = 1.  # prevent divide by zero
 
-    with np.errstate(divide='ignore', invalid='ignore'):
-        u = d / (c * mad)
+    u = d / (c * mad)
 
     # now remove the outlier points
-    # ignore RuntimeWarnings for comparisons with NaN data values
-    with np.errstate(invalid='ignore'):
-        mask = np.abs(u) >= 1
+    mask = (np.abs(u) >= 1)
     u = (1 - u ** 2) ** 2
     u[mask] = 0
 
-    # If mad == 0 along the specified ``axis`` in the input data, return
-    # the median value along that axis.
-    # Ignore RuntimeWarnings for divide by zero
-    with np.errstate(divide='ignore', invalid='ignore'):
-        value = M.squeeze() + (sum_func(d * u, axis=axis) /
-                               sum_func(u, axis=axis))
-        if np.isscalar(value):
-            return value
-
-        where_func = np.where
-        if isinstance(data, np.ma.MaskedArray):
-            where_func = np.ma.where  # return MaskedArray
-        return where_func(mad.squeeze() == 0, M.squeeze(), value)
+    # along the input axis if data is constant, d will be zero, thus
+    # the median value will be returned along that axis
+    return M.squeeze() + (d * u).sum(axis=axis) / u.sum(axis=axis)
 
 
-def biweight_scale(data, c=9.0, M=None, axis=None, modify_sample_size=False,
-                   *, ignore_nan=False):
+def biweight_scale(data, c=9.0, M=None, axis=None, modify_sample_size=False):
     r"""
     Compute the biweight scale.
 
@@ -231,8 +210,6 @@ def biweight_scale(data, c=9.0, M=None, axis=None, modify_sample_size=False,
         the non-rejected values), which results in a value closer to the
         true standard deviation for small sample sizes or for a large
         number of rejected values.
-    ignore_nan : bool, optional
-        Whether to ignore NaN values in the input ``data``.
 
     Returns
     -------
@@ -266,12 +243,11 @@ def biweight_scale(data, c=9.0, M=None, axis=None, modify_sample_size=False,
 
     return np.sqrt(
         biweight_midvariance(data, c=c, M=M, axis=axis,
-                             modify_sample_size=modify_sample_size,
-                             ignore_nan=ignore_nan))
+                             modify_sample_size=modify_sample_size))
 
 
 def biweight_midvariance(data, c=9.0, M=None, axis=None,
-                         modify_sample_size=False, *, ignore_nan=False):
+                         modify_sample_size=False):
     r"""
     Compute the biweight midvariance.
 
@@ -344,8 +320,6 @@ def biweight_midvariance(data, c=9.0, M=None, axis=None,
         includes only the non-rejected values), which results in a value
         closer to the true variance for small sample sizes or for a
         large number of rejected values.
-    ignore_nan : bool, optional
-        Whether to ignore NaN values in the input ``data``.
 
     Returns
     -------
@@ -377,15 +351,10 @@ def biweight_midvariance(data, c=9.0, M=None, axis=None,
     0.97362869104
     """
 
-    median_func, sum_func = _stat_functions(data, ignore_nan=ignore_nan)
-
-    if isinstance(data, np.ma.MaskedArray) and ignore_nan:
-        data = np.ma.masked_where(np.isnan(data), data, copy=True)
-
     data = np.asanyarray(data).astype(np.float64)
 
     if M is None:
-        M = median_func(data, axis=axis)
+        M = np.median(data, axis=axis)
     if axis is not None:
         M = _expand_dims(M, axis=axis)  # NUMPY_LT_1_18
 
@@ -393,58 +362,40 @@ def biweight_midvariance(data, c=9.0, M=None, axis=None,
     d = data - M
 
     # set up the weighting
-    mad = median_absolute_deviation(data, axis=axis, ignore_nan=ignore_nan)
+    mad = median_absolute_deviation(data, axis=axis)
 
-    if axis is None:
-        if mad == 0.:  # data is constant or mostly constant
-            return 0.0
-        if np.isnan(mad):  # data contains NaNs and ignore_nan=False
-            return np.nan
-    else:
+    if axis is None and mad == 0.:
+        return 0.  # return zero if data is a constant array
+
+    if axis is not None:
         mad = _expand_dims(mad, axis=axis)  # NUMPY_LT_1_18
+        const_mask = (mad == 0.)
+        mad[const_mask] = 1.  # prevent divide by zero
 
-    with np.errstate(divide='ignore', invalid='ignore'):
-        u = d / (c * mad)
+    u = d / (c * mad)
 
     # now remove the outlier points
-    # ignore RuntimeWarnings for comparisons with NaN data values
-    with np.errstate(invalid='ignore'):
-        mask = np.abs(u) < 1
-    if isinstance(mask, np.ma.MaskedArray):
-        mask = mask.filled(fill_value=False)  # exclude masked data values
-
+    mask = np.abs(u) < 1
     u = u ** 2
 
     if modify_sample_size:
-        n = sum_func(mask, axis=axis)
+        n = mask.sum(axis=axis)
     else:
-        # set good values to 1, bad values to 0
-        include_mask = np.ones(data.shape)
-        if isinstance(data, np.ma.MaskedArray):
-            include_mask[data.mask] = 0
-        if ignore_nan:
-            include_mask[np.isnan(data)] = 0
-        n = np.sum(include_mask, axis=axis)
+        if axis is None:
+            n = data.size
+        elif type(axis) in (tuple, list):
+            n = np.prod([data.shape[i] for i in axis])
+        else:  # axis is int
+            n = data.shape[axis]
 
     f1 = d * d * (1. - u)**4
     f1[~mask] = 0.
-    f1 = sum_func(f1, axis=axis)
+    f1 = f1.sum(axis=axis)
     f2 = (1. - u) * (1. - 5.*u)
     f2[~mask] = 0.
-    f2 = np.abs(np.sum(f2, axis=axis))**2
+    f2 = np.abs(f2.sum(axis=axis))**2
 
-    # If mad == 0 along the specified ``axis`` in the input data, return
-    # 0.0 along that axis.
-    # Ignore RuntimeWarnings for divide by zero.
-    with np.errstate(divide='ignore', invalid='ignore'):
-        value = n * f1 / f2
-        if np.isscalar(value):
-            return value
-
-        where_func = np.where
-        if isinstance(data, np.ma.MaskedArray):
-            where_func = np.ma.where  # return MaskedArray
-        return where_func(mad.squeeze() == 0, 0., value)
+    return n * f1 / f2
 
 
 def biweight_midcovariance(data, c=9.0, M=None, modify_sample_size=False):
@@ -627,8 +578,10 @@ def biweight_midcovariance(data, c=9.0, M=None, modify_sample_size=False):
     # set up the weighting
     mad = median_absolute_deviation(data, axis=1)
 
-    with np.errstate(divide='ignore', invalid='ignore'):
-        u = (d.T / (c * mad)).T
+    const_mask = (mad == 0.)
+    mad[const_mask] = 1.  # prevent divide by zero
+
+    u = (d.T / (c * mad)).T
 
     # now remove the outlier points
     # ignore RuntimeWarnings for comparisons with NaN data values
