@@ -743,7 +743,7 @@ class UnitBase:
 
         try:
             other = Unit(other, parse_strict='silent')
-        except (ValueError, UnitsError, TypeError):
+        except (ValueError, UnitsError):
             return NotImplemented
 
         # Other is Unit-like, but the test below requires it is a UnitBase
