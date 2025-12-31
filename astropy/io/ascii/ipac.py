@@ -205,12 +205,6 @@ class IpacHeader(fixedwidth.FixedWidthHeader):
             start = col.end + 1
             cols.append(col)
 
-            # Correct column start/end based on definition
-            if self.ipac_definition == 'right':
-                col.start -= 1
-            elif self.ipac_definition == 'left':
-                col.end += 1
-
         self.names = [x.name for x in cols]
         self.cols = cols
 
