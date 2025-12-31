@@ -205,14 +205,9 @@ class VOWarning(AstropyWarning):
     code, filename, line and column number.
     """
     default_args = ()
-    message_template = ''
 
-    def __init__(self, args, config=None, pos=None):
-        if config is None:
-            config = {}
-        if not isinstance(args, tuple):
-            args = (args, )
-        msg = self.message_template.format(*args)
+    def __init__(self, args, config={}, pos=None):
+        msg = self.message % args
 
         self.formatted_message = _format_message(
             msg, self.__class__.__name__, config, pos)
@@ -224,8 +219,8 @@ class VOWarning(AstropyWarning):
     @classmethod
     def get_short_name(cls):
         if len(cls.default_args):
-            return cls.message_template.format(*cls.default_args)
-        return cls.message_template
+            return cls.message % cls.default_args
+        return cls.message
 
 
 class VOTableChangeWarning(VOWarning, SyntaxWarning):
@@ -278,7 +273,7 @@ class W01(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:TABLEDATA>`__
     """
 
-    message_template = "Array uses commas rather than whitespace"
+    message = "Array uses commas rather than whitespace"
 
 
 class W02(VOTableSpecWarning):
@@ -306,7 +301,7 @@ class W02(VOTableSpecWarning):
     `XML Names <http://www.w3.org/TR/REC-xml/#NT-Name>`__
     """
 
-    message_template = "{} attribute '{}' is invalid.  Must be a standard XML id"
+    message = "%s attribute '%s' is invalid.  Must be a standard XML id"
     default_args = ('x', 'y')
 
 
@@ -359,7 +354,7 @@ class W03(VOTableChangeWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:name>`__
     """
 
-    message_template = "Implicitly generating an ID from a name '{}' -> '{}'"
+    message = "Implicitly generating an ID from a name '%s' -> '%s'"
     default_args = ('x', 'y')
 
 
@@ -376,7 +371,7 @@ class W04(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:link>`__
     """
 
-    message_template = "content-type '{}' must be a valid MIME content type"
+    message = "content-type '%s' must be a valid MIME content type"
     default_args = ('x',)
 
 
@@ -386,7 +381,7 @@ class W05(VOTableSpecWarning):
     <https://www.ietf.org/rfc/rfc2396.txt>`_.
     """
 
-    message_template = "'{}' is not a valid URI"
+    message = "'%s' is not a valid URI"
     default_args = ('x',)
 
 
@@ -406,7 +401,7 @@ class W06(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:ucd>`__
     """
 
-    message_template = "Invalid UCD '{}': {}"
+    message = "Invalid UCD '%s': %s"
     default_args = ('x', 'explanation')
 
 
@@ -426,7 +421,7 @@ class W07(VOTableSpecWarning):
         </xs:simpleType>
     """
 
-    message_template = "Invalid astroYear in {}: '{}'"
+    message = "Invalid astroYear in %s: '%s'"
     default_args = ('x', 'y')
 
 
@@ -437,7 +432,7 @@ class W08(VOTableSpecWarning):
     make more sense.
     """
 
-    message_template = "'{}' must be a str or bytes object"
+    message = "'%s' must be a str or bytes object"
 
     default_args = ('x',)
 
@@ -456,7 +451,7 @@ class W09(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:name>`__
     """
 
-    message_template = "ID attribute not capitalized"
+    message = "ID attribute not capitalized"
 
 
 class W10(VOTableSpecWarning):
@@ -474,7 +469,7 @@ class W10(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#ToC58>`__
     """
 
-    message_template = "Unknown tag '{}'.  Ignoring"
+    message = "Unknown tag '%s'.  Ignoring"
     default_args = ('x',)
 
 
@@ -495,7 +490,7 @@ class W11(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:link>`__
     """
 
-    message_template = "The gref attribute on LINK is deprecated in VOTable 1.1"
+    message = "The gref attribute on LINK is deprecated in VOTable 1.1"
 
 
 class W12(VOTableChangeWarning):
@@ -513,8 +508,8 @@ class W12(VOTableChangeWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:name>`__
     """
 
-    message_template = (
-        "'{}' element must have at least one of 'ID' or 'name' attributes")
+    message = (
+        "'%s' element must have at least one of 'ID' or 'name' attributes")
     default_args = ('x',)
 
 
@@ -542,7 +537,7 @@ class W13(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:datatypes>`__
     """
 
-    message_template = "'{}' is not a valid VOTable datatype, should be '{}'"
+    message = "'%s' is not a valid VOTable datatype, should be '%s'"
     default_args = ('x', 'y')
 
 
@@ -563,7 +558,7 @@ class W15(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:name>`__
     """
 
-    message_template = "{} element missing required 'name' attribute"
+    message = "%s element missing required 'name' attribute"
     default_args = ('x',)
 
 # W16: Deprecated
@@ -584,7 +579,7 @@ class W17(VOTableSpecWarning):
     to VOTable 1.2.
     """
 
-    message_template = "{} element contains more than one DESCRIPTION element"
+    message = "%s element contains more than one DESCRIPTION element"
     default_args = ('x',)
 
 
@@ -602,7 +597,7 @@ class W18(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#ToC10>`__
     """
 
-    message_template = 'TABLE specified nrows={}, but table contains {} rows'
+    message = 'TABLE specified nrows=%s, but table contains %s rows'
     default_args = ('x', 'y')
 
 
@@ -613,7 +608,7 @@ class W19(VOTableSpecWarning):
     ``'exception'``, the embedded FITS file will take precedence.
     """
 
-    message_template = (
+    message = (
         'The fields defined in the VOTable do not match those in the ' +
         'embedded FITS file')
 
@@ -624,7 +619,7 @@ class W20(VOTableSpecWarning):
     parser assumes it is written to the VOTable 1.1 specification.
     """
 
-    message_template = 'No version number specified in file.  Assuming {}'
+    message = 'No version number specified in file.  Assuming %s'
     default_args = ('1.1',)
 
 
@@ -634,9 +629,9 @@ class W21(UnimplementedWarning):
     from a version other than 1.1, 1.2, 1.3, or 1.4.
     """
 
-    message_template = (
+    message = (
         'astropy.io.votable is designed for VOTable version 1.1, 1.2, 1.3,'
-        ' and 1.4, but this file is {}')
+        ' and 1.4, but this file is %s')
     default_args = ('x',)
 
 
@@ -652,7 +647,7 @@ class W22(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:definitions>`__
     """
 
-    message_template = 'The DEFINITIONS element is deprecated in VOTable 1.1.  Ignoring'
+    message = 'The DEFINITIONS element is deprecated in VOTable 1.1.  Ignoring'
 
 
 class W23(IOWarning):
@@ -663,7 +658,7 @@ class W23(IOWarning):
     locally.
     """
 
-    message_template = "Unable to update service information for '{}'"
+    message = "Unable to update service information for '%s'"
     default_args = ('x',)
 
 
@@ -675,7 +670,7 @@ class W24(VOWarning, FutureWarning):
     to the latest version.
     """
 
-    message_template = "The VO catalog database is for a later version of astropy.io.votable"
+    message = "The VO catalog database is for a later version of astropy.io.votable"
 
 
 class W25(IOWarning):
@@ -685,7 +680,7 @@ class W25(IOWarning):
     services fail, an exception will be raised.
     """
 
-    message_template = "'{}' failed with: {}"
+    message = "'%s' failed with: %s"
     default_args = ('service', '...')
 
 
@@ -697,7 +692,7 @@ class W26(VOTableSpecWarning):
     be written out to the file.
     """
 
-    message_template = "'{}' inside '{}' added in VOTable {}"
+    message = "'%s' inside '%s' added in VOTable %s"
     default_args = ('child', 'parent', 'X.X')
 
 
@@ -711,7 +706,7 @@ class W27(VOTableSpecWarning):
     <http://ivoa.net/Documents/latest/VOTableSTC.html>`__.
     """
 
-    message_template = "COOSYS deprecated in VOTable 1.2"
+    message = "COOSYS deprecated in VOTable 1.2"
 
 
 class W28(VOTableSpecWarning):
@@ -722,7 +717,7 @@ class W28(VOTableSpecWarning):
     the file.
     """
 
-    message_template = "'{}' on '{}' added in VOTable {}"
+    message = "'%s' on '%s' added in VOTable %s"
     default_args = ('attribute', 'element', 'X.X')
 
 
@@ -737,7 +732,7 @@ class W29(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#ToC58>`__
     """
 
-    message_template = "Version specified in non-standard form '{}'"
+    message = "Version specified in non-standard form '%s'"
     default_args = ('v1.0',)
 
 
@@ -753,7 +748,7 @@ class W30(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:datatypes>`__
     """
 
-    message_template = "Invalid literal for float '{}'.  Treating as empty."
+    message = "Invalid literal for float '%s'.  Treating as empty."
     default_args = ('x',)
 
 
@@ -769,7 +764,7 @@ class W31(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:datatypes>`__
     """
 
-    message_template = "NaN given in an integral field without a specified null value"
+    message = "NaN given in an integral field without a specified null value"
 
 
 class W32(VOTableSpecWarning):
@@ -793,7 +788,7 @@ class W32(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:name>`__
     """
 
-    message_template = "Duplicate ID '{}' renamed to '{}' to ensure uniqueness"
+    message = "Duplicate ID '%s' renamed to '%s' to ensure uniqueness"
     default_args = ('x', 'x_2')
 
 
@@ -809,7 +804,7 @@ class W33(VOTableChangeWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:name>`__
     """
 
-    message_template = "Column name '{}' renamed to '{}' to ensure uniqueness"
+    message = "Column name '%s' renamed to '%s' to ensure uniqueness"
     default_args = ('x', 'x_2')
 
 
@@ -820,7 +815,7 @@ class W34(VOTableSpecWarning):
     <http://www.w3.org/TR/2000/WD-xml-2e-20000814#NT-Nmtoken>`__.
     """
 
-    message_template = "'{}' is an invalid token for attribute '{}'"
+    message = "'%s' is an invalid token for attribute '%s'"
     default_args = ('x', 'y')
 
 
@@ -835,7 +830,7 @@ class W35(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#ToC32>`__
     """
 
-    message_template = "'{}' attribute required for INFO elements"
+    message = "'%s' attribute required for INFO elements"
     default_args = ('x',)
 
 
@@ -850,7 +845,7 @@ class W36(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:values>`__
     """
 
-    message_template = "null value '{}' does not match field datatype, setting to 0"
+    message = "null value '%s' does not match field datatype, setting to 0"
     default_args = ('x',)
 
 
@@ -865,7 +860,7 @@ class W37(UnimplementedWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:data>`__
     """
 
-    message_template = "Unsupported data format '{}'"
+    message = "Unsupported data format '%s'"
     default_args = ('x',)
 
 
@@ -875,7 +870,7 @@ class W38(VOTableSpecWarning):
     specification is base64.
     """
 
-    message_template = "Inline binary data must be base64 encoded, got '{}'"
+    message = "Inline binary data must be base64 encoded, got '%s'"
     default_args = ('x',)
 
 
@@ -890,7 +885,7 @@ class W39(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:datatypes>`__
     """
 
-    message_template = "Bit values can not be masked"
+    message = "Bit values can not be masked"
 
 
 class W40(VOTableSpecWarning):
@@ -903,7 +898,7 @@ class W40(VOTableSpecWarning):
     raised when this happens.
     """
 
-    message_template = "'cprojection' datatype repaired"
+    message = "'cprojection' datatype repaired"
 
 
 class W41(VOTableSpecWarning):
@@ -922,9 +917,9 @@ class W41(VOTableSpecWarning):
     validating parsers.
     """
 
-    message_template = (
+    message = (
         "An XML namespace is specified, but is incorrect.  Expected " +
-        "'{}', got '{}'")
+        "'%s', got '%s'")
     default_args = ('x', 'y')
 
 
@@ -939,7 +934,7 @@ class W42(VOTableSpecWarning):
     where "X.X" is the version number.
     """
 
-    message_template = "No XML namespace specified"
+    message = "No XML namespace specified"
 
 
 class W43(VOTableSpecWarning):
@@ -951,7 +946,7 @@ class W43(VOTableSpecWarning):
        attribute prior to referencing it whenever possible.
     """
 
-    message_template = "{} ref='{}' which has not already been defined"
+    message = "%s ref='%s' which has not already been defined"
     default_args = ('element', 'x',)
 
 
@@ -970,7 +965,7 @@ class W44(VOTableSpecWarning):
         attribute, as e.g. ``<VALUES ref="RAdomain"/>``
     """
 
-    message_template = "VALUES element with ref attribute has content ('{}')"
+    message = "VALUES element with ref attribute has content ('%s')"
     default_args = ('element',)
 
 
@@ -993,7 +988,7 @@ class W45(VOWarning, ValueError):
     <http://www.ivoa.net/documents/VOTable/20130315/PR-VOTable-1.3-20130315.html#sec:link>`__
     """
 
-    message_template = "content-role attribute '{}' invalid"
+    message = "content-role attribute '%s' invalid"
     default_args = ('x',)
 
 
@@ -1003,7 +998,7 @@ class W46(VOTableSpecWarning):
     field length.
     """
 
-    message_template = "{} value is too long for specified length of {}"
+    message = "%s value is too long for specified length of %s"
     default_args = ('char or unicode', 'x')
 
 
@@ -1013,7 +1008,7 @@ class W47(VOTableSpecWarning):
     is implied, but this is rarely what is intended.
     """
 
-    message_template = "Missing arraysize indicates length 1"
+    message = "Missing arraysize indicates length 1"
 
 
 class W48(VOTableSpecWarning):
@@ -1021,7 +1016,7 @@ class W48(VOTableSpecWarning):
     The attribute is not defined in the specification.
     """
 
-    message_template = "Unknown attribute '{}' on {}"
+    message = "Unknown attribute '%s' on %s"
     default_args = ('attribute', 'element')
 
 
@@ -1034,7 +1029,7 @@ class W49(VOTableSpecWarning):
     for the value, otherwise, 0 will be used.
     """
 
-    message_template = "Empty cell illegal for integer fields."
+    message = "Empty cell illegal for integer fields."
 
 
 class W50(VOTableSpecWarning):
@@ -1048,7 +1043,7 @@ class W50(VOTableSpecWarning):
     in this file conform to another specification.
     """
 
-    message_template = "Invalid unit string '{}'"
+    message = "Invalid unit string '%s'"
     default_args = ('x',)
 
 
@@ -1057,7 +1052,7 @@ class W51(VOTableSpecWarning):
     The integer value is out of range for the size of the field.
     """
 
-    message_template = "Value '{}' is out of range for a {} integer field"
+    message = "Value '%s' is out of range for a %s integer field"
     default_args = ('x', 'n-bit')
 
 
@@ -1067,8 +1062,8 @@ class W52(VOTableSpecWarning):
     not be present in files marked as an earlier version.
     """
 
-    message_template = ("The BINARY2 format was introduced in VOTable 1.3, but "
-                        "this file is declared as version '{}'")
+    message = ("The BINARY2 format was introduced in VOTable 1.3, but "
+                        "this file is declared as version '%s'")
     default_args = ('1.2',)
 
 
@@ -1077,7 +1072,7 @@ class W53(VOTableSpecWarning):
     The VOTABLE element must contain at least one RESOURCE element.
     """
 
-    message_template = ("VOTABLE element must contain at least one RESOURCE element.")
+    message = ("VOTABLE element must contain at least one RESOURCE element.")
     default_args = ()
 
 
@@ -1087,9 +1082,9 @@ class W54(VOTableSpecWarning):
     not be present in files marked as an earlier version.
     """
 
-    message_template = (
+    message = (
         "The TIMESYS element was introduced in VOTable 1.4, but "
-        "this file is declared as version '{}'")
+        "this file is declared as version '%s'")
     default_args = ('1.3',)
 
 
@@ -1100,9 +1095,9 @@ class W55(VOTableSpecWarning):
     can issue this warning.
     """
 
-    message_template = (
-        'FIELD ({}) has datatype="char" but contains non-ASCII '
-        'value ({})')
+    message = (
+        'FIELD (%s) has datatype="char" but contains non-ASCII '
+        'value (%s)')
     default_args = ('', '')
 
 
@@ -1125,7 +1120,7 @@ class E01(VOWarning, ValueError):
     fixed-length array of variable-length strings.
     """
 
-    message_template = "Invalid size specifier '{}' for a {} field (in field '{}')"
+    message = "Invalid size specifier '%s' for a %s field (in field '%s')"
     default_args = ('x', 'char/unicode', 'y')
 
 
@@ -1135,9 +1130,9 @@ class E02(VOWarning, ValueError):
     in the FIELD specifier.
     """
 
-    message_template = (
+    message = (
         "Incorrect number of elements in array. " +
-        "Expected multiple of {}, got {}")
+        "Expected multiple of %s, got %s")
     default_args = ('x', 'y')
 
 
@@ -1151,7 +1146,7 @@ class E03(VOWarning, ValueError):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:datatypes>`__
     """
 
-    message_template = "'{}' does not parse as a complex number"
+    message = "'%s' does not parse as a complex number"
     default_args = ('x',)
 
 
@@ -1165,7 +1160,7 @@ class E04(VOWarning, ValueError):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:datatypes>`__
     """
 
-    message_template = "Invalid bit value '{}'"
+    message = "Invalid bit value '%s'"
     default_args = ('x',)
 
 
@@ -1186,7 +1181,7 @@ class E05(VOWarning, ValueError):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:datatypes>`__
     """
 
-    message_template = "Invalid boolean value '{}'"
+    message = "Invalid boolean value '%s'"
     default_args = ('x',)
 
 
@@ -1219,7 +1214,7 @@ class E06(VOWarning, ValueError):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:datatypes>`__
     """
 
-    message_template = "Unknown datatype '{}' on field '{}'"
+    message = "Unknown datatype '%s' on field '%s'"
     default_args = ('x', 'y')
 
 # E07: Deprecated
@@ -1236,7 +1231,7 @@ class E08(VOWarning, ValueError):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:values>`__
     """
 
-    message_template = "type must be 'legal' or 'actual', but is '{}'"
+    message = "type must be 'legal' or 'actual', but is '%s'"
     default_args = ('x',)
 
 
@@ -1251,7 +1246,7 @@ class E09(VOWarning, ValueError):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:values>`__
     """
 
-    message_template = "'{}' must have a value attribute"
+    message = "'%s' must have a value attribute"
     default_args = ('x',)
 
 
@@ -1266,7 +1261,7 @@ class E10(VOWarning, ValueError):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#elem:FIELD>`__
     """
 
-    message_template = "'datatype' attribute required on all '{}' elements"
+    message = "'datatype' attribute required on all '%s' elements"
     default_args = ('FIELD',)
 
 
@@ -1288,7 +1283,7 @@ class E11(VOWarning, ValueError):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:form>`__
     """
 
-    message_template = "precision '{}' is invalid"
+    message = "precision '%s' is invalid"
     default_args = ('x',)
 
 
@@ -1304,7 +1299,7 @@ class E12(VOWarning, ValueError):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:form>`__
     """
 
-    message_template = "width must be a positive integer, got '{}'"
+    message = "width must be a positive integer, got '%s'"
     default_args = ('x',)
 
 
@@ -1346,7 +1341,7 @@ class E13(VOWarning, ValueError):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#sec:dim>`__
     """
 
-    message_template = "Invalid arraysize attribute '{}'"
+    message = "Invalid arraysize attribute '%s'"
     default_args = ('x',)
 
 
@@ -1360,7 +1355,7 @@ class E14(VOWarning, ValueError):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#elem:FIELD>`__
     """
 
-    message_template = "value attribute is required for all PARAM elements"
+    message = "value attribute is required for all PARAM elements"
 
 
 class E15(VOWarning, ValueError):
@@ -1373,7 +1368,7 @@ class E15(VOWarning, ValueError):
     In VOTable 1.2, the ``COOSYS`` element is deprecated.
     """
 
-    message_template = "ID attribute is required for all COOSYS elements"
+    message = "ID attribute is required for all COOSYS elements"
 
 
 class E16(VOTableSpecWarning):
@@ -1388,7 +1383,7 @@ class E16(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20040811/REC-VOTable-1.1-20040811.html#elem:COOSYS>`__
     """
 
-    message_template = "Invalid system attribute '{}'"
+    message = "Invalid system attribute '%s'"
     default_args = ('x',)
 
 
@@ -1402,7 +1397,7 @@ class E17(VOWarning, ValueError):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#ToC58>`__
     """
 
-    message_template = "extnum must be a positive integer"
+    message = "extnum must be a positive integer"
 
 
 class E18(VOWarning, ValueError):
@@ -1416,7 +1411,7 @@ class E18(VOWarning, ValueError):
     <http://www.ivoa.net/documents/VOTable/20091130/REC-VOTable-1.2.html#ToC58>`__
     """
 
-    message_template = "type must be 'results' or 'meta', not '{}'"
+    message = "type must be 'results' or 'meta', not '%s'"
     default_args = ('x',)
 
 
@@ -1426,7 +1421,7 @@ class E19(VOWarning, ValueError):
     element is not VOTABLE.
     """
 
-    message_template = "File does not appear to be a VOTABLE"
+    message = "File does not appear to be a VOTABLE"
 
 
 class E20(VOTableSpecError):
@@ -1435,7 +1430,7 @@ class E20(VOTableSpecError):
     columns than that.
     """
 
-    message_template = "Data has more columns than are defined in the header ({})"
+    message = "Data has more columns than are defined in the header (%s)"
     default_args = ('x',)
 
 
@@ -1445,7 +1440,7 @@ class E21(VOWarning, ValueError):
     columns.
     """
 
-    message_template = "Data has fewer columns ({}) than are defined in the header ({})"
+    message = "Data has fewer columns (%s) than are defined in the header (%s)"
     default_args = ('x', 'y')
 
 
@@ -1454,7 +1449,7 @@ class E22(VOWarning, ValueError):
     All ``TIMESYS`` elements must have an ``ID`` attribute.
     """
 
-    message_template = "ID attribute is required for all TIMESYS elements"
+    message = "ID attribute is required for all TIMESYS elements"
 
 
 class E23(VOTableSpecWarning):
@@ -1468,7 +1463,7 @@ class E23(VOTableSpecWarning):
     <http://www.ivoa.net/documents/VOTable/20191021/REC-VOTable-1.4-20191021.html#ToC21>`__
     """
 
-    message_template = "Invalid timeorigin attribute '{}'"
+    message = "Invalid timeorigin attribute '%s'"
     default_args = ('x',)
 
 
@@ -1478,8 +1473,8 @@ class E24(VOWarning, ValueError):
     and cannot be written in BINARY or BINARY2 serialization.
     """
 
-    message_template = (
-        'Attempt to write non-ASCII value ({}) to FIELD ({}) which '
+    message = (
+        'Attempt to write non-ASCII value (%s) to FIELD (%s) which '
         'has datatype="char"')
     default_args = ('', '')
 
@@ -1489,7 +1484,7 @@ class E25(VOTableSpecWarning):
     A VOTable cannot have a DATA section without any defined FIELD; DATA will be ignored.
     """
 
-    message_template = "No FIELDs are defined; DATA section will be ignored."
+    message = "No FIELDs are defined; DATA section will be ignored."
 
 
 def _get_warning_and_exception_classes(prefix):
