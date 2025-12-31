@@ -456,16 +456,18 @@ class Chebyshev1D(_PolyDomainWindow1D):
         super().__init__(degree, domain=domain, window=window, n_models=n_models,
                          model_set_axis=model_set_axis, name=name, meta=meta, **params)
 
-    def fit_deriv(self, x, *params):
+    def deriv(self, params=None, x=None, y=None):
         """
         Computes the Vandermonde matrix.
 
         Parameters
         ----------
-        x : ndarray
-            input
         params : throw away parameter
             parameter list returned by non-linear fitters
+        x : ndarray
+            input
+        y : throw away parameter
+            Present here so that the non-linear fitting algorithms can work
 
         Returns
         -------
@@ -815,16 +817,18 @@ class Legendre1D(_PolyDomainWindow1D):
             x = poly_map_domain(x, self.domain, self.window)
         return self.clenshaw(x, coeffs)
 
-    def fit_deriv(self, x, *params):
+    def deriv(self, params=None, x=None, y=None):
         """
         Computes the Vandermonde matrix.
 
         Parameters
         ----------
-        x : ndarray
-            input
         params : throw away parameter
             parameter list returned by non-linear fitters
+        x : ndarray
+            input
+        y : throw away parameter
+            Present here so that the non-linear fitting algorithms can work
 
         Returns
         -------
@@ -918,16 +922,18 @@ class Polynomial1D(_PolyDomainWindow1D):
             x = poly_map_domain(x, self.domain, self.window)
         return self.horner(x, coeffs)
 
-    def fit_deriv(self, x, *params):
+    def deriv(self, params=None, x=None, y=None):
         """
         Computes the Vandermonde matrix.
 
         Parameters
         ----------
-        x : ndarray
-            input
         params : throw away parameter
             parameter list returned by non-linear fitters
+        x : ndarray
+            input
+        y : throw away parameter
+            Present here so that the non-linear fitting algorithms can work
 
         Returns
         -------
@@ -1075,18 +1081,20 @@ class Polynomial2D(PolynomialModel):
                                  ('Y_Window', self.y_window)],
                                  self._default_domain_window)
 
-    def fit_deriv(self, x, y, *params):
+    def deriv(self, params=None, x=None, y=None, z=None):
         """
         Computes the Vandermonde matrix.
 
         Parameters
         ----------
+        params : throw away parameter
+            parameter list returned by non-linear fitters
         x : ndarray
             input
         y : ndarray
             input
-        params : throw away parameter
-            parameter list returned by non-linear fitters
+        z : throw away parameter
+            Present here so that the non-linear fitting algorithms can work
 
         Returns
         -------
@@ -1278,7 +1286,7 @@ class Chebyshev2D(OrthoPolynomialBase):
             kfunc[n] = 2 * y * kfunc[n - 1] - kfunc[n - 2]
         return kfunc
 
-    def fit_deriv(self, x, y, *params):
+    def deriv(self, params=None, x=None, y=None, z=None):
         """
         Derivatives with respect to the coefficients.
 
@@ -1290,12 +1298,14 @@ class Chebyshev2D(OrthoPolynomialBase):
 
         Parameters
         ----------
+        params : throw away parameter
+            parameter list returned by non-linear fitters
         x : ndarray
             input
         y : ndarray
             input
-        params : throw away parameter
-            parameter list returned by non-linear fitters
+        z : throw away parameter
+            Present here so that the non-linear fitting algorithms can work
 
         Returns
         -------
@@ -1419,21 +1429,23 @@ class Legendre2D(OrthoPolynomialBase):
                                   (n - 1) * kfunc[n + x_terms - 2]) / (n)
         return kfunc
 
-    def fit_deriv(self, x, y, *params):
+    def deriv(self, params=None, x=None, y=None, z=None):
         """
-        Derivatives with respect to the coefficients.
+        Derivatives with repect to the coefficients.
         This is an array with Legendre polynomials:
 
         Lx0Ly0  Lx1Ly0...LxnLy0...LxnLym
 
         Parameters
         ----------
+        params : throw away parameter
+            parameter list returned by non-linear fitters
         x : ndarray
             input
         y : ndarray
             input
-        params : throw away parameter
-            parameter list returned by non-linear fitters
+        z : throw away parameter
+            Present here so that the non-linear fitting algorithms can work
 
         Returns
         -------
