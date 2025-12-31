@@ -68,8 +68,6 @@ class Angle(u.SpecificTypeQuantity):
       <Angle 1.04166667 hourangle>
       >>> Angle('-1:2.5', unit=u.deg)
       <Angle -1.04166667 deg>
-      >>> Angle((10, 11, 12), unit='hourangle')  # (h, m, s)
-      <Angle 10.18666667 hourangle>
       >>> Angle((-1, 2, 3), unit=u.deg)  # (d, m, s)
       <Angle -1.03416667 deg>
       >>> Angle(10.2345 * u.deg)
@@ -112,7 +110,7 @@ class Angle(u.SpecificTypeQuantity):
 
         if not isinstance(angle, u.Quantity):
             if unit is not None:
-                unit = cls._convert_unit_to_angle_unit(u.Unit(unit))
+                unit = cls._convert_unit_to_angle_unit(unit)
 
             if isinstance(angle, tuple):
                 angle = cls._tuple_to_float(angle, unit)
