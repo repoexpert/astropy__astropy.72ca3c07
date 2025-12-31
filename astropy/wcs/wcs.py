@@ -1051,11 +1051,23 @@ reduce these to 2 dimensions using the naxis kwarg.
         """
         Remove SIP information from a header.
         """
-        # Never pass SIP coefficients to wcslib
-        # CTYPE must be passed with -SIP to wcslib
-        for key in set(m.group() for m in map(SIP_KW.match, list(header))
-                       if m is not None):
-            del header[key]
+        # Never pass SIP CTYPES or other information along to
+        # wcslib
+        for sel in [''] + [chr(i + ord('A')) for i in range(26)]:
+            for axis in ['1', '2']:
+                key = 'CTYPE{0}{1}'.format(axis, sel)
+                val = header.get(key)
+                if val is not None and val.endswith('-SIP'):
+                    header[key] = val[:-4]
+            for prefix in ('A', 'B', 'AP', 'BP'):
+                for i in range(20):
+                    for j in range(20):
+                        key = '{0}_{1}_{2}{3}'.format(prefix, i, j, sel)
+                        if key in header:
+                            del header[key]
+                key = '{0}_ORDER{1}'.format(prefix, sel)
+                if key in header:
+                    del header[key]
 
     def _read_sip_kw(self, header, wcskey=""):
         """
