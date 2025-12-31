@@ -260,7 +260,19 @@ class NDData(NDDataBase):
 
     @mask.setter
     def mask(self, value):
-        self._mask = value
+        if value is not None:
+            if isinstance(value, np.ndarray):
+                if value.dtype != np.bool_:
+                    raise TypeError("mask must be a boolean Numpy array")
+                else:
+                    if value.shape != self.shape:
+                        raise ValueError("dimensions of mask do not match data")
+                    else:
+                        self._mask = value
+            else:
+                raise TypeError("mask must be a Numpy array")
+        else:
+            self._mask = value
 
     @property
     def unit(self):
