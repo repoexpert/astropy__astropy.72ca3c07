@@ -55,7 +55,7 @@ from .operations import (join, setdiff, hstack, dstack, vstack, unique,  # noqa:
 from .bst import BST  # noqa: E402
 from .sorted_array import SortedArray  # noqa: E402
 from .soco import SCEngine  # noqa: E402
-from .serialize import SerializedColumn, represent_mixins_as_columns  # noqa: E402
+from .serialize import SerializedColumn  # noqa: E402
 
 # Finally import the formats for the read and write method but delay building
 # the documentation until all are loaded. (#5275)
