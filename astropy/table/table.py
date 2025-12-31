@@ -1212,9 +1212,6 @@ class Table:
             Object that can be used as a column in self
         """
         data_is_mixin = self._is_mixin_for_table(data)
-        masked_col_cls = (self.ColumnClass
-                          if issubclass(self.ColumnClass, self.MaskedColumn)
-                          else self.MaskedColumn)
 
         try:
             data0_is_mixin = self._is_mixin_for_table(data[0])
@@ -1270,7 +1267,9 @@ class Table:
             # Require that col_cls be a subclass of MaskedColumn, remembering
             # that ColumnClass could be a user-defined subclass (though more-likely
             # could be MaskedColumn).
-            col_cls = masked_col_cls
+            col_cls = (self.ColumnClass
+                       if issubclass(self.ColumnClass, self.MaskedColumn)
+                       else self.MaskedColumn)
 
         elif data is None:
             # Special case for data passed as the None object (for broadcasting
@@ -1279,18 +1278,6 @@ class Table:
             # of a object column of `None`.
             data = np.array(None)
             col_cls = self.ColumnClass
-
-        elif not hasattr(data, 'dtype'):
-            # `data` is none of the above, convert to numpy array or MaskedArray
-            # assuming only that it is a scalar or sequence or N-d nested
-            # sequence. This function is relatively intricate and tries to
-            # maintain performance for common cases while handling things like
-            # list input with embedded np.ma.masked entries. If `data` is a
-            # scalar then it gets returned unchanged so the original object gets
-            # passed to `Column` later.
-            data = _convert_sequence_data_to_array(data, dtype)
-            copy = False  # Already made a copy above
-            col_cls = masked_col_cls if isinstance(data, np.ma.MaskedArray) else self.ColumnClass
 
         else:
             col_cls = self.ColumnClass
@@ -2146,6 +2133,11 @@ class Table:
         """
         if default_name is None:
             default_name = f'col{len(self.columns)}'
+
+        # If value doesn't have a dtype and won't be added as a mixin then
+        # convert to a numpy array.
+        if not hasattr(col, 'dtype') and not self._is_mixin_for_table(col):
+            col = np.asarray(col)
 
         # Convert col data to acceptable object for insertion into self.columns.
         # Note that along with the lines above and below, this allows broadcasting
