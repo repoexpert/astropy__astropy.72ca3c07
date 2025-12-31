@@ -28,7 +28,7 @@ from astropy.utils.decorators import deprecated_renamed_argument
 from .hdu.hdulist import fitsopen, HDUList  # pylint: disable=W0611
 from .hdu.table import _TableLikeHDU
 from astropy.utils.diff import (report_diff_values, fixed_width_indent,
-                                where_not_allclose, diff_values)
+                                where_not_allclose)
 
 __all__ = ['FITSDiff', 'HDUDiff', 'HeaderDiff', 'ImageDataDiff', 'RawDataDiff',
            'TableDataDiff']
@@ -203,7 +203,7 @@ class FITSDiff(_BaseDiff):
 
     def __init__(self, a, b, ignore_hdus=[], ignore_keywords=[],
                  ignore_comments=[], ignore_fields=[],
-                 numdiffs=10, rtol=0.0, atol=0.0,
+                 numdiffs=10, tolerance=0.0,
                  ignore_blanks=True, ignore_blank_cards=True):
         """
         Parameters
@@ -240,24 +240,10 @@ class FITSDiff(_BaseDiff):
             are kept in memory or output.  If a negative value is given, then
             numdiffs is treated as unlimited (default: 10).
 
-        rtol : float, optional
+        tolerance : float, optional
             The relative difference to allow when comparing two float values
             either in header values, image arrays, or table columns
-            (default: 0.0). Values which satisfy the expression
-
-            .. math::
-
-                \\left| a - b \\right| > \\text{atol} + \\text{rtol} \\cdot \\left| b \\right|
-
-            are considered to be different.
-            The underlying function used for comparison is `numpy.allclose`.
-
-            .. versionadded:: 2.0
-
-        atol : float, optional
-            The allowed absolute difference. See also ``rtol`` parameter.
-
-            .. versionadded:: 2.0
+            (default: 0.0).
 
         ignore_blanks : bool, optional
             Ignore extra whitespace at the end of string values either in
@@ -296,8 +282,8 @@ class FITSDiff(_BaseDiff):
         self.ignore_fields = set(k.upper() for k in ignore_fields)
 
         self.numdiffs = numdiffs
-        self.rtol = rtol
-        self.atol = atol
+        self.rtol = tolerance
+        self.atol = 0.0
 
         self.ignore_blanks = ignore_blanks
         self.ignore_blank_cards = ignore_blank_cards
@@ -393,8 +379,8 @@ class FITSDiff(_BaseDiff):
 
         self._writeln(' Maximum number of different data values to be '
                       'reported: {}'.format(self.numdiffs))
-        self._writeln(' Relative tolerance: {}, Absolute tolerance: {}'
-                      .format(self.rtol, self.atol))
+        self._writeln(' Data comparison tolerance: {}'
+                      .format(self.rtol))
 
         if self.diff_hdu_count:
             self._fileobj.write('\n')
@@ -454,7 +440,7 @@ class HDUDiff(_BaseDiff):
     """
 
     def __init__(self, a, b, ignore_keywords=[], ignore_comments=[],
-                 ignore_fields=[], numdiffs=10, rtol=0.0, atol=0.0,
+                 ignore_fields=[], numdiffs=10, tolerance=0.0,
                  ignore_blanks=True, ignore_blank_cards=True):
         """
         Parameters
@@ -485,24 +471,10 @@ class HDUDiff(_BaseDiff):
             are kept in memory or output.  If a negative value is given, then
             numdiffs is treated as unlimited (default: 10).
 
-        rtol : float, optional
+        tolerance : float, optional
             The relative difference to allow when comparing two float values
             either in header values, image arrays, or table columns
-            (default: 0.0). Values which satisfy the expression
-
-            .. math::
-
-                \\left| a - b \\right| > \\text{atol} + \\text{rtol} \\cdot \\left| b \\right|
-
-            are considered to be different.
-            The underlying function used for comparison is `numpy.allclose`.
-
-            .. versionadded:: 2.0
-
-        atol : float, optional
-            The allowed absolute difference. See also ``rtol`` parameter.
-
-            .. versionadded:: 2.0
+            (default: 0.0).
 
         ignore_blanks : bool, optional
             Ignore extra whitespace at the end of string values either in
@@ -518,8 +490,8 @@ class HDUDiff(_BaseDiff):
         self.ignore_comments = {k.upper() for k in ignore_comments}
         self.ignore_fields = {k.upper() for k in ignore_fields}
 
-        self.rtol = rtol
-        self.atol = atol
+        self.rtol = tolerance
+        self.atol = 0.0
 
         self.numdiffs = numdiffs
         self.ignore_blanks = ignore_blanks
@@ -651,7 +623,7 @@ class HeaderDiff(_BaseDiff):
     """
 
     def __init__(self, a, b, ignore_keywords=[], ignore_comments=[],
-                 rtol=0.0, atol=0.0, ignore_blanks=True, ignore_blank_cards=True):
+                 tolerance=0.0, ignore_blanks=True, ignore_blank_cards=True):
         """
         Parameters
         ----------
@@ -677,24 +649,10 @@ class HeaderDiff(_BaseDiff):
             are kept in memory or output.  If a negative value is given, then
             numdiffs is treated as unlimited (default: 10).
 
-        rtol : float, optional
+        tolerance : float, optional
             The relative difference to allow when comparing two float values
             either in header values, image arrays, or table columns
-            (default: 0.0). Values which satisfy the expression
-
-            .. math::
-
-                \\left| a - b \\right| > \\text{atol} + \\text{rtol} \\cdot \\left| b \\right|
-
-            are considered to be different.
-            The underlying function used for comparison is `numpy.allclose`.
-
-            .. versionadded:: 2.0
-
-        atol : float, optional
-            The allowed absolute difference. See also ``rtol`` parameter.
-
-            .. versionadded:: 2.0
+            (default: 0.0).
 
         ignore_blanks : bool, optional
             Ignore extra whitespace at the end of string values either in
@@ -709,8 +667,8 @@ class HeaderDiff(_BaseDiff):
         self.ignore_keywords = {k.upper() for k in ignore_keywords}
         self.ignore_comments = {k.upper() for k in ignore_comments}
 
-        self.rtol = rtol
-        self.atol = atol
+        self.rtol = tolerance
+        self.atol = 0.0
 
         self.ignore_blanks = ignore_blanks
         self.ignore_blank_cards = ignore_blank_cards
@@ -841,7 +799,7 @@ class HeaderDiff(_BaseDiff):
 
             # Compare keywords' values and comments
             for a, b in zip(valuesa[keyword], valuesb[keyword]):
-                if diff_values(a, b, rtol=self.rtol, atol=self.atol):
+                if diff_values(a, b, tolerance=self.rtol):
                     self.diff_keyword_values[keyword].append((a, b))
                 else:
                     # If there are duplicate keywords we need to be able to
@@ -945,7 +903,7 @@ class ImageDataDiff(_BaseDiff):
       of pixels in the arrays.
     """
 
-    def __init__(self, a, b, numdiffs=10, rtol=0.0, atol=0.0):
+    def __init__(self, a, b, numdiffs=10, tolerance=0.0):
         """
         Parameters
         ----------
@@ -962,29 +920,15 @@ class ImageDataDiff(_BaseDiff):
             are kept in memory or output.  If a negative value is given, then
             numdiffs is treated as unlimited (default: 10).
 
-        rtol : float, optional
+        tolerance : float, optional
             The relative difference to allow when comparing two float values
             either in header values, image arrays, or table columns
-            (default: 0.0). Values which satisfy the expression
-
-            .. math::
-
-                \\left| a - b \\right| > \\text{atol} + \\text{rtol} \\cdot \\left| b \\right|
-
-            are considered to be different.
-            The underlying function used for comparison is `numpy.allclose`.
-
-            .. versionadded:: 2.0
-
-        atol : float, optional
-            The allowed absolute difference. See also ``rtol`` parameter.
-
-            .. versionadded:: 2.0
+            (default: 0.0).
         """
 
         self.numdiffs = numdiffs
-        self.rtol = rtol
-        self.atol = atol
+        self.rtol = tolerance
+        self.atol = 0.0
 
         self.diff_dimensions = ()
         self.diff_pixels = []
@@ -1006,17 +950,14 @@ class ImageDataDiff(_BaseDiff):
             return
 
         # Find the indices where the values are not equal
-        # If neither a nor b are floating point (or complex), ignore rtol and
-        # atol
-        if not (np.issubdtype(self.a.dtype, np.inexact) or
-                np.issubdtype(self.b.dtype, np.inexact)):
-            rtol = 0
-            atol = 0
+        # If neither a nor b are floating point, ignore self.tolerance
+        if not (np.issubdtype(self.a.dtype, np.floating) or
+                np.issubdtype(self.b.dtype, np.floating)):
+            tolerance = 0
         else:
-            rtol = self.rtol
-            atol = self.atol
+            tolerance = self.rtol
 
-        diffs = where_not_allclose(self.a, self.b, atol=atol, rtol=rtol)
+        diffs = where_not_allclose(self.a, self.b, atol=0.0, rtol=tolerance)
 
         self.diff_total = len(diffs[0])
 
@@ -1189,7 +1130,7 @@ class TableDataDiff(_BaseDiff):
     those columns.
     """
 
-    def __init__(self, a, b, ignore_fields=[], numdiffs=10, rtol=0.0, atol=0.0):
+    def __init__(self, a, b, ignore_fields=[], numdiffs=10, tolerance=0.0):
         """
         Parameters
         ----------
@@ -1210,30 +1151,16 @@ class TableDataDiff(_BaseDiff):
             are kept in memory or output.  If a negative value is given, then
             numdiffs is treated as unlimited (default: 10).
 
-        rtol : float, optional
+        tolerance : float, optional
             The relative difference to allow when comparing two float values
             either in header values, image arrays, or table columns
-            (default: 0.0). Values which satisfy the expression
-
-            .. math::
-
-                \\left| a - b \\right| > \\text{atol} + \\text{rtol} \\cdot \\left| b \\right|
-
-            are considered to be different.
-            The underlying function used for comparison is `numpy.allclose`.
-
-            .. versionadded:: 2.0
-
-        atol : float, optional
-            The allowed absolute difference. See also ``rtol`` parameter.
-
-            .. versionadded:: 2.0
+            (default: 0.0).
         """
 
         self.ignore_fields = set(ignore_fields)
         self.numdiffs = numdiffs
-        self.rtol = rtol
-        self.atol = atol
+        self.rtol = tolerance
+        self.atol = 0.0
 
         self.common_columns = []
         self.common_column_names = set()
@@ -1471,3 +1398,17 @@ def report_diff_keyword_attr(fileobj, attr, diffs, keyword, ind=0):
                                    .format(keyword, dup, attr), ind))
             report_diff_values(val[0], val[1], fileobj=fileobj,
                                indent_width=ind + 1)
+
+
+def diff_values(a, b, tolerance=0.0):
+    """
+    Diff two scalar values.  If both values are floats they are compared to
+    within the given relative tolerance.
+    """
+
+    if isinstance(a, float) and isinstance(b, float):
+        if np.isnan(a) and np.isnan(b):
+            return False
+        return not np.allclose(a, b, tolerance, 0.0)
+    else:
+        return a != b

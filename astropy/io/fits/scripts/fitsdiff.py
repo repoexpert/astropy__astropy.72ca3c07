@@ -46,7 +46,7 @@ file contains one keyword.
 Example
 -------
 
-    fitsdiff -k filename,filtnam1 -n 5 -r 1.e-6 test1.fits test2
+    fitsdiff -k filename,filtnam1 -n 5 -d 1.e-6 test1.fits test2
 
 This command will compare files test1.fits and test2.fits, report maximum of 5
 different pixels values per extension, only report data values larger than
@@ -113,17 +113,9 @@ def handle_options(argv=None):
              'to report per extension (default %(default)s).')
 
     parser.add_argument(
-        '-r', '--rtol', '--relative-tolerance', type=float, default=None,
-        dest='rtol', metavar='NUMBER',
-        help='The relative tolerance for comparison of two numbers, '
-             'specifically two floating point numbers.  This applies to data '
-             'in both images and tables, and to floating point keyword values '
-             'in headers (default %(default)s).')
-
-    parser.add_argument(
-        '-a', '--atol', '--absolute-tolerance', type=float, default=None,
-        dest='atol', metavar='NUMBER',
-        help='The absolute tolerance for comparison of two numbers, '
+        '-d', '--difference-tolerance', type=float, default=0.,
+        dest='tolerance', metavar='NUMBER',
+        help='The tolerance for comparison of two numbers, '
              'specifically two floating point numbers.  This applies to data '
              'in both images and tables, and to floating point keyword values '
              'in headers (default %(default)s).')
@@ -287,18 +279,12 @@ def main(args=None):
 
     opts = handle_options(args)
 
-    if opts.rtol is None:
-        opts.rtol = 0.0
-    if opts.atol is None:
-        opts.atol = 0.0
-
     if opts.exact_comparisons:
         # override the options so that each is the most restrictive
         opts.ignore_keywords = []
         opts.ignore_comments = []
         opts.ignore_fields = []
-        opts.rtol = 0.0
-        opts.atol = 0.0
+        opts.tolerance = 0.0
         opts.ignore_blanks = False
         opts.ignore_blank_cards = False
 
@@ -326,8 +312,7 @@ def main(args=None):
                 ignore_comments=opts.ignore_comments,
                 ignore_fields=opts.ignore_fields,
                 numdiffs=opts.numdiffs,
-                rtol=opts.rtol,
-                atol=opts.atol,
+                tolerance=opts.tolerance,
                 ignore_blanks=opts.ignore_blanks,
                 ignore_blank_cards=opts.ignore_blank_cards)
 
