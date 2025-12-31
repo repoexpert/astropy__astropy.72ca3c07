@@ -877,15 +877,6 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
         **kwargs
             Any attributes that should be overridden.
         """
-        # This is to provide a slightly nicer error message if the user tries
-        # to use frame_obj.representation instead of frame_obj.data to get the
-        # underlying representation object [e.g., #2890]
-        if inspect.isclass(data):
-            raise TypeError('Class passed as data instead of a representation '
-                            'instance. If you called frame.representation, this'
-                            ' returns the representation class. frame.data '
-                            'returns the instantiated object - you may want to '
-                            ' use this instead.')
         if copy and data is not None:
             data = data.copy()
 
