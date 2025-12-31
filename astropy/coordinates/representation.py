@@ -1577,7 +1577,7 @@ class UnitSphericalRepresentation(BaseRepresentation):
         """
         p = cart.get_xyz(xyz_axis=-1)
         # erfa c2s: P-vector to [unit]spherical coordinates.
-        return cls(*erfa_ufunc.c2s(p), copy=False)
+        return UnitSphericalRepresentation(*erfa_ufunc.c2s(p), copy=False)
 
     def represent_as(self, other_class, differential_class=None):
         # Take a short cut if the other class is a spherical representation
@@ -1905,7 +1905,7 @@ class SphericalRepresentation(BaseRepresentation):
         """
         p = cart.get_xyz(xyz_axis=-1)
         # erfa p2s: P-vector to spherical polar coordinates.
-        return cls(*erfa_ufunc.p2s(p), copy=False)
+        return SphericalRepresentation(*erfa_ufunc.p2s(p), copy=False)
 
     def norm(self):
         """Vector norm.
@@ -2069,7 +2069,7 @@ class PhysicsSphericalRepresentation(BaseRepresentation):
         phi = np.arctan2(cart.y, cart.x)
         theta = np.arctan2(s, cart.z)
 
-        return cls(phi=phi, theta=theta, r=r, copy=False)
+        return PhysicsSphericalRepresentation(phi=phi, theta=theta, r=r)
 
     def norm(self):
         """Vector norm.
@@ -2175,7 +2175,7 @@ class CylindricalRepresentation(BaseRepresentation):
         phi = np.arctan2(cart.y, cart.x)
         z = cart.z
 
-        return cls(rho=rho, phi=phi, z=z, copy=False)
+        return CylindricalRepresentation(rho=rho, phi=phi, z=z)
 
     def to_cartesian(self):
         """
