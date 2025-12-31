@@ -534,7 +534,7 @@ class Latitude(Angle):
         self._validate_angles()
         return self
 
-    def _validate_angles(self, angles=None):
+    def _validate_angles(self):
         """Check that angles are between -90 and 90 degrees.
         If not given, the check is done on the object itself"""
         # Convert the lower and upper bounds to the "native" unit of
@@ -542,31 +542,18 @@ class Latitude(Angle):
         # rather than the N values in `self.value`.  Also, the
         # comparison is performed on raw arrays, rather than Quantity
         # objects, for speed.
-        if angles is None:
-            angles = self
-        lower = u.degree.to(angles.unit, -90.0)
-        upper = u.degree.to(angles.unit, 90.0)
-        # This invalid catch block can be removed when the minimum numpy
-        # version is >= 1.19 (NUMPY_LT_1_19)
-        with np.errstate(invalid='ignore'):
-            invalid_angles = (np.any(angles.value < lower) or
-                              np.any(angles.value > upper))
-        if invalid_angles:
+        lower = u.degree.to(self.unit, -90.0)
+        upper = u.degree.to(self.unit, 90.0)
+        if np.any(self.value < lower) or np.any(self.value > upper):
             raise ValueError('Latitude angle(s) must be within -90 deg <= angle <= 90 deg, '
-                             'got {}'.format(angles.to(u.degree)))
+                             'got {0}'.format(self.degree))
 
     def __setitem__(self, item, value):
         # Forbid assigning a Long to a Lat.
         if isinstance(value, Longitude):
             raise TypeError("A Longitude angle cannot be assigned to a Latitude angle")
-        # first check bounds
-        self._validate_angles(value)
         super().__setitem__(item, value)
-
-    # Any calculation should drop to Angle
-    def __array_ufunc__(self, *args, **kwargs):
-        results = super().__array_ufunc__(*args, **kwargs)
-        return _no_angle_subclass(results)
+        self._validate_angles()
 
 
 class LongitudeInfo(u.QuantityInfo):
@@ -685,8 +672,3 @@ class Longitude(Angle):
         super().__array_finalize__(obj)
         self._wrap_angle = getattr(obj, '_wrap_angle',
                                    self._default_wrap_angle)
-
-    # Any calculation should drop to Angle
-    def __array_ufunc__(self, *args, **kwargs):
-        results = super().__array_ufunc__(*args, **kwargs)
-        return _no_angle_subclass(results)
