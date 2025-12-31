@@ -898,19 +898,11 @@ class Table:
     @property
     def mask(self):
         # Dynamic view of available masks
-        if self.masked or self.has_masked_columns or self.has_masked_values:
-            mask_table = Table([getattr(col, 'mask', FalseArray(col.shape))
-                                for col in self.itercols()],
-                               names=self.colnames, copy=False)
-
-            # Set hidden attribute to force inplace setitem so that code like
-            # t.mask['a'] = [1, 0, 1] will correctly set the underlying mask.
-            # See #5556 for discussion.
-            mask_table._setitem_inplace = True
+        if self.masked:
+            return Table([col.mask for col in self.columns.values()],
+                         names=self.colnames, copy=False)
         else:
-            mask_table = None
-
-        return mask_table
+            return None
 
     @mask.setter
     def mask(self, val):
@@ -1893,16 +1885,7 @@ class Table:
             n_cols = len(self.columns)
 
             if isinstance(item, str):
-                # Set an existing column by first trying to replace, and if
-                # this fails do an in-place update.  See definition of mask
-                # property for discussion of the _setitem_inplace attribute.
-                if (not getattr(self, '_setitem_inplace', False)
-                        and not conf.replace_inplace):
-                    try:
-                        self._replace_column_warnings(item, value)
-                        return
-                    except Exception:
-                        pass
+                # Set an existing column
                 self.columns[item][:] = value
 
             elif isinstance(item, (int, np.integer)):
