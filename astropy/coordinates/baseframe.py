@@ -900,85 +900,26 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
 
         return self.__class__(data, copy=False, **kwargs)
 
-    def replicate(self, copy=False, **kwargs):
-        """
-        Return a replica of the frame, optionally with new frame attributes.
-
-        The replica is a new frame object that has the same data as this frame
-        object and with frame attributes overridden if they are provided as extra
-        keyword arguments to this method. If ``copy`` is set to `True` then a
-        copy of the internal arrays will be made.  Otherwise the replica will
-        use a reference to the original arrays when possible to save memory. The
-        internal arrays are normally not changeable by the user so in most cases
-        it should not be necessary to set ``copy`` to `True`.
-
-        Parameters
-        ----------
-        copy : bool, optional
-            If True, the resulting object is a copy of the data.  When False,
-            references are used where  possible. This rule also applies to the
-            frame attributes.
-
-        Any additional keywords are treated as frame attributes to be set on the
-        new frame object.
-
-        Returns
-        -------
-        frameobj : same as this frame
-            Replica of this object, but possibly with new frame attributes.
-        """
-        return self._replicate(self.data, copy=copy, **kwargs)
-
-    def replicate_without_data(self, copy=False, **kwargs):
-        """
-        Return a replica without data, optionally with new frame attributes.
-
-        The replica is a new frame object without data but with the same frame
-        attributes as this object, except where overridden by extra keyword
-        arguments to this method.  The ``copy`` keyword determines if the frame
-        attributes are truly copied vs being references (which saves memory for
-        cases where frame attributes are large).
-
-        This method is essentially the converse of `realize_frame`.
-
-        Parameters
-        ----------
-        copy : bool, optional
-            If True, the resulting object has copies of the frame attributes.
-            When False, references are used where  possible.
-
-        Any additional keywords are treated as frame attributes to be set on the
-        new frame object.
-
-        Returns
-        -------
-        frameobj : same as this frame
-            Replica of this object, but without data and possibly with new frame
-            attributes.
-        """
-        return self._replicate(None, copy=copy, **kwargs)
-
-    def realize_frame(self, data, **kwargs):
+    def realize_frame(self, representation):
         """
         Generates a new frame with new data from another frame (which may or
-        may not have data). Roughly speaking, the converse of
-        `replicate_without_data`.
+        may not have data).
 
         Parameters
         ----------
-        data : `~astropy.coordinates.BaseRepresentation`
+        representation : `~astropy.coordinates.BaseRepresentation`
             The representation to use as the data for the new frame.
-
-        Any additional keywords are treated as frame attributes to be set on the
-        new frame object. In particular, `representation_type` can be specified.
 
         Returns
         -------
         frameobj : same as this frame
             A new object with the same frame attributes as this one, but
-            with the ``data`` as the coordinate data.
+            with the ``representation`` as the data.
         """
-        return self._replicate(data, **kwargs)
+        frattrs = dict([(attr, getattr(self, attr))
+                        for attr in self.get_frame_attr_names()
+                        if attr not in self._attr_names_with_defaults])
+        return self.__class__(representation, **frattrs)
 
     def represent_as(self, base, s='base', in_frame_units=False):
         """
