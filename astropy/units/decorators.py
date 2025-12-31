@@ -250,8 +250,7 @@ class QuantityInput:
             with add_enabled_equivalencies(self.equivalencies):
                 return_ = wrapped_function(*func_args, **func_kwargs)
 
-            valid_empty = (inspect.Signature.empty, None)
-            if wrapped_signature.return_annotation not in valid_empty:
+            if wrapped_signature.return_annotation is not inspect.Signature.empty:
                 return return_.to(wrapped_signature.return_annotation)
             else:
                 return return_
