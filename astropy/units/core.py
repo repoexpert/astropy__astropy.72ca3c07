@@ -782,9 +782,8 @@ class UnitBase:
 
         Parameters
         ----------
-        other : unit object or string or tuple
-            The unit to convert to. If a tuple of units is specified, this
-            method returns true if the unit matches any of those in the tuple.
+        other : unit object or string
+            The unit to convert to.
 
         equivalencies : list of equivalence pairs, optional
             A list of equivalence pairs to try if the units are not
@@ -798,10 +797,6 @@ class UnitBase:
         bool
         """
         equivalencies = self._normalize_equivalencies(equivalencies)
-
-        if isinstance(other, tuple):
-            return any(self.is_equivalent(u, equivalencies=equivalencies)
-                       for u in other)
 
         other = Unit(other, parse_strict='silent')
 
