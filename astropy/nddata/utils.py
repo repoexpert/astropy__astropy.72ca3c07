@@ -10,7 +10,6 @@ import warnings
 
 import numpy as np
 
-from astropy import units as u
 from astropy.coordinates import SkyCoord
 from astropy.utils import lazyproperty
 from astropy.utils.decorators import AstropyDeprecationWarning
@@ -361,7 +360,7 @@ def subpixel_indices(position, subsampling):
     return np.floor(fractions * subsampling)
 
 
-class Cutout2D:
+class Cutout2D(object):
     """
     Create a cutout object from a 2D array.
 
@@ -395,27 +394,10 @@ class Cutout2D:
         `~astropy.coordinates.SkyCoord`, in which case ``wcs`` is a
         required input.
 
-    size : int, array_like, or `~astropy.units.Quantity`
-        The size of the cutout array along each axis.  If ``size``
-        is a scalar number or a scalar `~astropy.units.Quantity`,
-        then a square cutout of ``size`` will be created.  If
-        ``size`` has two elements, they should be in ``(ny, nx)``
-        order.  Scalar numbers in ``size`` are assumed to be in
-        units of pixels.  ``size`` can also be a
-        `~astropy.units.Quantity` object or contain
-        `~astropy.units.Quantity` objects.  Such
-        `~astropy.units.Quantity` objects must be in pixel or
-        angular units.  For all cases, ``size`` will be converted to
-        an integer number of pixels, rounding the the nearest
-        integer.  See the ``mode`` keyword for additional details on
-        the final cutout size.
-
-        .. note::
-            If ``size`` is in angular units, the cutout size is
-            converted to pixels using the pixel scales along each
-            axis of the image at the ``CRPIX`` location.  Projection
-            and other non-linear distortions are not taken into
-            account.
+    shape : tuple
+        The shape (``(ny, nx)``) of the cutout array in pixel
+        coordinates (but see the ``mode`` keyword for additional
+        details).
 
     wcs : `~astropy.wcs.WCS`, optional
         A WCS object associated with the input ``data`` array.  If
@@ -501,46 +483,33 @@ class Cutout2D:
     --------
     >>> import numpy as np
     >>> from astropy.nddata.utils import Cutout2D
-    >>> from astropy import units as u
     >>> data = np.arange(20.).reshape(5, 4)
-    >>> cutout1 = Cutout2D(data, (2, 2), (3, 3))
-    >>> print(cutout1.data)  # doctest: +FLOAT_CMP
+    >>> c1 = Cutout2D(data, (2, 2), (3, 3))
+    >>> print(c1.data)
     [[ 5.  6.  7.]
      [ 9. 10. 11.]
      [13. 14. 15.]]
 
-    >>> print(cutout1.center_original)
+    >>> print(c1.center_original)
     (2.0, 2.0)
-    >>> print(cutout1.center_cutout)
+    >>> print(c1.center_cutout)
     (1.0, 1.0)
-    >>> print(cutout1.origin_original)
+    >>> print(c1.origin_original)
     (1, 1)
 
-    >>> cutout2 = Cutout2D(data, (2, 2), 3)
-    >>> print(cutout2.data)  # doctest: +FLOAT_CMP
-    [[ 5.  6.  7.]
-     [ 9. 10. 11.]
-     [13. 14. 15.]]
+    >>> c2 = Cutout2D(data, (0, 0), (3, 3))
+    >>> print(c2.data)
+    [[ 0.  1.]
+     [ 4.  5.]]
 
-    >>> size = u.Quantity([3, 3], u.pixel)
-    >>> cutout3 = Cutout2D(data, (0, 0), size)
-    >>> print(cutout3.data)  # doctest: +FLOAT_CMP
-    [[0. 1.]
-     [4. 5.]]
-
-    >>> cutout4 = Cutout2D(data, (0, 0), (3 * u.pixel, 3))
-    >>> print(cutout4.data)  # doctest: +FLOAT_CMP
-    [[0. 1.]
-     [4. 5.]]
-
-    >>> cutout5 = Cutout2D(data, (0, 0), (3, 3), mode='partial')
-    >>> print(cutout5.data)  # doctest: +FLOAT_CMP
-    [[nan nan nan]
-     [nan  0.  1.]
-     [nan  4.  5.]]
+    >>> c3 = Cutout2D(data, (0, 0), (3, 3), mode='partial')
+    >>> print(c3.data)
+    [[ nan  nan  nan]
+     [ nan   0.   1.]
+     [ nan   4.   5.]]
     """
 
-    def __init__(self, data, position, size, wcs=None, mode='trim',
+    def __init__(self, data, position, shape, wcs=None, mode='trim',
                  fill_value=np.nan, copy=False):
         if wcs is None:
             wcs = getattr(data, 'wcs', None)
@@ -551,48 +520,13 @@ class Cutout2D:
                                  'SkyCoord')
             position = skycoord_to_pixel(position, wcs, mode='all')  # (x, y)
 
-        if np.isscalar(size):
-            size = np.repeat(size, 2)
-
-        # special handling for a scalar Quantity
-        if isinstance(size, u.Quantity):
-            size = np.atleast_1d(size)
-            if len(size) == 1:
-                size = np.repeat(size, 2)
-
-        if len(size) > 2:
-            raise ValueError('size must have at most two elements')
-
-        shape = np.zeros(2).astype(int)
-        pixel_scales = None
-        # ``size`` can have a mixture of int and Quantity (and even units),
-        # so evaluate each axis separately
-        for axis, side in enumerate(size):
-            if not isinstance(side, u.Quantity):
-                shape[axis] = int(np.round(size[axis]))     # pixels
-            else:
-                if side.unit == u.pixel:
-                    shape[axis] = int(np.round(side.value))
-                elif side.unit.physical_type == 'angle':
-                    if wcs is None:
-                        raise ValueError('wcs must be input if any element '
-                                         'of size has angular units')
-                    if pixel_scales is None:
-                        pixel_scales = u.Quantity(
-                            proj_plane_pixel_scales(wcs), wcs.wcs.cunit[axis])
-                    shape[axis] = int(np.round(
-                        (side / pixel_scales[axis]).decompose()))
-                else:
-                    raise ValueError('shape can contain Quantities with only '
-                                     'pixel or angular units')
-
         data = np.asanyarray(data)
         # reverse position because extract_array and overlap_slices
         # use (y, x), but keep the input position
-        pos_yx = position[::-1]
+        pos = position[::-1]
 
         cutout_data, input_position_cutout = extract_array(
-            data, tuple(shape), pos_yx, mode=mode, fill_value=fill_value,
+            data, shape, pos, mode=mode, fill_value=fill_value,
             return_position=True)
         if copy:
             cutout_data = np.copy(cutout_data)
@@ -600,7 +534,7 @@ class Cutout2D:
 
         self.input_position_cutout = input_position_cutout[::-1]    # (x, y)
         slices_original, slices_cutout = overlap_slices(
-            data.shape, shape, pos_yx, mode=mode)
+            data.shape, shape, pos, mode=mode)
 
         self.slices_original = slices_original
         self.slices_cutout = slices_cutout
