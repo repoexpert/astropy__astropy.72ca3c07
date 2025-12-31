@@ -1973,7 +1973,7 @@ class ParamRef(SimpleElement, _UtypeProperty, _UcdProperty):
 
     def get_ref(self):
         """
-        Lookup the :class:`Param` instance that this :class:``PARAMref``
+        Lookup the :class:`Param` instance that this class:``PARAMref``
         references.
         """
         for param in self._table._votable.iter_fields_and_params():
@@ -3294,8 +3294,6 @@ class Resource(Element, _IDProperty, _NameProperty, _UtypeProperty,
                 if self.description is not None:
                     warn_or_raise(W17, W17, 'RESOURCE', config, pos)
                 self.description = data or None
-            elif tag == 'RESOURCE':
-                break
 
         del self._votable
 
