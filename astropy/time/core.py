@@ -322,7 +322,7 @@ class TimeBase(ShapedLikeNDArray):
 
     # Make sure that reverse arithmetic (e.g., TimeDelta.__rmul__)
     # gets called over the __mul__ of Numpy arrays.
-    __array_priority__ = 20000
+    __array_priority__ = 1000
 
     # Declare that Time can be used as a Table column by defining the
     # attribute where column attributes will be stored.
