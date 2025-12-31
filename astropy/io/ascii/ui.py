@@ -269,9 +269,6 @@ def read(table, guess=None, **kwargs):
     if fast_reader['enable'] and fast_reader.get('chunk_size'):
         return _read_in_chunks(table, **kwargs)
 
-    if 'fill_values' not in kwargs:
-        kwargs['fill_values'] = [('', '0')]
-
     # If an Outputter is supplied in kwargs that will take precedence.
     if 'Outputter' in kwargs:  # user specified Outputter, not supported for fast reading
         fast_reader['enable'] = False
