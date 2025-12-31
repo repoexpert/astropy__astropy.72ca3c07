@@ -20,7 +20,7 @@ import warnings
 import inspect
 
 from collections import OrderedDict
-from contextlib import suppress
+from contextlib import suppress, contextmanager
 from io import StringIO
 
 import numpy
@@ -806,13 +806,7 @@ class BaseData:
 
         """
         if self.fill_values:
-            # when we write tables the columns may be astropy.table.Columns
-            # which don't carry a fill_values by default
-            for col in cols:
-                if not hasattr(col, 'fill_values'):
-                    col.fill_values = {}
-
-            # if input is only one <fill_spec>, then make it a list
+            #if input is only one <fill_spec>, then make it a list
             with suppress(TypeError):
                 self.fill_values[0] + ''
                 self.fill_values = [self.fill_values]
@@ -851,18 +845,6 @@ class BaseData:
                     col.str_vals[i] = col.fill_values[str_val]
                     col.mask[i] = True
 
-    def _replace_vals(self, cols):
-        """Replace string values in col.str_vals"""
-        if self.fill_values:
-            for col in (col for col in cols if col.fill_values):
-                for i, str_val in ((i, x) for i, x in enumerate(col.str_vals)
-                                   if x in col.fill_values):
-                    col.str_vals[i] = col.fill_values[str_val]
-                if masked in col.fill_values and hasattr(col, 'mask'):
-                    mask_val = col.fill_values[masked]
-                    for i in col.mask.nonzero()[0]:
-                        col.str_vals[i] = mask_val
-
     def str_vals(self):
         '''convert all values in table to a list of lists of strings'''
         self._set_fill_values(self.cols)
@@ -881,16 +863,27 @@ class BaseData:
         while len(lines) < data_start_line:
             lines.append(itertools.cycle(self.write_spacer_lines))
 
-        col_str_iters = self.str_vals()
-        for vals in zip(*col_str_iters):
-            lines.append(self.splitter.join(vals))
+        with self._set_col_formats(self.cols, self.formats):
+            col_str_iters = [col.iter_str_vals() for col in self.cols]
+            for vals in zip(*col_str_iters):
+                lines.append(self.splitter.join(vals))
 
-    def _set_col_formats(self):
+    @contextmanager
+    def _set_col_formats(self, cols, formats):
         """
+        Context manager to save the internal column formats in `cols` and
+        override with any custom `formats`.
         """
-        for col in self.cols:
-            if col.info.name in self.formats:
-                col.info.format = self.formats[col.info.name]
+        orig_formats = [col.format for col in cols]
+        for col in cols:
+            if col.name in formats:
+                col.format = formats[col.name]
+
+        yield  # execute the nested context manager block
+
+        # Restore the original column format values
+        for col, orig_format in zip(cols, orig_formats):
+            col.format = orig_format
 
 
 def convert_numpy(numpy_type):

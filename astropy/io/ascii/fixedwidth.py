@@ -239,10 +239,13 @@ class FixedWidthData(basic.BasicData):
     """ Splitter class for splitting data lines into columns """
 
     def write(self, lines):
-        vals_list = []
-        col_str_iters = self.str_vals()
-        for vals in zip(*col_str_iters):
-            vals_list.append(vals)
+        with self._set_col_formats(self.cols, self.formats):
+            vals_list = []
+            # Col iterator does the formatting defined above so each val is a string
+            # and vals is a tuple of strings for all columns of each row
+            col_str_iters = [col.iter_str_vals() for col in self.cols]
+            for vals in izip(*col_str_iters):
+                vals_list.append(vals)
 
         for i, col in enumerate(self.cols):
             col.width = max([len(vals[i]) for vals in vals_list])
