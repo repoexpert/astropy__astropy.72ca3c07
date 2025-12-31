@@ -6,12 +6,11 @@ writing all the meta data associated with an astropy Table object.
 
 import re
 from collections import OrderedDict
-import warnings
+import contextlib
 
 from . import core, basic
-from astropy.table import meta, serialize
-from astropy.utils.data_info import serialize_context_as
-from astropy.utils.exceptions import AstropyWarning
+from ...table import meta, serialize
+from ...utils.data_info import serialize_context_as
 
 __doctest_requires__ = {'Ecsv': ['yaml']}
 
@@ -128,13 +127,6 @@ class EcsvHeader(basic.BasicHeader):
 
         try:
             header = meta.get_header_from_yaml(lines)
-        except ImportError as exc:
-            if 'PyYAML package is required' in str(exc):
-                warnings.warn("file looks like ECSV format but PyYAML is not installed "
-                              "so it cannot be parsed as ECSV",
-                              AstropyWarning)
-            raise core.InconsistentTableError('unable to parse yaml in meta header'
-                                              ' (PyYAML package is required)')
         except meta.YamlParseError:
             raise core.InconsistentTableError('unable to parse yaml in meta header')
 
