@@ -13,7 +13,6 @@ from .core import Kernel, Kernel1D, Kernel2D, MAX_NORMALIZATION
 from astropy.utils.exceptions import AstropyUserWarning
 from astropy.utils.console import human_file_size
 from astropy import units as u
-from astropy.nddata import support_nddata
 from astropy.modeling.core import CompoundModel
 from astropy.modeling.core import SPECIAL_OPERATORS
 from .utils import KernelSizeError, has_even_axis, raise_even_kernel_exception
@@ -97,9 +96,8 @@ def _copy_input_if_needed(input, dtype=float, order='C', nan_treatment=None,
     return output
 
 
-@support_nddata(data='array')
 def convolve(array, kernel, boundary='fill', fill_value=0.,
-             nan_treatment='interpolate', normalize_kernel=True, mask=None,
+             nan_treatment='interpolate', normalize_kernel=True,
              preserve_nan=False, normalization_zero_tol=1e-8):
     """
     Convolve an array with a kernel.
@@ -113,15 +111,13 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
 
     Parameters
     ----------
-    array : `~astropy.nddata.NDData` or `numpy.ndarray` or array_like
+    array : `numpy.ndarray`
         The array to convolve. This should be a 1, 2, or 3-dimensional array
         or a list or a set of nested lists representing a 1, 2, or
-        3-dimensional array.  If an `~astropy.nddata.NDData`, the ``mask`` of
-        the `~astropy.nddata.NDData` will be used as the ``mask`` argument.
+        3-dimensional array.
     kernel : `numpy.ndarray` or `~astropy.convolution.Kernel`
         The convolution kernel. The number of dimensions should match those for
-        the array, and the dimensions should be odd in all directions.  If a
-        masked array, the masked values will be replaced by ``fill_value``.
+        the array, and the dimensions should be odd in all directions.
     boundary : str, optional
         A flag indicating how to handle boundaries:
             * `None`
@@ -149,12 +145,6 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
     preserve_nan : bool
         After performing convolution, should pixels that were originally NaN
         again become NaN?
-    mask : `None` or `numpy.ndarray`
-        A "mask" array.  Shape must match ``array``, and anything that is masked
-        (i.e., not 0/`False`) will be set to NaN for the convolution.  If
-        `None`, no masking will be performed unless ``array`` is a masked array.
-        If ``mask`` is not `None` *and* ``array`` is a masked array, a pixel is
-        masked of it is masked in either ``mask`` *or* ``array.mask``.
     normalization_zero_tol: float, optional
         The absolute tolerance on whether the kernel is different than zero.
         If the kernel sums to zero to within this precision, it cannot be
@@ -171,7 +161,7 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
 
     Notes
     -----
-    For masked arrays, masked values are treated as NaNs.  The convolution
+    Masked arrays are not supported at this time.  The convolution
     is always done at ``numpy.float`` precision.
     """
 
@@ -204,7 +194,7 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
 
     # Copy or alias array to array_internal
     array_internal = _copy_input_if_needed(passed_array, dtype=float, order='C',
-                                           nan_treatment=nan_treatment, mask=mask,
+                                           nan_treatment=nan_treatment,
                                            fill_value=np.nan)
     array_dtype = getattr(passed_array, 'dtype', array_internal.dtype)
     # Copy or alias kernel to kernel_internal
@@ -379,11 +369,10 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
         return result
 
 
-@support_nddata(data='array')
 def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
                  nan_treatment='interpolate', normalize_kernel=True,
                  normalization_zero_tol=1e-8,
-                 preserve_nan=False, mask=None, crop=True, return_fft=False,
+                 preserve_nan=False, crop=True, return_fft=False,
                  fft_pad=None, psf_pad=None, min_wt=0.0, allow_huge=False,
                  fftn=np.fft.fftn, ifftn=np.fft.ifftn,
                  complex_dtype=complex):
@@ -414,8 +403,7 @@ def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
     Parameters
     ----------
     array : `numpy.ndarray`
-        Array to be convolved with ``kernel``.  It can be of any
-        dimensionality, though only 1, 2, and 3d arrays have been tested.
+          Array to be convolved with ``kernel``
     kernel : `numpy.ndarray` or `astropy.convolution.Kernel`
         The convolution kernel. The number of dimensions should match those
         for the array.  The dimensions *do not* have to be odd in all directions,
@@ -452,12 +440,6 @@ def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
     preserve_nan : bool
         After performing convolution, should pixels that were originally NaN
         again become NaN?
-    mask : `None` or `numpy.ndarray`
-        A "mask" array.  Shape must match ``array``, and anything that is masked
-        (i.e., not 0/`False`) will be set to NaN for the convolution.  If
-        `None`, no masking will be performed unless ``array`` is a masked array.
-        If ``mask`` is not `None` *and* ``array`` is a masked array, a pixel is
-        masked of it is masked in either ``mask`` *or* ``array.mask``.
     crop : bool, optional
         Default on.  Return an image of the size of the larger of the input
         image and the kernel.
@@ -576,7 +558,7 @@ def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
     # Convert array dtype to complex
     # and ensure that list inputs become arrays
     array = _copy_input_if_needed(array, dtype=complex, order='C',
-                                  nan_treatment=nan_treatment, mask=mask,
+                                  nan_treatment=nan_treatment,
                                   fill_value=np.nan)
     kernel = _copy_input_if_needed(kernel, dtype=complex, order='C',
                                    nan_treatment=None, mask=None,
