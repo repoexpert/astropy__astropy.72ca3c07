@@ -265,10 +265,7 @@ class FastCommentedHeader(FastBasic):
         """
         meta = OrderedDict()
         if comments:
-            idx = self.header_start
-            if idx < 0:
-                idx = len(comments) + idx
-            meta['comments'] = comments[:idx] + comments[idx+1:]  # noqa
+            meta['comments'] = comments[1:]
             if not meta['comments']:
                 del meta['comments']
 
