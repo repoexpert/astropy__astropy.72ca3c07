@@ -132,12 +132,12 @@ class FunctionUnitBase(metaclass=ABCMeta):
 
     @property
     def equivalencies(self):
-        """List of equivalencies between function and physical units.
+        """List of equivalencies between physical and function units.
 
         Uses the `from_physical` and `to_physical` methods.
         """
-        return [(self, self.physical_unit,
-                 self.to_physical, self.from_physical)]
+        return [(self.physical_unit, self,
+                 self.from_physical, self.to_physical)]
 
     # ↓↓↓ properties/methods required to behave like a unit
     def decompose(self, bases=set()):
