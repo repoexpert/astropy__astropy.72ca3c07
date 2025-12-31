@@ -1495,51 +1495,42 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
         kwargs : dict
             Any keyword arguments for ``method``.
         """
+        representation_cls = kwargs.pop('representation_cls',
+                                        self.representation)
+
         def apply_method(value):
             if isinstance(value, ShapedLikeNDArray):
-                return value._apply(method, *args, **kwargs)
-            else:
-                if callable(method):
-                    return method(value, *args, **kwargs)
+                if method == 'replicate' and not hasattr(value, method):
+                    # For frame attributes that are representations, we may
+                    # need to replicate them. But representations do not have
+                    # a replicate method, so we just copy.
+                    return value.copy()
                 else:
                     return getattr(value, method)(*args, **kwargs)
-
-        new = super().__new__(self.__class__)
-        if hasattr(self, '_representation'):
-            new._representation = self._representation.copy()
-        new._attr_names_with_defaults = self._attr_names_with_defaults.copy()
-
-        for attr in self.frame_attributes:
-            _attr = '_' + attr
-            if attr in self._attr_names_with_defaults:
-                setattr(new, _attr, getattr(self, _attr))
             else:
-                value = getattr(self, _attr)
-                if getattr(value, 'shape', ()):
-                    value = apply_method(value)
-                elif method == 'copy' or method == 'flatten':
-                    # flatten should copy also for a single element array, but
-                    # we cannot use it directly for array scalars, since it
-                    # always returns a one-dimensional array. So, just copy.
-                    value = copy.copy(value)
-
-                setattr(new, _attr, value)
+                return getattr(value, method)(*args, **kwargs)
 
         if self.has_data:
-            new._data = apply_method(self.data)
+            data = apply_method(self.data)
         else:
-            new._data = None
-            shapes = [getattr(new, '_' + attr).shape
-                      for attr in new.frame_attributes
-                      if (attr not in new._attr_names_with_defaults
-                          and getattr(getattr(new, '_' + attr), 'shape', ()))]
-            if shapes:
-                new._no_data_shape = (check_broadcast(*shapes)
-                                      if len(shapes) > 1 else shapes[0])
-            else:
-                new._no_data_shape = ()
+            data = None
 
-        return new
+        # TODO: change to representation_cls in __init__ - gh-6219.
+        frattrs = {'representation': representation_cls}
+        for attr in self.get_frame_attr_names():
+            if attr not in self._attr_names_with_defaults:
+                if (method == 'copy' or method == 'replicate') and attr in kwargs:
+                    # special-case copy/replicate to allow overriding attributes
+                    value = kwargs[attr]
+                else:
+                    value = getattr(self, attr)
+
+                if hasattr(value, 'shape') and value.shape != ():
+                    frattrs[attr] = apply_method(value)
+                else:  # scalar attribute
+                    frattrs[attr] = value
+
+        return self.__class__(data, **frattrs)
 
     def __setitem__(self, item, value):
         if self.__class__ is not value.__class__:
