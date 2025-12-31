@@ -168,7 +168,7 @@ def spectral_density(wav, factor=None):
     hc = c_Aps * h_cgs
 
     # flux density
-    f_la = cgs.erg / si.angstrom / si.cm ** 2 / si.s
+    flambda = cgs.erg / si.angstrom / si.cm ** 2 / si.s
     f_nu = cgs.erg / si.Hz / si.cm ** 2 / si.s
     nu_f_nu = cgs.erg / si.cm ** 2 / si.s
     la_f_la = nu_f_nu
@@ -264,14 +264,13 @@ def spectral_density(wav, factor=None):
 
     return Equivalency([
         # flux
-        (f_la, f_nu, converter, iconverter),
-        (f_nu, nu_f_nu, converter_f_nu_to_nu_f_nu, iconverter_f_nu_to_nu_f_nu),
-        (f_la, la_f_la, converter_f_la_to_la_f_la, iconverter_f_la_to_la_f_la),
-        (phot_f_la, f_la, converter_phot_f_la_to_f_la, iconverter_phot_f_la_to_f_la),
+        (flambda, f_nu, converter, iconverter),
+        (flambda, si.Hz, converter, iconverter),
+        (phot_f_la, flambda, converter_phot_f_la_to_f_la, iconverter_phot_f_la_to_f_la),
         (phot_f_la, f_nu, converter_phot_f_la_to_f_nu, iconverter_phot_f_la_to_f_nu),
         (phot_f_la, phot_f_nu, converter_phot_f_la_phot_f_nu, iconverter_phot_f_la_phot_f_nu),
         (phot_f_nu, f_nu, converter_phot_f_nu_to_f_nu, iconverter_phot_f_nu_to_f_nu),
-        (phot_f_nu, f_la, converter_phot_f_nu_to_f_la, iconverter_phot_f_nu_to_f_la),
+        (phot_f_nu, flambda, converter_phot_f_nu_to_f_la, iconverter_phot_f_nu_to_f_la),
         # integrated flux
         (la_phot_f_la, la_f_la, converter_phot_f_la_to_f_la, iconverter_phot_f_la_to_f_la),
         # luminosity
