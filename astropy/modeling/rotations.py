@@ -7,11 +7,9 @@ Implements rotations, including spherical rotations as defined in WCS Paper II
 `RotateNative2Celestial` and `RotateCelestial2Native` follow the convention in
 WCS Paper II to rotate to/from a native sphere and the celestial sphere.
 
-The implementation uses `EulerAngleRotation`. The model parameters are
-three angles: the longitude (``lon``) and latitude (``lat``) of the fiducial point
-in the celestial system (``CRVAL`` keywords in FITS), and the longitude of the celestial
-pole in the native system (``lon_pole``). The Euler angles are ``lon+90``, ``90-lat``
-and ``-(lon_pole-90)``.
+The user interface sets and displays angles in degrees but the values are
+stored internally in radians.  This is managed through the parameter
+setters/getters.
 
 
 References
@@ -52,13 +50,6 @@ def spherical2cartesian(alpha, delta):
     y = np.cos(delta) * np.sin(alpha)
     z = np.sin(delta)
     return np.array([x, y, z])
-
-
-def cartesian2spherical(x, y, z):
-    h = np.hypot(x, y)
-    alpha = np.rad2deg(np.arctan2(y, x))
-    delta = np.rad2deg(np.arctan2(z, h))
-    return alpha, delta
 
 
 class RotationSequence3D(Model):
@@ -168,19 +159,11 @@ class _EulerRotation:
     _separable = False
 
     def evaluate(self, alpha, delta, phi, theta, psi, axes_order):
-        shape = None
-        if isinstance(alpha, np.ndarray) and alpha.ndim == 2:
-            alpha = alpha.flatten()
-            delta = delta.flatten()
-            shape = alpha.shape
         inp = spherical2cartesian(alpha, delta)
         matrix = _create_matrix([phi, theta, psi], axes_order)
         result = np.dot(matrix, inp)
-        a, b = cartesian2spherical(*result)
-        if shape is not None:
-            a.shape = shape
-            b.shape = shape
-        return a, b
+        return (np.rad2deg(np.arctan2(result[1], result[0])),
+                np.rad2deg(np.arcsin(result[2])))
 
     _input_units_strict = True
 
@@ -255,31 +238,47 @@ class EulerAngleRotation(_EulerRotation, Model):
         return a, b
 
 
-class _SkyRotation(_EulerRotation, Model):
+class _SkyRotation(Model):
     """
-    Base class for RotateNative2Celestial and RotateCelestial2Native.
+    Base class for FITS WCS sky rotations.
+
+    Parameters
+    ----------
+    lon : float
+        Celestial longitude of the fiducial point.
+    lat : float
+        Celestial latitude of the fiducial point.
+    lon_pole : float
+        Longitude of the celestial pole in the native system.
     """
 
-    lon = Parameter(default=0, getter=_to_orig_unit, setter=_to_radian)
-    lat = Parameter(default=0, getter=_to_orig_unit, setter=_to_radian)
-    lon_pole = Parameter(default=0, getter=_to_orig_unit, setter=_to_radian)
+    lon = Parameter(default=0, getter=np.rad2deg, setter=np.deg2rad)
+    lat = Parameter(default=0, getter=np.rad2deg, setter=np.deg2rad)
+    lon_pole = Parameter(default=0, getter=np.rad2deg, setter=np.deg2rad)
 
-    def __init__(self, lon, lat, lon_pole, **kwargs):
-        qs = [isinstance(par, u.Quantity) for par in [lon, lat, lon_pole]]
-        if any(qs) and not all(qs):
-            raise TypeError("All parameters should be of the same type - float or Quantity.")
-        super().__init__(lon, lat, lon_pole, **kwargs)
-        self.axes_order = 'zxz'
+    @staticmethod
+    def _rotate_zxz(phi_i, theta_i, lon, lat, lon_pole):
+        """
+        Defines a ZXZ rotation from initial coordinates phi_i, theta_i.
 
-    def _evaluate(self, phi, theta, lon, lat, lon_pole):
-        alpha, delta = super().evaluate(phi, theta, lon, lat, lon_pole,
-                                        self.axes_order)
-        mask = alpha < 0
-        if isinstance(mask, np.ndarray):
-            alpha[mask] += 360
-        else:
-            alpha += 360
-        return alpha, delta
+        All inputs and outputs are in radians.
+        """
+
+        cos_theta_i = np.cos(theta_i)
+        sin_theta_i = np.sin(theta_i)
+        cos_lat = np.cos(lat)
+        sin_lat = np.sin(lat)
+        delta = phi_i - lon_pole
+        cos_delta = np.cos(delta)
+
+        phi_f = lon + np.arctan2(-cos_theta_i * np.sin(delta),
+                                 sin_theta_i * cos_lat -
+                                 cos_theta_i * sin_lat * cos_delta)
+
+        theta_f = np.arcsin(sin_theta_i * sin_lat +
+                            cos_theta_i * cos_lat * cos_delta)
+
+        return phi_f, theta_f
 
 
 class RotateNative2Celestial(_SkyRotation):
@@ -302,55 +301,34 @@ class RotateNative2Celestial(_SkyRotation):
     Outputs are angles on the celestial sphere.
     """
 
-    n_inputs = 2
-    n_outputs = 2
-
-    @property
-    def input_units(self):
-        """ Input units. """
-        return {self.inputs[0]: u.deg,
-                self.inputs[1]: u.deg}
-
-    @property
-    def return_units(self):
-        """ Output units. """
-        return {self.outputs[0]: u.deg, self.outputs[1]: u.deg}
-
-    def __init__(self, lon, lat, lon_pole, **kwargs):
-        super().__init__(lon, lat, lon_pole, **kwargs)
-        self.inputs = ('phi_N', 'theta_N')
-        self.outputs = ('alpha_C', 'delta_C')
-
-    def evaluate(self, phi_N, theta_N, lon, lat, lon_pole):
-        """
-        Parameters
-        ----------
-        phi_N, theta_N : float (deg) or `~astropy.units.Quantity`
-            Angles in the Native coordinate system.
-        lon, lat, lon_pole : float (in deg) or `~astropy.units.Quantity`
-            Parameter values when the model was initialized.
-
-        Returns
-        -------
-        alpha_C, delta_C : float (deg) or `~astropy.units.Quantity`
-            Angles on the Celestial sphere.
-        """
-        # The values are in radians since they have already been through the setter.
-        if isinstance(lon, u.Quantity):
-            lon = lon.value
-            lat = lat.value
-            lon_pole = lon_pole.value
-        # Convert to Euler angles
-        phi = lon_pole - np.pi / 2
-        theta = - (np.pi / 2 - lat)
-        psi = -(np.pi / 2 + lon)
-        alpha_C, delta_C = super()._evaluate(phi_N, theta_N, phi, theta, psi)
-        return alpha_C, delta_C
+    inputs = ('phi_N', 'theta_N')
+    outputs = ('alpha_C', 'delta_C')
 
     @property
     def inverse(self):
-        # convert to angles on the celestial sphere
         return RotateCelestial2Native(self.lon, self.lat, self.lon_pole)
+
+    @classmethod
+    def evaluate(cls, phi_N, theta_N, lon, lat, lon_pole):
+        """
+        Rotate native spherical coordinates into celestial coordinates.
+        """
+
+        phi_N = np.deg2rad(phi_N)
+        theta_N = np.deg2rad(theta_N)
+
+        alpha_C, delta_C = cls._rotate_zxz(phi_N, theta_N, lon, lat, lon_pole)
+
+        alpha_C = np.rad2deg(alpha_C)
+        delta_C = np.rad2deg(delta_C)
+
+        mask = alpha_C < 0
+        if isinstance(mask, np.ndarray):
+            alpha_C[mask] += 360
+        elif mask:
+            alpha_C += 360
+
+        return alpha_C, delta_C
 
 
 class RotateCelestial2Native(_SkyRotation):
@@ -372,59 +350,36 @@ class RotateCelestial2Native(_SkyRotation):
     in units of deg. Inputs are angles on the celestial sphere.
     Outputs are angles on the native sphere.
     """
-    n_inputs = 2
-    n_outputs = 2
-
-    @property
-    def input_units(self):
-        """ Input units. """
-        return {self.inputs[0]: u.deg,
-                self.inputs[1]: u.deg}
-
-    @property
-    def return_units(self):
-        """ Output units. """
-        return {self.outputs[0]: u.deg,
-                self.outputs[1]: u.deg}
-
-    def __init__(self, lon, lat, lon_pole, **kwargs):
-        super().__init__(lon, lat, lon_pole, **kwargs)
-
-        # Inputs are angles on the celestial sphere
-        self.inputs = ('alpha_C', 'delta_C')
-        # Outputs are angles on the native sphere
-        self.outputs = ('phi_N', 'theta_N')
-
-    def evaluate(self, alpha_C, delta_C, lon, lat, lon_pole):
-        """
-        Parameters
-        ----------
-        alpha_C, delta_C : float (deg) or `~astropy.units.Quantity`
-            Angles in the Celestial coordinate frame.
-        lon, lat, lon_pole : float (deg) or `~astropy.units.Quantity`
-            Parameter values when the model was initialized.
-
-        Returns
-        -------
-        phi_N, theta_N : float (deg) or `~astropy.units.Quantity`
-            Angles on the Native sphere.
-
-        """
-        if isinstance(lon, u.Quantity):
-            lon = lon.value
-            lat = lat.value
-            lon_pole = lon_pole.value
-        # Convert to Euler angles
-        phi = (np.pi / 2 + lon)
-        theta = (np.pi / 2 - lat)
-        psi = -(lon_pole - np.pi / 2)
-        phi_N, theta_N = super()._evaluate(alpha_C, delta_C, phi, theta, psi)
-
-        return phi_N, theta_N
+    inputs = ('alpha_C', 'delta_C')
+    outputs = ('phi_N', 'theta_N')
 
     @property
     def inverse(self):
         return RotateNative2Celestial(self.lon, self.lat, self.lon_pole)
+
+    @classmethod
+    def evaluate(cls, alpha_C, delta_C, lon, lat, lon_pole):
+        """
+        Rotate celestial coordinates into native spherical coordinates.
+
+        This is the inverse transformation of RotateNative2Celestial.
+        """
+
+        alpha_C = np.deg2rad(alpha_C)
+        delta_C = np.deg2rad(delta_C)
+
+        phi_N, theta_N = cls._rotate_zxz(alpha_C, delta_C, lon_pole, lat, lon)
+
+        phi_N = np.rad2deg(phi_N)
+        theta_N = np.rad2deg(theta_N)
+
+        mask = phi_N > 180
+        if isinstance(mask, np.ndarray):
+            phi_N[mask] -= 360
+        elif mask:
+            phi_N -= 360
+
+        return phi_N, theta_N
 
 
 class Rotation2D(Model):
