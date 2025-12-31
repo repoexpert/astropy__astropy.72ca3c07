@@ -2573,11 +2573,12 @@ reduce these to 2 dimensions using the naxis kwarg.
 
         return hdulist
 
-    def to_header(self, relax=None, key=None):
-        """Generate an `astropy.io.fits.Header` object with the basic WCS
-        and SIP information stored in this object.  This should be
-        logically identical to the input FITS file, but it will be
-        normalized in a number of ways.
+    def to_header(self, relax=False, key=None):
+        """
+        Generate an `astropy.io.fits.Header` object with the basic WCS and SIP
+        information stored in this object.  This should be logically
+        identical to the input FITS file, but it will be normalized in
+        a number of ways.
 
         .. warning::
 
@@ -2599,11 +2600,6 @@ reduce these to 2 dimensions using the naxis kwarg.
 
             - `int`: a bit field selecting specific extensions to
               write.  See :ref:`relaxwrite` for details.
-
-            If the ``relax`` keyword argument is not given and any
-            keywords were omitted from the output, an
-            `~astropy.utils.exceptions.AstropyWarning` is displayed.
-            To override this, explicitly pass a value to ``relax``.
 
         key : str
             The name of a particular WCS transform to use.  This may be
@@ -2646,13 +2642,10 @@ reduce these to 2 dimensions using the naxis kwarg.
 
           8. Keyword order may be changed.
 
+
         """
         # default precision for numerical WCS keywords
         precision = WCSHDO_P14  # Defined by C-ext  # noqa: F821
-        display_warning = False
-        if relax is None:
-            display_warning = True
-            relax = False
 
         if relax not in (True, False):
             do_sip = relax & WCSHDO_SIP
@@ -2688,23 +2681,6 @@ reduce these to 2 dimensions using the naxis kwarg.
             # The default case of ``relax=None`` is handled further in the code.
             header = self._fix_ctype(header, add_sip=False)
 
-        if display_warning:
-            full_header = self.to_header(relax=True, key=key)
-            missing_keys = []
-            for kw, val in full_header.items():
-                if kw not in header:
-                    missing_keys.append(kw)
-
-            if len(missing_keys):
-                warnings.warn(
-                    "Some non-standard WCS keywords were excluded: {} "
-                    "Use the ``relax`` kwarg to control this.".format(
-                        ', '.join(missing_keys)),
-                    AstropyWarning)
-            # called when ``relax=None``
-            # This is different from the case of ``relax=False``.
-            if any(self.wcs.ctype) and self.sip is not None:
-                header = self._fix_ctype(header, add_sip=False, log_message=False)
         # Finally reset the key. This must be called after ``_fix_ctype``.
         if key is not None:
             self.wcs.alt = orig_key
@@ -2761,7 +2737,7 @@ reduce these to 2 dimensions using the naxis kwarg.
                 continue
         return header
 
-    def to_header_string(self, relax=None):
+    def to_header_string(self, relax=False):
         """
         Identical to `to_header`, but returns a string containing the
         header cards.
