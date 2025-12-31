@@ -301,7 +301,7 @@ class BaseInputter:
         """
         try:
             if (hasattr(table, 'read')
-                    or ('\n' not in table + '' and '\r' not in table + '')):
+                    or ('\n' not in table and '\r' not in table + '')):
                 with get_readable_fileobj(table,
                                           encoding=self.encoding) as fileobj:
                     table = fileobj.read()
