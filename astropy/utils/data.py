@@ -1354,42 +1354,20 @@ def _do_download_files_in_parallel(kwargs):
             return download_file(**kwargs)
 
 
-def download_files_in_parallel(urls,
-                               cache="update",
-                               show_progress=True,
-                               timeout=None,
-                               sources=None,
-                               multiprocessing_start_method=None,
-                               pkgname='astropy'):
-    """Download multiple files in parallel from the given URLs.
-
-    Blocks until all files have downloaded.  The result is a list of
-    local file paths corresponding to the given urls.
-
-    The results will be stored in the cache under the values in ``urls`` even
-    if they are obtained from some other location via ``sources``. See
-    `~download_file` for details.
+def download_files_in_parallel(urls, cache=False, show_progress=True,
+                               timeout=None):
+    """
+    Downloads multiple files in parallel from the given URLs.  Blocks until
+    all files have downloaded.  The result is a list of local file paths
+    corresponding to the given urls.
 
     Parameters
     ----------
     urls : list of str
         The URLs to retrieve.
 
-    cache : bool or "update", optional
-        Whether to use the cache (default is `True`). If "update",
-        always download the remote URLs to see if new data is available
-        and store the result in cache.
-
-        .. versionchanged:: 4.0
-            The default was changed to ``"update"`` and setting it to
-            ``False`` will print a Warning and set it to ``"update"`` again,
-            because the function will not work properly without cache. Using
-            ``True`` will work as expected.
-
-        .. versionchanged:: 3.0
-            The default was changed to ``True`` and setting it to ``False``
-            will print a Warning and set it to ``True`` again, because the
-            function will not work properly without cache.
+    cache : bool, optional
+        Whether to use the cache
 
     show_progress : bool, optional
         Whether to display a progress bar during the download (default
@@ -1398,26 +1376,6 @@ def download_files_in_parallel(urls,
     timeout : float, optional
         Timeout for each individual requests in seconds (default is the
         configurable `astropy.utils.data.Conf.remote_timeout`).
-
-    sources : dict, optional
-        If provided, for each URL a list of URLs to try to obtain the
-        file from. The result will be stored under the original URL.
-        For any URL in this dictionary, the original URL will *not* be
-        tried unless it is in this list; this is to prevent long waits
-        for a primary server that is known to be inaccessible at the
-        moment.
-
-    multiprocessing_start_method : str, optional
-        Useful primarily for testing; if in doubt leave it as the default.
-        When using multiprocessing, certain anomalies occur when starting
-        processes with the "spawn" method (the only option on Windows);
-        other anomalies occur with the "fork" method (the default on
-        Linux).
-
-    pkgname : `str`, optional
-        The package name to use to locate the download cache. i.e. for
-        ``pkgname='astropy'`` the default cache location is
-        ``~/.astropy/cache``.
 
     Returns
     -------
@@ -1435,20 +1393,6 @@ def download_files_in_parallel(urls,
 
     if timeout is None:
         timeout = conf.remote_timeout
-    if sources is None:
-        sources = {}
-
-    if not cache:
-        # See issue #6662, on windows won't work because the files are removed
-        # again before they can be used. On *NIX systems it will behave as if
-        # cache was set to True because multiprocessing cannot insert the items
-        # in the list of to-be-removed files. This could be fixed, but really,
-        # just use the cache, with update_cache if appropriate.
-        warn('Disabling the cache does not work because of multiprocessing, '
-             'it will be set to ``"update"``. You may need to manually remove '
-             'the cached files with clear_download_cache() afterwards.',
-             AstropyWarning)
-        cache = "update"
 
     if show_progress:
         progress = sys.stdout
