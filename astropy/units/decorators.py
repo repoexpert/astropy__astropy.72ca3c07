@@ -80,9 +80,9 @@ def _validate_arg_value(param_name, func_name, arg, targets, equivalencies,
             else:
                 error_msg = "no 'unit' attribute"
 
-            raise TypeError(f"Argument '{param_name}' to function '{func_name}'"
-                            f" has {error_msg}. You should pass in an astropy "
-                            "Quantity instead.")
+            raise TypeError("Argument '{0}' to function '{1}' has {2}. "
+                            "You may want to pass in an astropy Quantity instead."
+                            .format(param_name, func_name, error_msg))
 
     else:
         error_msg = (f"Argument '{param_name}' to function '{func_name}' must "
