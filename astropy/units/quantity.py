@@ -344,8 +344,6 @@ class Quantity(np.ndarray):
             elif (isiterable(value) and len(value) > 0 and
                   all(isinstance(v, Quantity) for v in value)):
                 # Convert all quantities to the same unit.
-                if unit is None:
-                    unit = value[0].unit
                 value = [q.to_value(unit) for q in value]
                 value_unit = unit  # signal below that conversion has been done
 
