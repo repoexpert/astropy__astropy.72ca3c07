@@ -123,9 +123,9 @@ def spectral():
     inv_m_ang = si.radian / si.m
 
     return Equivalency([
-        (si.m, si.Hz, lambda x: _si.c.value / x),
-        (si.m, si.J, lambda x: hc / x),
-        (si.Hz, si.J, lambda x: _si.h.value * x, lambda x: x / _si.h.value),
+        (si.m, si.Hz, lambda x: _si.c / x),
+        (si.m, si.J, lambda x: (_si.c * _si.h) / x),
+        (si.Hz, si.J, lambda x: _si.h * x, lambda x: x / _si.h.value),
         (si.m, inv_m_spec, lambda x: 1.0 / x),
         (si.Hz, inv_m_spec, lambda x: x / _si.c.value,
          lambda x: _si.c.value * x),
@@ -163,7 +163,7 @@ def spectral_density(wav, factor=None):
             raise ValueError(
                 'If `wav` is specified as a unit, `factor` should be set')
         wav = factor * wav   # Convert to Quantity
-    c_Aps = _si.c.to_value(si.AA / si.s)  # Angstrom/s
+    c_Aps = _si.c * 10 ** 10
     h_cgs = _si.h.cgs.value  # erg * s
     hc = c_Aps * h_cgs
 
