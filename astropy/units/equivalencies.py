@@ -25,7 +25,7 @@ __all__ = ['parallax', 'spectral', 'spectral_density', 'doppler_radio',
            'brightness_temperature', 'thermodynamic_temperature',
            'beam_angular_area', 'dimensionless_angles', 'logarithmic',
            'temperature', 'temperature_energy', 'molar_mass_amu',
-           'pixel_scale', 'plate_scale', 'with_H0']
+           'with_H0']
 
 
 class Equivalency(UserList):
@@ -730,9 +730,9 @@ def temperature():
 
 def temperature_energy():
     """Convert between Kelvin and keV(eV) to an equivalent amount."""
-    return Equivalency([
-        (si.K, si.eV, lambda x: x / (_si.e.value / _si.k_B.value),
-         lambda x: x * (_si.e.value / _si.k_B.value))], "temperature_energy")
+    return [
+        (si.K, si.eV, lambda x: x / (_si.e.value / _si.k_B),
+         lambda x: x * (_si.e.value / _si.k_B))]
 
 
 def assert_is_spectral_unit(value):
@@ -741,56 +741,6 @@ def assert_is_spectral_unit(value):
     except (AttributeError, UnitsError) as ex:
         raise UnitsError("The 'rest' value must be a spectral equivalent "
                          "(frequency, wavelength, or energy).")
-
-
-def pixel_scale(pixscale):
-    """
-    Convert between pixel distances (in units of ``pix``) and other units,
-    given a particular ``pixscale``.
-
-    Parameters
-    ----------
-    pixscale : `~astropy.units.Quantity`
-        The pixel scale either in units of <unit>/pixel or pixel/<unit>.
-    """
-
-    decomposed = pixscale.unit.decompose()
-    dimensions = dict(zip(decomposed.bases, decomposed.powers))
-    pix_power = dimensions.get(misc.pix, 0)
-
-    if pix_power == -1:
-        physical_unit = Unit(pixscale * misc.pix)
-    elif pix_power == 1:
-        physical_unit = Unit(misc.pix / pixscale)
-    else:
-        raise UnitsError(
-                "The pixel scale unit must have"
-                " pixel dimensionality of 1 or -1.")
-
-    return Equivalency([(misc.pix, physical_unit)],
-                       "pixel_scale", {'pixscale': pixscale})
-
-
-def plate_scale(platescale):
-    """
-    Convert between lengths (to be interpreted as lengths in the focal plane)
-    and angular units with a specified ``platescale``.
-
-    Parameters
-    ----------
-    platescale : `~astropy.units.Quantity`
-        The pixel scale either in units of distance/pixel or distance/angle.
-    """
-    if platescale.unit.is_equivalent(si.arcsec/si.m):
-        platescale_val = platescale.to_value(si.radian/si.m)
-    elif platescale.unit.is_equivalent(si.m/si.arcsec):
-        platescale_val = (1/platescale).to_value(si.radian/si.m)
-    else:
-        raise UnitsError("The pixel scale must be in angle/distance or "
-                         "distance/angle")
-
-    return Equivalency([(si.m, si.radian, lambda d: d*platescale_val, lambda rad: rad/platescale_val)],
-                       "plate_scale", {'platescale': platescale})
 
 
 def with_H0(H0=None):
