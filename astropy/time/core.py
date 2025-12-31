@@ -2363,12 +2363,6 @@ class TimeDelta(TimeBase):
             out = out.replicate(format=self.format)
         return out
 
-    def __rtruediv__(self, other):
-        """Division by `TimeDelta` objects of numbers/arrays."""
-        # Here, we do not have to worry about returning NotImplemented,
-        # since other has already had a chance to look at us.
-        return other / self.to(u.day)
-
     def to(self, unit, equivalencies=[]):
         """
         Convert to a quantity in the specified unit.
