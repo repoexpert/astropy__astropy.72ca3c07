@@ -660,17 +660,11 @@ class Longitude(Angle):
         # this Angle, then do all the math on raw Numpy arrays rather
         # than Quantity objects for speed.
         a360 = u.degree.to(self.unit, 360.0)
-        wrap_angle = self.wrap_angle.to_value(self.unit)
-        wrap_angle_floor = wrap_angle - a360
+        wrap_angle = self.wrap_angle.to(self.unit).value
         self_angle = self.value
-        # Do the wrapping, but only if any angles need to be wrapped
-        #
-        # This invalid catch block can be removed when the minimum numpy
-        # version is >= 1.19 (NUMPY_LT_1_19)
-        with np.errstate(invalid='ignore'):
-            wraps = (self_angle - wrap_angle_floor) // a360
-        if np.any(wraps != 0):
-            self -= (wraps * a360) << self.unit
+        wrapped = np.mod(self_angle - wrap_angle, a360) - (a360 - wrap_angle)
+        value = u.Quantity(wrapped, self.unit)
+        super(Longitude, self).__setitem__((), value)
 
     @property
     def wrap_angle(self):
