@@ -93,7 +93,7 @@ def _normalize_equivalencies(equivalencies):
             raise ValueError(
                 f"Invalid equivalence entry {i}: {equiv!r}")
         if not (funit is Unit(funit) and
-                (tunit is None or tunit is Unit(tunit)) and
+                tunit is Unit(tunit) and
                 callable(a) and
                 callable(b)):
             raise ValueError(
@@ -823,18 +823,9 @@ class UnitBase:
             unit = self.decompose()
             other = other.decompose()
             for a, b, forward, backward in equivalencies:
-                if b is None:
-                    # after canceling, is what's left convertible
-                    # to dimensionless (according to the equivalency)?
-                    try:
-                        (other/unit).decompose([a])
-                        return True
-                    except Exception:
-                        pass
-                else:
-                    if(a._is_equivalent(unit) and b._is_equivalent(other) or
-                       b._is_equivalent(unit) and a._is_equivalent(other)):
-                        return True
+                if(a._is_equivalent(unit) and b._is_equivalent(other) or
+                   b._is_equivalent(unit) and a._is_equivalent(other)):
+                    return True
 
         return False
 
@@ -849,26 +840,14 @@ class UnitBase:
             return convert
 
         for funit, tunit, a, b in equivalencies:
-            if tunit is None:
-                try:
-                    ratio_in_funit = (other.decompose() /
-                                      unit.decompose()).decompose([funit])
-                    return make_converter(ratio_in_funit.scale, a, 1.)
-                except UnitsError:
-                    pass
-            else:
-                try:
-                    scale1 = funit._to(unit)
-                    scale2 = tunit._to(other)
-                    return make_converter(scale1, a, scale2)
-                except UnitsError:
-                    pass
-                try:
-                    scale1 = tunit._to(unit)
-                    scale2 = funit._to(other)
-                    return make_converter(scale1, b, scale2)
-                except UnitsError:
-                    pass
+            if unit.is_equivalent(funit) and other.is_equivalent(tunit):
+                scale1 = funit._to(unit)
+                scale2 = tunit._to(other)
+                return make_converter(scale1, a, scale2)
+            elif other.is_equivalent(funit) and unit.is_equivalent(tunit):
+                scale1 = tunit._to(unit)
+                scale2 = funit._to(other)
+                return make_converter(scale1, b, scale2)
 
         def get_err_str(unit):
             unit_str = unit.to_string('unscaled')
@@ -1039,16 +1018,10 @@ class UnitBase:
         # Make a list including all of the equivalent units
         units = [unit]
         for funit, tunit, a, b in equivalencies:
-            if tunit is not None:
-                if self._is_equivalent(funit):
-                    scale = funit.decompose().scale / unit.scale
-                    units.append(Unit(a(1.0 / scale) * tunit).decompose())
-                elif self._is_equivalent(tunit):
-                    scale = tunit.decompose().scale / unit.scale
-                    units.append(Unit(b(1.0 / scale) * funit).decompose())
-            else:
-                if self._is_equivalent(funit):
-                    units.append(Unit(unit.scale))
+            if self._is_equivalent(funit):
+                units.append(tunit.decompose())
+            elif self._is_equivalent(tunit):
+                units.append(funit.decompose())
 
         # Store partial results
         partial_results = []
@@ -1362,16 +1335,12 @@ class UnitBase:
         unit_registry = get_current_unit_registry()
         units = set(unit_registry.get_units_with_physical_type(self))
         for funit, tunit, a, b in equivalencies:
-            if tunit is not None:
-                if self.is_equivalent(funit) and tunit not in units:
-                    units.update(
-                        unit_registry.get_units_with_physical_type(tunit))
-                if self._is_equivalent(tunit) and funit not in units:
-                    units.update(
-                        unit_registry.get_units_with_physical_type(funit))
-            else:
-                if self.is_equivalent(funit):
-                    units.add(dimensionless_unscaled)
+            if funit not in units:
+                units.update(
+                    unit_registry.get_units_with_physical_type(funit))
+            if tunit not in units:
+                units.update(
+                    unit_registry.get_units_with_physical_type(tunit))
         return units
 
     class EquivalentUnitsList(list):

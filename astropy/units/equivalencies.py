@@ -23,7 +23,7 @@ from .core import UnitsError, Unit
 __all__ = ['parallax', 'spectral', 'spectral_density', 'doppler_radio',
            'doppler_optical', 'doppler_relativistic', 'mass_energy',
            'brightness_temperature', 'thermodynamic_temperature',
-           'beam_angular_area', 'dimensionless_angles', 'logarithmic',
+           'beam_angular_area', 'logarithmic',
            'temperature', 'temperature_energy', 'molar_mass_amu',
            'pixel_scale', 'plate_scale', 'with_H0']
 
@@ -58,16 +58,6 @@ class Equivalency(UserList):
         return (isinstance(other, self.__class__) and
                 self.name == other.name and
                 self.kwargs == other.kwargs)
-
-
-def dimensionless_angles():
-    """Allow angles to be equivalent to dimensionless (with 1 rad = 1 m/m = 1).
-
-    It is special compared to other equivalency pairs in that it
-    allows this independent of the power to which the angle is raised,
-    and independent of whether it is part of a more complicated unit.
-    """
-    return Equivalency([(si.radian, None)], "dimensionless_angles")
 
 
 def logarithmic():
