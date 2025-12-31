@@ -1259,7 +1259,7 @@ class Quantity(np.ndarray):
         return format(f"{value}{self._unitstr:s}",
                       full_format_spec)
 
-    def decompose(self, bases=[]):
+    def decomposed_unit(self, bases=[]):
         """
         Generates a new `Quantity` with the units
         decomposed. Decomposed units have only irreducible units in
@@ -1279,9 +1279,9 @@ class Quantity(np.ndarray):
         newq : `~astropy.units.Quantity`
             A new object equal to this quantity with units decomposed.
         """
-        return self._decompose(False, bases=bases)
+        return self._decomposed_unit(False, bases=bases)
 
-    def _decompose(self, allowscaledunits=False, bases=[]):
+    def _decomposed_unit(self, allowscaledunits=False, bases=[]):
         """
         Generates a new `Quantity` with the units decomposed. Decomposed
         units have only irreducible units in them (see
