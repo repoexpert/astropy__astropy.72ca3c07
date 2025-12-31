@@ -4,7 +4,7 @@
 __all__ = ['quantity_input']
 
 from numbers import Number
-from collections.abc import Sequence
+from astropy.utils.misc import isiterable
 import inspect
 
 import numpy as np
@@ -218,8 +218,7 @@ class QuantityInput:
                 #   were specified in the decorator/annotation, or whether a
                 #   single string (unit or physical type) or a Unit object was
                 #   specified
-                if (isinstance(targets, str)
-                        or not isinstance(targets, Sequence)):
+                if isinstance(targets, str) or not isiterable(targets):
                     valid_targets = [targets]
 
                 # Check for None in the supplied list of allowed units and, if
