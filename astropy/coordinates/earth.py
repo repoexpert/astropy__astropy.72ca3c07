@@ -12,15 +12,13 @@ import numpy as np
 import erfa
 
 from astropy import units as u
-from astropy import constants as consts
 from astropy.units.quantity import QuantityInfoBase
 from astropy.utils import data
 from astropy.utils.decorators import format_doc
 from astropy.utils.exceptions import AstropyUserWarning
 
 from .angles import Angle, Longitude, Latitude
-from .representation import (BaseRepresentation, CartesianRepresentation,
-                             CartesianDifferential)
+from .representation import (BaseRepresentation, CartesianRepresentation)
 from .matrix_utilities import matrix_transpose
 from .errors import UnknownSiteException
 
@@ -657,25 +655,6 @@ class EarthLocation(u.Quantity):
                                      for the location of this object at the
                                      default ``obstime``.""")
 
-    def get_gcrs(self, obstime):
-        """GCRS position with velocity at ``obstime`` as a GCRS coordinate.
-
-        Parameters
-        ----------
-        obstime : `~astropy.time.Time`
-            The ``obstime`` to calculate the GCRS position/velocity at.
-
-        Returns
-        --------
-        gcrs : `~astropy.coordinates.GCRS` instance
-            With velocity included.
-        """
-        # do this here to prevent a series of complicated circular imports
-        from .builtin_frames import GCRS
-        loc, vel = self.get_gcrs_posvel(obstime)
-        loc.differentials['s'] = CartesianDifferential.from_cartesian(vel)
-        return GCRS(loc, obstime=obstime)
-
     def _get_gcrs_posvel(self, obstime, ref_to_itrs, gcrs_to_ref):
         """Calculate GCRS position and velocity given transformation matrices.
 
@@ -727,82 +706,18 @@ class EarthLocation(u.Quantity):
         obsgeovel : `~astropy.coordinates.CartesianRepresentation`
             The GCRS velocity of the object
         """
-        # Local import to prevent circular imports.
-        from .builtin_frames.intermediate_rotation_transforms import (
-            cirs_to_itrs_mat, gcrs_to_cirs_mat)
+        # do this here to prevent a series of complicated circular imports
+        from .builtin_frames import GCRS
 
-        # Get gcrs_posvel by transforming via CIRS (slightly faster than TETE).
-        return self._get_gcrs_posvel(obstime,
-                                     cirs_to_itrs_mat(obstime),
-                                     gcrs_to_cirs_mat(obstime))
-
-    def gravitational_redshift(self, obstime,
-                               bodies=['sun', 'jupiter', 'moon'],
-                               masses={}):
-        """Return the gravitational redshift at this EarthLocation.
-
-        Calculates the gravitational redshift, of order 3 m/s, due to the
-        requested solar system bodies.
-
-        Parameters
-        ----------
-        obstime : `~astropy.time.Time`
-            The ``obstime`` to calculate the redshift at.
-
-        bodies : iterable, optional
-            The bodies (other than the Earth) to include in the redshift
-            calculation.  List elements should be any body name
-            `get_body_barycentric` accepts.  Defaults to Jupiter, the Sun, and
-            the Moon.  Earth is always included (because the class represents
-            an *Earth* location).
-
-        masses : dict of str to Quantity, optional
-            The mass or gravitational parameters (G * mass) to assume for the
-            bodies requested in ``bodies``. Can be used to override the
-            defaults for the Sun, Jupiter, the Moon, and the Earth, or to
-            pass in masses for other bodies.
-
-        Returns
-        --------
-        redshift :  `~astropy.units.Quantity`
-            Gravitational redshift in velocity units at given obstime.
-        """
-        # needs to be here to avoid circular imports
-        from .solar_system import get_body_barycentric
-
-        bodies = list(bodies)
-        # Ensure earth is included and last in the list.
-        if 'earth' in bodies:
-            bodies.remove('earth')
-        bodies.append('earth')
-        _masses = {'sun': consts.GM_sun,
-                   'jupiter': consts.GM_jup,
-                   'moon': consts.G * 7.34767309e22*u.kg,
-                   'earth': consts.GM_earth}
-        _masses.update(masses)
-        GMs = []
-        M_GM_equivalency = (u.kg, u.Unit(consts.G * u.kg))
-        for body in bodies:
-            try:
-                GMs.append(_masses[body].to(u.m**3/u.s**2, [M_GM_equivalency]))
-            except KeyError:
-                raise KeyError(f'body "{body}" does not have a mass!')
-            except u.UnitsError as exc:
-                exc.args += ('"masses" argument values must be masses or '
-                             'gravitational parameters',)
-                raise
-
-        positions = [get_body_barycentric(name, obstime) for name in bodies]
-        # Calculate distances to objects other than earth.
-        distances = [(pos - positions[-1]).norm() for pos in positions[:-1]]
-        # Append distance from Earth's center for Earth's contribution.
-        distances.append(CartesianRepresentation(self.geocentric).norm())
-        # Get redshifts due to all objects.
-        redshifts = [-GM / consts.c / distance for (GM, distance) in
-                     zip(GMs, distances)]
-        # Reverse order of summing, to go from small to big, and to get
-        # "earth" first, which gives m/s as unit.
-        return sum(redshifts[::-1])
+        itrs = self.get_itrs(obstime)
+        geocentric_frame = GCRS(obstime=obstime)
+        # GCRS position
+        obsgeoloc = itrs.transform_to(geocentric_frame).cartesian
+        vel_x = -OMEGA_EARTH * obsgeoloc.y
+        vel_y = OMEGA_EARTH * obsgeoloc.x
+        vel_z = 0. * vel_x.unit
+        obsgeovel = CartesianRepresentation(vel_x, vel_y, vel_z)
+        return obsgeoloc, obsgeovel
 
     @property
     def x(self):
