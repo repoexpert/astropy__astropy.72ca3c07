@@ -537,7 +537,7 @@ class LinearLSQFitter(metaclass=_FitterMeta):
         model_copy = model.copy()
         _, fitparam_indices = _model_to_fit_params(model_copy)
 
-        if model_copy.n_inputs == 2 and z is None:
+        if model_copy.ndim == 2 and z is None:
             raise ValueError("Expected x, y and z for a 2 dimensional model.")
 
         farg = _convert_input(x, y, z, n_models=len(model_copy),
@@ -1402,8 +1402,8 @@ class JointFitter(metaclass=_FitterMeta):
         self._verify_input()
         self.fitparams = self._model_to_fit_params()
 
-        # a list of model.n_inputs
-        self.modeldims = [m.n_inputs for m in self.models]
+        # a list of model.ndim
+        self.modeldims = [m.ndim for m in self.models]
         # sum all model dimensions
         self.ndim = np.sum(self.modeldims)
 
@@ -1445,8 +1445,8 @@ class JointFitter(metaclass=_FitterMeta):
 
         for model in self.models:
             joint_params = self.jointparams[model]
-            margs = lstsqargs[:model.n_inputs + 1]
-            del lstsqargs[:model.n_inputs + 1]
+            margs = lstsqargs[:model.ndim+1]
+            del lstsqargs[:model.ndim+1]
             # separate each model separately fitted parameters
             numfp = len(model._parameters) - len(joint_params)
             mfparams = fitparams[:numfp]
