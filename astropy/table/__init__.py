@@ -63,7 +63,6 @@ from astropy.io import registry  # noqa: E402
 
 with registry.delay_doc_updates(Table):
     # Import routines that connect readers/writers to astropy.table
-    from .jsviewer import JSViewer
     import astropy.io.ascii.connect
     import astropy.io.fits.connect
     import astropy.io.misc.connect

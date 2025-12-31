@@ -1696,23 +1696,22 @@ class Table:
             Maximum number of rows to export to the table (set low by default
             to avoid memory issues, since the browser view requires duplicating
             the table in memory).  A negative value of ``max_lines`` indicates
-            no row limit.
+            no row limit
         jsviewer : bool
             If `True`, prepends some javascript headers so that the table is
-            rendered as a `DataTables <https://datatables.net>`_ data table.
-            This allows in-browser searching & sorting.
+            rendered as a https://datatables.net data table.  This allows
+            in-browser searching & sorting.  See `JSViewer
+            <http://www.jsviewer.com/>`_
         browser : str
             Any legal browser name, e.g. ``'firefox'``, ``'chrome'``,
             ``'safari'`` (for mac, you may need to use ``'open -a
             "/Applications/Google Chrome.app" {}'`` for Chrome).  If
             ``'default'``, will use the system default browser.
         jskwargs : dict
-            Passed to the `astropy.table.JSViewer` init. Defaults to
-            ``{'use_local_files': True}`` which means that the JavaScript
-            libraries will be served from local copies.
+            Passed to the `JSViewer`_ init.
         tableid : str or `None`
-            An html ID tag for the table.  Default is ``table{id}``, where id
-            is the unique integer id of the table object, id(self).
+            An html ID tag for the table.  Default is "table{id}", where id is
+            the unique integer id of the table object, id(self).
         table_class : str or `None`
             A string with a list of HTML classes used to style the table.
             Default is "display compact", and other possible values can be
@@ -1733,8 +1732,6 @@ class Table:
         import webbrowser
         import tempfile
         from .jsviewer import DEFAULT_CSS
-        from urllib.parse import urljoin
-        from urllib.request import pathname2url
 
         if css is None:
             css = DEFAULT_CSS
@@ -1745,23 +1742,17 @@ class Table:
         path = os.path.join(tmpdir, 'table.html')
 
         with open(path, 'w') as tmp:
+
             if jsviewer:
-                if show_row_index:
-                    display_table = self._make_index_row_display_table(show_row_index)
-                else:
-                    display_table = self
-                display_table.write(tmp, format='jsviewer', css=css,
-                                    max_lines=max_lines, jskwargs=jskwargs,
-                                    table_id=tableid, table_class=table_class)
+                self.write(tmp, format='jsviewer', css=css, max_lines=max_lines,
+                           jskwargs=jskwargs, table_id=tableid)
             else:
                 self.write(tmp, format='html')
 
-        try:
-            br = webbrowser.get(None if browser == 'default' else browser)
-        except webbrowser.Error:
-            log.error(f"Browser '{browser}' not found.")
+        if browser == 'default':
+            webbrowser.open("file://" + path)
         else:
-            br.open(urljoin('file:', pathname2url(path)))
+            webbrowser.get(browser).open("file://" + path)
 
     @format_doc(_pformat_docs, id="{id}")
     def pformat(self, max_lines=None, max_width=None, show_name=True,
