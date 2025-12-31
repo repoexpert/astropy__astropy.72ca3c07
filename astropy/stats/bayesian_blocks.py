@@ -37,6 +37,7 @@ References
 .. [1] https://ui.adsabs.harvard.edu/abs/2013ApJ...764..167S
 .. [2] https://www.astroml.org/ https://github.com//astroML/astroML/
 """
+
 import warnings
 
 import numpy as np
@@ -386,14 +387,12 @@ class FitnessFunc:
         change_points = np.zeros(N, dtype=int)
         i_cp = N
         ind = N
-        while i_cp > 0:
+        while True:
             i_cp -= 1
             change_points[i_cp] = ind
             if ind == 0:
                 break
             ind = last[ind - 1]
-        if i_cp == 0:
-            change_points[i_cp] = 0
         change_points = change_points[i_cp:]
 
         return edges[change_points]
