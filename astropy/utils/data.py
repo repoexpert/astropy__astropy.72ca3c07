@@ -4,7 +4,7 @@
 
 import atexit
 import contextlib
-import errno
+import dbm
 import fnmatch
 import hashlib
 import os
@@ -1532,47 +1532,29 @@ def clear_download_cache(hashorurl=None, pkgname='astropy'):
         ``~/.astropy/cache``.
     """
     try:
-        dldir = _get_download_cache_loc(pkgname)
+        with _cache(pkgname, write=True) as (dldir, url2hash):
+            if hashorurl is None:
+                if os.path.exists(dldir):
+                    shutil.rmtree(dldir)
+            elif _is_url(hashorurl):
+                try:
+                    filepath = url2hash.pop(hashorurl)
+                    if os.path.exists(filepath):
+                        os.remove(filepath)
+                except KeyError:
+                    pass  # if the URL is not in the cache, we're done
+            else:
+                # Not a URL, it should be either a filename or a hash
+                filepath = os.path.abspath(hashorurl)
+                if os.path.exists(filepath):
+                    os.remove(filepath)
+                # Clearing download cache just makes sure that the file or url
+                # is no longer in the cache regardless of starting condition.
     except OSError as e:
-        # Problem arose when trying to open the cache
-        # Just a warning, though
         msg = 'Not clearing data cache - cache inaccessible due to '
         estr = '' if len(e.args) < 1 else (': ' + str(e))
         warn(CacheMissingWarning(msg + e.__class__.__name__ + estr))
         return
-    try:
-        if hashorurl is None:
-            # Optional: delete old incompatible caches too
-            _rmtree(dldir)
-        elif _is_url(hashorurl):
-            filepath = os.path.join(dldir, _url_to_dirname(hashorurl))
-            _rmtree(filepath)
-        else:
-            # Not a URL, it should be either a filename or a hash
-            filepath = os.path.join(dldir, hashorurl)
-            rp = os.path.relpath(filepath, dldir)
-            if rp.startswith(".."):
-                raise RuntimeError(
-                    f"attempted to use clear_download_cache on the path "
-                    f"{filepath} outside the data cache directory {dldir}")
-            d, f = os.path.split(rp)
-            if d and f in ["contents", "url"]:
-                # It's a filename not the hash of a URL
-                # so we want to zap the directory containing the
-                # files "url" and "contents"
-                filepath = os.path.join(dldir, d)
-            if os.path.exists(filepath):
-                _rmtree(filepath)
-            elif (len(hashorurl) == 2*hashlib.md5().digest_size
-                    and re.match(r"[0-9a-f]+", hashorurl)):
-                # It's the hash of some file contents, we have to find the right file
-                filename = _find_hash_fn(hashorurl)
-                if filename is not None:
-                    clear_download_cache(filename)
-    except OSError as e:
-        msg = 'Not clearing data from cache - problem arose '
-        estr = '' if len(e.args) < 1 else (': ' + str(e))
-        warn(CacheMissingWarning(msg + e.__class__.__name__ + estr))
 
 
 def _get_download_cache_loc(pkgname='astropy'):
