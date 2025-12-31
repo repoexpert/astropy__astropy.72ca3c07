@@ -238,28 +238,15 @@ class ColumnGroups(BaseGroups):
             return self._keys
 
     def aggregate(self, func):
-        from .column import MaskedColumn
+        from six.moves import zip as izip
 
         i0s, i1s = self.indices[:-1], self.indices[1:]
         par_col = self.parent_column
-        masked = isinstance(par_col, MaskedColumn)
-        reduceat = hasattr(func, 'reduceat')
-        sum_case = func is np.sum
-        mean_case = func is np.mean
         try:
-            if not masked and (reduceat or sum_case or mean_case):
-                if mean_case:
-                    vals = np.add.reduceat(par_col, i0s) / np.diff(self.indices)
-                else:
-                    if sum_case:
-                        func = np.add
-                    vals = func.reduceat(par_col, i0s)
-            else:
-                vals = np.array([func(par_col[i0: i1]) for i0, i1 in zip(i0s, i1s)])
+            vals = np.array([func(par_col[i0: i1]) for i0, i1 in izip(i0s, i1s)])
         except Exception:
-            raise TypeError("Cannot aggregate column '{}' with type '{}'"
-                            .format(par_col.info.name,
-                                    par_col.info.dtype))
+            raise TypeError("Cannot aggregate column '{0}'"
+                            .format(par_col.name))
 
         out = par_col.__class__(data=vals,
                                 name=par_col.info.name,
