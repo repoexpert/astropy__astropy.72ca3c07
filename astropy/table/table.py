@@ -785,7 +785,6 @@ class Table:
 
             # Handle indices on input table. Copy primary key and don't copy indices
             # if the input Table is in non-copy mode.
-            self.primary_key = data.primary_key
             self._init_indices = self._init_indices and data._copy_indices
 
             # Extract default names, n_cols, and then overwrite ``data`` to be the
@@ -1395,7 +1394,6 @@ class Table:
         table = self.__class__(masked=self.masked)
         if self.meta:
             table.meta = self.meta.copy()  # Shallow copy for slice
-        table.primary_key = self.primary_key
 
         newcols = []
         for col in self.columns.values():
