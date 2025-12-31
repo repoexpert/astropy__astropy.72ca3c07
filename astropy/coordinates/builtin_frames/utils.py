@@ -18,16 +18,15 @@ from astropy.utils.exceptions import AstropyWarning
 from ..representation import CartesianDifferential
 
 
-# We use tt as the time scale for this equinoxes, primarily because it is the
-# convention for J2000 (it is unclear if there is any "right answer" for B1950)
-# while #8600 makes this the default behavior, we show it here to ensure it's
-# clear which is used here
-EQUINOX_J2000 = Time('J2000', scale='tt')
-EQUINOX_B1950 = Time('B1950', scale='tt')
+# The UTC time scale is not properly defined prior to 1960, so Time('B1950',
+# scale='utc') will emit a warning. Instead, we use Time('B1950', scale='tai')
+# which is equivalent, but does not emit a warning.
+EQUINOX_J2000 = Time('J2000', scale='utc')
+EQUINOX_B1950 = Time('B1950', scale='tai')
 
 # This is a time object that is the default "obstime" when such an attribute is
 # necessary.  Currently, we use J2000.
-DEFAULT_OBSTIME = Time('J2000', scale='tt')
+DEFAULT_OBSTIME = Time('J2000', scale='utc')
 
 # This is an EarthLocation that is the default "location" when such an attribute is
 # necessary. It is the centre of the Earth.
