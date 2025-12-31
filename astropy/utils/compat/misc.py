@@ -12,27 +12,7 @@ from contextlib import suppress
 
 
 __all__ = ['override__dir__', 'suppress',
-           'possible_filename', 'namedtuple_asdict']
-
-
-def possible_filename(filename):
-    """
-    Determine if the ``filename`` argument is an allowable type for a filename.
-
-    In Python 3.3 use of non-unicode filenames on system calls such as
-    `os.stat` and others that accept a filename argument was deprecated (and
-    may be removed outright in the future).
-
-    Therefore this returns `True` in all cases except for `bytes` strings in
-    Windows.
-    """
-
-    if isinstance(filename, str):
-        return True
-    elif isinstance(filename, bytes):
-        return not (sys.platform == 'win32')
-
-    return False
+           'namedtuple_asdict']
 
 
 def override__dir__(f):
