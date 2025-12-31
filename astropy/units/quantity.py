@@ -1077,28 +1077,28 @@ class Quantity(np.ndarray):
 
     # Numerical types
     def __float__(self):
-        try:
-            return float(self.to_value(dimensionless_unscaled))
-        except (UnitsError, TypeError):
-            raise TypeError('only dimensionless scalar quantities can be '
+        if not self.isscalar or not self.unit.is_unity():
+            raise TypeError('Only dimensionless scalar quantities can be '
                             'converted to Python scalars')
+        else:
+            return float(self.value)
 
     def __int__(self):
-        try:
-            return int(self.to_value(dimensionless_unscaled))
-        except (UnitsError, TypeError):
-            raise TypeError('only dimensionless scalar quantities can be '
+        if not self.isscalar or not self.unit.is_unity():
+            raise TypeError('Only dimensionless scalar quantities can be '
                             'converted to Python scalars')
+        else:
+            return int(self.value)
 
     def __index__(self):
-        # for indices, we do not want to mess around with scaling at all,
-        # so unlike for float, int, we insist here on unscaled dimensionless
-        try:
-            assert self.unit.is_unity()
-            return self.value.__index__()
-        except Exception:
-            raise TypeError('only integer dimensionless scalar quantities '
-                            'can be converted to a Python index')
+        if self.isscalar and self.unit.is_unity():
+            try:
+                return self.value.__index__()
+            except:
+                pass
+
+        raise TypeError('Only integer dimensionless scalar quantities '
+                        'can be converted to a Python index')
 
     # TODO: we may want to add a hook for dimensionless quantities?
     @property
