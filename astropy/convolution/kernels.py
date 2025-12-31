@@ -545,13 +545,8 @@ class RickerWavelet1DKernel(Kernel1D):
     The Ricker wavelet, or inverted Gaussian-Laplace filter, is a
     bandpass filter. It smooths the data and removes slowly varying
     or constant structures (e.g. Background). It is useful for peak or
-    multi-scale detection.
-
-    This kernel is derived from a normalized Gaussian function, by
-    computing the second derivative. This results in an amplitude
-    at the kernels center of 1. / (sqrt(2 * pi) * width ** 3). The
-    normalization is the same as for `scipy.ndimage.gaussian_laplace`,
-    except for a minus sign.
+    multi-scale detection.  This kernel is derived from a normalized
+    Gaussian.
 
     .. note::
 
@@ -611,6 +606,7 @@ class RickerWavelet1DKernel(Kernel1D):
         self._default_size = _round_up_to_odd_integer(8 * width)
         super().__init__(**kwargs)
         self._truncation = np.abs(self._array.sum() / self._array.size)
+        self._normalization = 0
 
 
 class RickerWavelet2DKernel(Kernel2D):
@@ -621,13 +617,8 @@ class RickerWavelet2DKernel(Kernel2D):
     The Ricker wavelet, or inverted Gaussian-Laplace filter, is a
     bandpass filter. It smooths the data and removes slowly varying
     or constant structures (e.g. Background). It is useful for peak or
-    multi-scale detection.
-
-    This kernel is derived from a normalized Gaussian function, by
-    computing the second derivative. This results in an amplitude
-    at the kernels center of 1. / (pi * width ** 4). The normalization
-    is the same as for `scipy.ndimage.gaussian_laplace`, except
-    for a minus sign.
+    multi-scale detection.  This kernel is derived from a normalized
+    Gaussian.
 
     .. note::
 
@@ -690,6 +681,7 @@ class RickerWavelet2DKernel(Kernel2D):
         self._default_size = _round_up_to_odd_integer(8 * width)
         super().__init__(**kwargs)
         self._truncation = np.abs(self._array.sum() / self._array.size)
+        self._normalization = 0
 
 
 class AiryDisk2DKernel(Kernel2D):
@@ -950,8 +942,7 @@ class Model2DKernel(Kernel2D):
         if isinstance(model, Fittable2DModel):
             self._model = model
         else:
-            raise TypeError("Must be Fittable2DModel")
-        super().__init__(**kwargs)
+            raise TypeError("Must be Parametric2DModel")
 
 
 class PSFKernel(Kernel2D):
@@ -1019,9 +1010,9 @@ class CustomKernel(Kernel):
         Filter kernel array setter
         """
         if isinstance(array, np.ndarray):
-            self._array = array.astype(np.float64)
+            self._array = array
         elif isinstance(array, list):
-            self._array = np.array(array, dtype=np.float64)
+            self._array = np.array(array)
         else:
             raise TypeError("Must be list or array.")
 

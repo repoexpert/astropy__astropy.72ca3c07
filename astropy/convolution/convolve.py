@@ -9,7 +9,7 @@ from functools import partial
 import numpy as np
 from numpy.ctypeslib import ndpointer, load_library
 
-from .core import Kernel, Kernel1D, Kernel2D, MAX_NORMALIZATION
+from .core import Kernel, Kernel1D, Kernel2D
 from astropy.utils.exceptions import AstropyUserWarning
 from astropy.utils.console import human_file_size
 from astropy import units as u
@@ -272,14 +272,49 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
     nan_interpolate = (nan_treatment == 'interpolate') and np.isnan(array_internal.sum())
 
     # Check if kernel is normalizable
+    if normalize_kernel:
+        # explicitly normalize the kernel here, and then scale the image at the
+        # end if normalization was not requested.
+        kernel_sum = kernel_internal.sum()
+        kernel_internal /= kernel_sum
+
+    if array_internal.ndim == 0:
+        raise Exception("cannot convolve 0-dimensional arrays")
+    elif array_internal.ndim > 3:
+        raise NotImplementedError('convolve only supports 1, 2, and 3-dimensional '
+                                  'arrays at this time')
+    elif array_internal.ndim != kernel_internal.ndim:
+        raise Exception('array and kernel have differing number of '
+                        'dimensions.')
+
+    array_shape = np.array(array_internal.shape)
+    kernel_shape = np.array(kernel_internal.shape)
+    pad_width = kernel_shape//2
+
+    # For boundary=None only the center space is convolved. All array indices within a
+    # distance kernel.shape//2 from the edge are completely ignored (zeroed).
+    # E.g. (1D list) only the indices len(kernel)//2 : len(array)-len(kernel)//2
+    # are convolved. It is therefore not possible to use this method to convolve an
+    # array by a kernel that is larger (see note below) than the array - as ALL pixels would be ignored
+    # leaving an array of only zeros.
+    # Note: For even kernels the correctness condition is array_shape > kernel_shape.
+    # For odd kernels it is:
+    # array_shape >= kernel_shape OR array_shape > kernel_shape-1 OR array_shape > 2*(kernel_shape//2).
+    # Since the latter is equal to the former two for even lengths, the latter condition is complete.
+    if boundary is None and not np.all(array_shape > 2*pad_width):
+        raise KernelSizeError("for boundary=None all kernel axes must be smaller than array's - "
+                              "use boundary in ['fill', 'extend', 'wrap'] instead.")
+
+    # NaN interpolation significantly slows down the C convolution
+    # computation. Since nan_treatment = 'interpolate', is the default
+    # check whether it is even needed, if not, don't interpolate.
+    # NB: np.isnan(array_internal.sum()) is faster than np.isnan(array_internal).any()
+    nan_interpolate = (nan_treatment == 'interpolate') and np.isnan(array_internal.sum())
+
+    # Check if kernel is normalizable
     if normalize_kernel or nan_interpolate:
         kernel_sum = kernel_internal.sum()
         kernel_sums_to_zero = np.isclose(kernel_sum, 0, atol=normalization_zero_tol)
-
-        if kernel_sum < 1. / MAX_NORMALIZATION or kernel_sums_to_zero:
-            raise ValueError("The kernel can't be normalized, because its sum is "
-                             "close to zero. The sum of the given kernel is < {}"
-                             .format(1. / MAX_NORMALIZATION))
 
     # Mark the NaN values so we can replace them later if interpolate_nan is
     # not set
@@ -607,13 +642,8 @@ def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
     kernel[nanmaskkernel] = 0
 
     if normalize_kernel is True:
-        if kernel.sum() < 1. / MAX_NORMALIZATION:
-            raise Exception("The kernel can't be normalized, because its sum is "
-                            "close to zero. The sum of the given kernel is < {}"
-                            .format(1. / MAX_NORMALIZATION))
-        kernel_scale = kernel.sum()
-        normalized_kernel = kernel / kernel_scale
-        kernel_scale = 1  # if we want to normalize it, leave it normed!
+        kernel = kernel / kernel.sum()
+        kernel_is_normalized = True
     elif normalize_kernel:
         # try this.  If a function is not passed, the code will just crash... I
         # think type checking would be better but PEPs say otherwise...
