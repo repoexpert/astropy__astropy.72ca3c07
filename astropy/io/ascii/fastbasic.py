@@ -22,8 +22,6 @@ class FastBasic(metaclass=core.MetaBaseReader):
     _description = 'Basic table with custom delimiter using the fast C engine'
     _fast = True
     fill_extra_cols = False
-    guessing = False
-    strict_names = False
 
     def __init__(self, default_kwargs={}, **user_kwargs):
         # Make sure user does not set header_start to None for a reader
@@ -116,7 +114,6 @@ class FastBasic(metaclass=core.MetaBaseReader):
                                       fill_extra_cols=self.fill_extra_cols,
                                       **self.kwargs)
         conversion_info = self._read_header()
-        self.check_header()
         if conversion_info is not None:
             try_int, try_float, try_string = conversion_info
         else:
@@ -124,40 +121,8 @@ class FastBasic(metaclass=core.MetaBaseReader):
             try_float = {}
             try_string = {}
 
-        with _set_locale('C'):
-            data, comments = self.engine.read(try_int, try_float, try_string)
-        out = self.make_table(data, comments)
-
-        if self.return_header_chars:
-            out.meta['__ascii_fast_reader_header_chars__'] = self.engine.header_chars
-
-        return out
-
-    def make_table(self, data, comments):
-        """Actually make the output table give the data and comments."""
-        meta = OrderedDict()
-        if comments:
-            meta['comments'] = comments
-
-        names = core._deduplicate_names(self.engine.get_names())
-        return Table(data, names=names, meta=meta)
-
-    def check_header(self):
-        names = self.engine.get_header_names() or self.engine.get_names()
-        if self.strict_names:
-            # Impose strict requirements on column names (normally used in guessing)
-            bads = [" ", ",", "|", "\t", "'", '"']
-            for name in names:
-                if (core._is_number(name)
-                    or len(name) == 0
-                    or name[0] in bads
-                        or name[-1] in bads):
-                    raise ValueError('Column name {!r} does not meet strict name requirements'
-                                     .format(name))
-        # When guessing require at least two columns
-        if self.guessing and len(names) <= 1:
-            raise ValueError('Table format guessing requires at least two columns, got {}'
-                             .format(names))
+        data = self.engine.read(try_int, try_float, try_string)
+        return Table(data, names=list(self.engine.get_names()))
 
     def write(self, table, output):
         """

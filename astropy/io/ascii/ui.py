@@ -487,26 +487,23 @@ def _guess(table, read_kwargs, format, fast_reader):
     # Try to read the table using those args, and if an exception occurs then
     # keep track of the failed guess and move on.
     for guess_kwargs in filtered_guess_kwargs:
-        t0 = time.time()
         try:
             # If guessing will try all Readers then use strict req'ts on column names
             if 'Reader' not in read_kwargs:
                 guess_kwargs['strict_names'] = True
 
             reader = get_reader(**guess_kwargs)
-
-            reader.guessing = True
             dat = reader.read(table)
-            _read_trace.append({'kwargs': copy.deepcopy(guess_kwargs),
-                                'Reader': reader.__class__,
-                                'status': 'Success (guessing)',
-                                'dt': f'{(time.time() - t0) * 1000:.3f} ms'})
+
+            # When guessing require at least two columns
+            if len(dat.colnames) <= 1:
+                del dat
+                raise ValueError
+
             return dat
 
-        except guess_exception_classes as err:
-            _read_trace.append({'kwargs': copy.deepcopy(guess_kwargs),
-                                'status': f'{err.__class__.__name__}: {str(err)}',
-                                'dt': f'{(time.time() - t0) * 1000:.3f} ms'})
+        except (core.InconsistentTableError, ValueError, TypeError,
+                core.OptionalTableImportError, core.ParameterError, cparser.CParserError) as e:
             failed_kwargs.append(guess_kwargs)
     else:
         # Failed all guesses, try the original read_kwargs without column requirements

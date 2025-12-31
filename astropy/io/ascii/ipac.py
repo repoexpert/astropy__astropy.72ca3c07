@@ -467,17 +467,12 @@ class Ipac(basic.Basic):
         # defined in the class can be overwritten by ui.write
         self.data.fill_values.append((core.masked, 'null'))
 
-        # Check column names before altering
-        self.header.cols = list(table.columns.values())
-        self.header.check_column_names(self.names, self.strict_names, self.guessing)
+        core._apply_include_exclude_names(table, self.names, self.include_names,
+                                          self.exclude_names, self.strict_names)
 
-        core._apply_include_exclude_names(table, self.names, self.include_names, self.exclude_names)
-
-        # Now use altered columns
-        new_cols = list(table.columns.values())
         # link information about the columns to the writer object (i.e. self)
-        self.header.cols = new_cols
-        self.data.cols = new_cols
+        self.header.cols = list(table.columns.values())
+        self.data.cols = list(table.columns.values())
 
         # Write header and data to lines list
         lines = []

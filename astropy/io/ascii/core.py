@@ -683,42 +683,6 @@ class BaseHeader:
             raise ValueError('Unknown data type ""{}"" for column "{}"'.format(
                 col.raw_type, col.name))
 
-    def check_column_names(self, names, strict_names, guessing):
-        """
-        Check column names.
-
-        This must be done before applying the names transformation
-        so that guessing will fail appropriately if ``names`` is supplied.
-        For instance if the basic reader is given a table with no column header
-        row.
-
-        Parameters
-        ----------
-        names : list
-            User-supplied list of column names
-        strict_names : bool
-            Whether to impose extra requirements on names
-        guessing : bool
-            True if this method is being called while guessing the table format
-        """
-        if strict_names:
-            # Impose strict requirements on column names (normally used in guessing)
-            bads = [" ", ",", "|", "\t", "'", '"']
-            for name in self.colnames:
-                if (_is_number(name) or len(name) == 0
-                        or name[0] in bads or name[-1] in bads):
-                    raise InconsistentTableError(
-                        f'Column name {name!r} does not meet strict name requirements')
-        # When guessing require at least two columns
-        if guessing and len(self.colnames) <= 1:
-            raise ValueError('Table format guessing requires at least two columns, got {}'
-                             .format(list(self.colnames)))
-
-        if names is not None and len(names) != len(self.colnames):
-            raise InconsistentTableError(
-                'Length of names argument ({}) does not match number'
-                ' of table columns ({})'.format(len(names), len(self.colnames)))
-
 
 class BaseData:
     """
@@ -1128,27 +1092,35 @@ def _is_number(x):
     return False
 
 
-def _apply_include_exclude_names(table, names, include_names, exclude_names):
+def _apply_include_exclude_names(table, names, include_names, exclude_names, strict_names):
+    """Apply names, include_names and exclude_names to a table.
+
+    :param table: input table (Reader object, NumPy struct array, list of lists, etc)
+    :param names: list of names to override those in table (default=None uses existing names)
+    :param include_names: list of names to include in output (default=None selects all names)
+    :param exclude_names: list of names to exlude from output (applied after ``include_names``)
+    :param strict_names: apply strict checks on column names
     """
-    Apply names, include_names and exclude_names to a table or BaseHeader.
+    # Check column names.  This must be done before applying the names transformation
+    # so that guessing will fail appropriately if `names` is supplied.  For instance
+    # if the basic reader is given a table with no column header row.
+    if strict_names:
+        # Impose strict requirements on column names (normally used in guessing)
+        bads = [" ", ",", "|", "\t", "'", '"']
+        for name in table.colnames:
+            if (_is_number(name) or
+                    len(name) == 0 or
+                    name[0] in bads or
+                    name[-1] in bads):
+                raise ValueError('Column name {0!r} does not meet strict name requirements'
+                                 .format(name))
 
-    For the latter this relies on BaseHeader implementing ``colnames``,
-    ``rename_column``, and ``remove_columns``.
-
-    Parameters
-    ----------
-    table : `~astropy.table.Table`, `~astropy.io.ascii.BaseHeader`
-        Input table or BaseHeader subclass instance
-    names : list
-        List of names to override those in table (set to None to use existing names)
-    include_names : list
-        List of names to include in output
-    exclude_names : list
-        List of names to exclude from output (applied after ``include_names``)
-
-    """
-    def rename_columns(table, names):
+    if names is not None:
         # Rename table column names to those passed by user
+        if len(names) != len(table.colnames):
+            raise ValueError('Length of names argument ({0}) does not match number'
+                             ' of table columns ({1})'.format(len(names), len(table.colnames)))
+
         # Temporarily rename with names that are not in `names` or `table.colnames`.
         # This ensures that rename succeeds regardless of existing names.
         xxxs = 'x' * max(len(name) for name in list(names) + list(table.colnames))
@@ -1158,8 +1130,6 @@ def _apply_include_exclude_names(table, names, include_names, exclude_names):
         for ii, name in enumerate(names):
             table.rename_column(xxxs + str(ii), name)
 
-    if names is not None:
-        rename_columns(table, names)
     else:
         colnames_uniq = _deduplicate_names(table.colnames)
         if colnames_uniq != list(table.colnames):
@@ -1194,7 +1164,6 @@ class BaseReader(metaclass=MetaBaseReader):
     include_names = None
     exclude_names = None
     strict_names = False
-    guessing = False
     encoding = None
 
     header_class = BaseHeader
@@ -1272,12 +1241,9 @@ class BaseReader(metaclass=MetaBaseReader):
         # Get the table column definitions
         self.header.get_cols(self.lines)
 
-        # Make sure columns are valid
-        self.header.check_column_names(self.names, self.strict_names, self.guessing)
-
         self.cols = cols = self.header.cols
-        self.data.splitter.cols = cols
         n_cols = len(cols)
+        self.data.splitter.cols = cols
 
         for i, str_vals in enumerate(self.data.get_str_vals()):
             if len(str_vals) != n_cols:
@@ -1302,14 +1268,10 @@ class BaseReader(metaclass=MetaBaseReader):
                 col.str_vals.append(str_vals[j])
 
         self.data.masks(cols)
-        if hasattr(self.header, 'table_meta'):
-            self.meta['table'].update(self.header.table_meta)
+        table = self.outputter(cols, self.meta)
 
-        _apply_include_exclude_names(self.header, self.names,
-                                     self.include_names, self.exclude_names)
-
-        table = self.outputter(self.header.cols, self.meta)
-        self.cols = self.header.cols
+        _apply_include_exclude_names(table, self.names, self.include_names, self.exclude_names,
+                                     self.strict_names)
 
         return table
 
@@ -1393,25 +1355,12 @@ class BaseReader(metaclass=MetaBaseReader):
 
         """
 
-        # Check column names before altering
-        self.header.cols = list(table.columns.values())
-        self.header.check_column_names(self.names, self.strict_names, False)
+        _apply_include_exclude_names(table, self.names, self.include_names, self.exclude_names,
+                                     self.strict_names)
 
-        # In-place update of columns in input ``table`` to reflect column
-        # filtering.  Note that ``table`` is guaranteed to be a copy of the
-        # original user-supplied table.
-        _apply_include_exclude_names(table, self.names, self.include_names, self.exclude_names)
-
-        # This is a hook to allow updating the table columns after name
-        # filtering but before setting up to write the data.  This is currently
-        # only used by ECSV and is otherwise just a pass-through.
-        table = self.update_table_data(table)
-
-        # Now use altered columns
-        new_cols = list(table.columns.values())
         # link information about the columns to the writer object (i.e. self)
-        self.header.cols = new_cols
-        self.data.cols = new_cols
+        self.header.cols = list(table.columns.values())
+        self.data.cols = list(table.columns.values())
         self.header.table_meta = table.meta
 
         # Write header and data to lines list
@@ -1571,7 +1520,7 @@ def _get_reader(Reader, Inputter=None, Outputter=None, **kwargs):
     # Strict names is normally set only within the guessing process to
     # indicate that column names cannot be numeric or have certain
     # characters at the beginning or end.  It gets used in
-    # BaseHeader.check_column_names().
+    # core._apply_include_exclude_names().
     if 'strict_names' in kwargs:
         reader.strict_names = kwargs['strict_names']
     if 'fill_values' in kwargs:
