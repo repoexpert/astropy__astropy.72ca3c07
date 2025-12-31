@@ -1553,6 +1553,7 @@ class SkyCoord(ShapedLikeNDArray):
 
         See Also
         --------
+        from_pixel : to do the inverse operation
         astropy.wcs.utils.skycoord_to_pixel : the implementation of this method
         """
         from astropy.wcs.utils import skycoord_to_pixel

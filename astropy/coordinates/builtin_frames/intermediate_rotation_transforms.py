@@ -14,7 +14,7 @@ from astropy.coordinates.transformations import FunctionTransformWithFiniteDiffe
 from astropy.coordinates.matrix_utilities import matrix_transpose
 
 
-from .gcrs import GCRS, PrecessedGeocentric
+from .gcrs import GCRS
 from .cirs import CIRS
 from .itrs import ITRS
 from .equatorial import TEME, TETE
@@ -86,11 +86,6 @@ def tete_to_itrs_mat(time, rbpn=None):
     # c2tcio expects a GCRS->CIRS matrix, but we just set that to an I-matrix
     # because we're already in CIRS equivalent frame
     return erfa.c2tcio(np.eye(3), gast, pmmat)
-
-
-def gcrs_precession_mat(equinox):
-    gamb, phib, psib, epsa = erfa.pfw06(*get_jd12(equinox, 'tt'))
-    return erfa.fw2m(gamb, phib, psib, epsa)
 
 
 def get_location_gcrs(location, obstime, ref_to_itrs, gcrs_to_ref):
@@ -223,33 +218,6 @@ def itrs_to_itrs(from_coo, to_frame):
     # this self-transform goes through CIRS right now, which implicitly also
     # goes back to ICRS
     return from_coo.transform_to(CIRS()).transform_to(to_frame)
-
-
-@frame_transform_graph.transform(FunctionTransformWithFiniteDifference, GCRS, PrecessedGeocentric)
-def gcrs_to_precessedgeo(from_coo, to_frame):
-    # first get us to GCRS with the right attributes (might be a no-op)
-    gcrs_coo = from_coo.transform_to(GCRS(obstime=to_frame.obstime,
-                                          obsgeoloc=to_frame.obsgeoloc,
-                                          obsgeovel=to_frame.obsgeovel))
-
-    # now precess to the requested equinox
-    pmat = gcrs_precession_mat(to_frame.equinox)
-    crepr = gcrs_coo.cartesian.transform(pmat)
-    return to_frame.realize_frame(crepr)
-
-
-@frame_transform_graph.transform(FunctionTransformWithFiniteDifference, PrecessedGeocentric, GCRS)
-def precessedgeo_to_gcrs(from_coo, to_frame):
-    # first un-precess
-    pmat = gcrs_precession_mat(from_coo.equinox)
-    crepr = from_coo.cartesian.transform(matrix_transpose(pmat))
-    gcrs_coo = GCRS(crepr,
-                    obstime=to_frame.obstime,
-                    obsgeoloc=to_frame.obsgeoloc,
-                    obsgeovel=to_frame.obsgeovel)
-
-    # then move to the GCRS that's actually desired
-    return gcrs_coo.transform_to(to_frame)
 
 
 @frame_transform_graph.transform(FunctionTransformWithFiniteDifference, TEME, ITRS)

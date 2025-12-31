@@ -32,7 +32,7 @@ from .galactic import Galactic
 from .galactocentric import Galactocentric, galactocentric_frame_defaults
 from .supergalactic import Supergalactic
 from .altaz import AltAz
-from .gcrs import GCRS, PrecessedGeocentric
+from .gcrs import GCRS
 from .cirs import CIRS
 from .itrs import ITRS
 from .hcrs import HCRS
@@ -62,7 +62,7 @@ from astropy.coordinates.baseframe import frame_transform_graph
 __all__ = ['ICRS', 'FK5', 'FK4', 'FK4NoETerms', 'Galactic', 'Galactocentric',
            'galactocentric_frame_defaults',
            'Supergalactic', 'AltAz', 'GCRS', 'CIRS', 'ITRS', 'HCRS', 'TEME',
-           'TETE', 'PrecessedGeocentric', 'GeocentricMeanEcliptic',
+           'TETE', 'GeocentricMeanEcliptic',
            'BarycentricMeanEcliptic', 'HeliocentricMeanEcliptic',
            'GeocentricTrueEcliptic', 'BarycentricTrueEcliptic',
            'HeliocentricTrueEcliptic',

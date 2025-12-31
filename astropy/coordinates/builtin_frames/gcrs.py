@@ -5,11 +5,11 @@ from astropy import units as u
 from astropy.utils.decorators import format_doc
 from astropy.coordinates.attributes import (TimeAttribute,
                                             CartesianRepresentationAttribute)
-from .utils import DEFAULT_OBSTIME, EQUINOX_J2000
+from .utils import DEFAULT_OBSTIME
 from astropy.coordinates.baseframe import base_doc
 from .baseradec import BaseRADecFrame, doc_components
 
-__all__ = ['GCRS', 'PrecessedGeocentric']
+__all__ = ['GCRS']
 
 
 doc_footer_gcrs = """
@@ -49,7 +49,33 @@ class GCRS(BaseRADecFrame):
     This frame also includes frames that are defined *relative* to the Earth,
     but that are offset (in both position and velocity) from the Earth.
 
-    The frame attributes are listed under **Other Parameters**.
+    This frame has three frame attributes:
+
+    * ``obstime``
+        The time at which the observation is taken.  Used for determining the
+        position of the Earth.
+    * ``obsgeoloc``
+        3-vector giving the position of the observer relative to the
+        center-of-mass of the Earth, oriented the same as BCRS/ICRS.
+        Defaults to 0,  meaning "true" GCRS.
+    * ``obsgeovel``
+        3-vector giving the celocity of the observer relative to the
+        center-of-mass of the Earth, oriented the same as BCRS/ICRS.
+        Defaults to 0, meaning "true" GCRS.
+
+    Parameters
+    ----------
+    representation : `BaseRepresentation` or None
+        A representation object or None to have no data (or use the other keywords)
+    ra : `Angle`, optional, must be keyword
+        The RA for this object (``dec`` must also be given and ``representation``
+        must be None).
+    dec : `Angle`, optional, must be keyword
+        The Declination for this object (``ra`` must also be given and
+        ``representation`` must be None).
+    distance : `~astropy.units.Quantity`, optional, must be keyword
+        The Distance for this object along the line-of-sight.
+        (``representation`` must be None).
     """
 
     obstime = TimeAttribute(default=DEFAULT_OBSTIME)
@@ -59,46 +85,5 @@ class GCRS(BaseRADecFrame):
                                                  unit=u.m/u.s)
 
 
-# The "self-transform" is defined in icrs_cirs_transformations.py, because in
-# the current implementation it goes through ICRS (like CIRS)
-
-
-doc_footer_prec_geo = """
-    Other parameters
-    ----------------
-    equinox : `~astropy.time.Time`
-        The (mean) equinox to precess the coordinates to.
-    obstime : `~astropy.time.Time`
-        The time at which the observation is taken.  Used for determining the
-        position of the Earth.
-    obsgeoloc : `~astropy.coordinates.CartesianRepresentation`, `~astropy.units.Quantity`
-        The position of the observer relative to the center-of-mass of the
-        Earth, oriented the same as BCRS/ICRS. Either [0, 0, 0],
-        `~astropy.coordinates.CartesianRepresentation`, or proper input for one,
-        i.e., a `~astropy.units.Quantity` with shape (3, ...) and length units.
-        Defaults to [0, 0, 0], meaning "true" Geocentric.
-    obsgeovel : `~astropy.coordinates.CartesianRepresentation`, `~astropy.units.Quantity`
-        The velocity of the observer relative to the center-of-mass of the
-        Earth, oriented the same as BCRS/ICRS. Either 0,
-        `~astropy.coordinates.CartesianRepresentation`, or proper input for one,
-        i.e., a `~astropy.units.Quantity` with shape (3, ...) and velocity
-        units. Defaults to [0, 0, 0], meaning "true" Geocentric.
-"""
-
-
-@format_doc(base_doc, components=doc_components, footer=doc_footer_prec_geo)
-class PrecessedGeocentric(BaseRADecFrame):
-    """
-    A coordinate frame defined in a similar manner as GCRS, but precessed to a
-    requested (mean) equinox.  Note that this does *not* end up the same as
-    regular GCRS even for J2000 equinox, because the GCRS orientation is fixed
-    to that of ICRS, which is not quite the same as the dynamical J2000
-    orientation.
-
-    The frame attributes are listed under **Other Parameters**
-    """
-
-    equinox = TimeAttribute(default=EQUINOX_J2000)
-    obstime = TimeAttribute(default=DEFAULT_OBSTIME)
-    obsgeoloc = CartesianRepresentationAttribute(default=[0, 0, 0], unit=u.m)
-    obsgeovel = CartesianRepresentationAttribute(default=[0, 0, 0], unit=u.m/u.s)
+#The "self-transform" is defined in icrs_cirs_transformations.py, because in
+#the current implementation it goes through ICRS (like CIRS)
