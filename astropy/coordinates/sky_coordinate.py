@@ -268,9 +268,8 @@ class SkyCoord(ShapedLikeNDArray):
 
     def __init__(self, *args, copy=True, **kwargs):
 
-        # these are frame attributes set on this SkyCoord but *not* a part of
-        # the frame object this SkyCoord contains
-        self._extra_frameattr_names = set()
+        # Set internal versions of object state attributes
+        self._extra_attr_names = set()
 
         # If all that is passed in is a frame instance that already has data,
         # we should bypass all of the parsing and logic below. This is here
@@ -282,11 +281,11 @@ class SkyCoord(ShapedLikeNDArray):
 
             coords = args[0]
             if isinstance(coords, SkyCoord):
-                self._extra_frameattr_names = coords._extra_frameattr_names
+                self._extra_attr_names = coords._extra_attr_names
                 self.info = coords.info
 
                 # Copy over any extra frame attributes
-                for attr_name in self._extra_frameattr_names:
+                for attr_name in self._extra_attr_names:
                     # Setting it will also validate it.
                     setattr(self, attr_name, getattr(coords, attr_name))
 
@@ -365,7 +364,7 @@ class SkyCoord(ShapedLikeNDArray):
         representation data are exactly equal.
         """
         # Make sure that any extra frame attribute names are equivalent.
-        for attr in self._extra_frameattr_names | value._extra_frameattr_names:
+        for attr in self._extra_attr_names | value._extra_attr_names:
             if not self.frame._frameattr_equiv(getattr(self, attr),
                                                getattr(value, attr)):
                 raise ValueError(f"cannot compare: extra frame attribute "
@@ -416,8 +415,8 @@ class SkyCoord(ShapedLikeNDArray):
         new = super().__new__(self.__class__)
         new._sky_coord_frame = self._sky_coord_frame._apply(method,
                                                             *args, **kwargs)
-        new._extra_frameattr_names = self._extra_frameattr_names.copy()
-        for attr in self._extra_frameattr_names:
+        new._extra_attr_names = self._extra_attr_names.copy()
+        for attr in self._extra_attr_names:
             value = getattr(self, attr)
             if getattr(value, 'shape', ()):
                 value = apply_method(value)
@@ -458,7 +457,7 @@ class SkyCoord(ShapedLikeNDArray):
                             f'{value.__class__.__name__}')
 
         # Make sure that any extra frame attribute names are equivalent.
-        for attr in self._extra_frameattr_names | value._extra_frameattr_names:
+        for attr in self._extra_attr_names | value._extra_attr_names:
             if not self.frame._frameattr_equiv(getattr(self, attr),
                                                getattr(value, attr)):
                 raise ValueError(f'attribute {attr} is not equivalent')
@@ -746,7 +745,7 @@ class SkyCoord(ShapedLikeNDArray):
         # Update the obstime of the returned SkyCoord, and need to carry along
         # the frame attributes
         frattrs = {attrnm: getattr(self, attrnm)
-                   for attrnm in self._extra_frameattr_names}
+                   for attrnm in self._extra_attr_names}
         frattrs['obstime'] = new_obstime
         return self.__class__(icrs2, **frattrs).transform_to(self.frame)
 
@@ -810,7 +809,7 @@ class SkyCoord(ShapedLikeNDArray):
             # Validate it
             frame_transform_graph.frame_attributes[attr].__get__(self)
             # And add to set of extra attributes
-            self._extra_frameattr_names |= {attr}
+            self._extra_attr_names |= {attr}
 
         else:
             # Otherwise, do the standard Python attribute setting
@@ -836,7 +835,7 @@ class SkyCoord(ShapedLikeNDArray):
             # the corresponding private variable.  See __getattr__ above.
             super().__delattr__('_' + attr)
             # Also remove it from the set of extra attributes
-            self._extra_frameattr_names -= {attr}
+            self._extra_attr_names -= {attr}
 
         else:
             # Otherwise, do the standard Python attribute setting
@@ -1522,7 +1521,7 @@ class SkyCoord(ShapedLikeNDArray):
         # system fails in some cases.  Work around is to  drop the velocities.
         # they are not needed here since only position infromation is used
         extra_frameattrs = {nm: getattr(self, nm)
-                            for nm in self._extra_frameattr_names}
+                            for nm in self._extra_attr_names}
         novel = SkyCoord(self.realize_frame(self.data.without_differentials()),
                          **extra_frameattrs)
         return get_constellation(novel, short_name, constellation_list)
