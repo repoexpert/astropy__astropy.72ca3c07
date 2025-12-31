@@ -18,7 +18,6 @@ from astropy.utils import indent
 from astropy import units as u
 from astropy.constants import c as speed_of_light
 from .representation import CartesianRepresentation, CartesianDifferential
-from .orbital_elements import calc_moon
 from .builtin_frames import GCRS, ICRS, ITRS, TETE
 from .builtin_frames.utils import get_jd12
 
@@ -35,7 +34,6 @@ BODY_NAME_TO_KERNEL_SPEC = {
     'venus': [(0, 2), (2, 299)],
     'earth-moon-barycenter': [(0, 3)],
     'earth': [(0, 3), (3, 399)],
-    'moon': [(0, 3), (3, 301)],
     'mars': [(0, 4)],
     'jupiter': [(0, 5)],
     'saturn': [(0, 6)],
@@ -71,7 +69,7 @@ If needed, the ephemeris file will be downloaded (and cached).
 One can check which bodies are covered by a given ephemeris using::
 
     >>> solar_system_ephemeris.bodies
-    ('earth', 'sun', 'moon', 'mercury', 'venus', 'earth-moon-barycenter', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune')
+    ('earth', 'sun', 'mercury', 'venus', 'earth-moon-barycenter', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune')
 """[1:-1]
 
 
@@ -142,6 +140,7 @@ class solar_system_ephemeris(ScienceState):
                     tuple(PLAN94_BODY_NAME_TO_PLANET_INDEX.keys()))
         else:
             return tuple(BODY_NAME_TO_KERNEL_SPEC.keys())
+
 
 
 def _get_kernel(value):
@@ -225,12 +224,6 @@ def _get_body_barycentric_posvel(body, time, ephemeris=None,
         earth_pv_helio, earth_pv_bary = erfa.epv00(jd1, jd2)
         if body == 'earth':
             body_pv_bary = earth_pv_bary
-
-        elif body == 'moon':
-            if get_velocity:
-                raise KeyError("the Moon's velocity cannot be calculated with "
-                               "the '{}' ephemeris.".format(ephemeris))
-            return calc_moon(time).cartesian
 
         else:
             sun_pv_bary = erfa.pvmpv(earth_pv_bary, earth_pv_helio)
@@ -397,14 +390,6 @@ def _get_apparent_body_position(body, time, ephemeris, obsgeoloc=None):
     cartesian_position : `~astropy.coordinates.CartesianRepresentation`
         Barycentric (ICRS) apparent position of the body in cartesian coordinates
     """
-    if ephemeris is None:
-        ephemeris = solar_system_ephemeris.get()
-    # builtin ephemeris and moon is a special case, with no need to account for
-    # light travel time, since this is already included in the Meeus algorithm
-    # used.
-    if ephemeris == 'builtin' and body.lower() == 'moon':
-        return get_body_barycentric(body, time, ephemeris)
-
     # Calculate position given approximate light travel time.
     delta_light_travel_time = 20. * u.s
     emitted_time = time
