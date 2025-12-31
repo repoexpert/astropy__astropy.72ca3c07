@@ -132,14 +132,11 @@ def get_reader(Reader=None, Inputter=None, Outputter=None, **kwargs):
     quotechar : str
         One-character string to quote fields containing special characters
     header_start : int
-        Line index for the header line not counting comment or blank lines.
-        A line with only whitespace is considered blank.
+        Line index for the header line not counting comment lines
     data_start : int
-        Line index for the start of data not counting comment or blank lines.
-        A line with only whitespace is considered blank.
+        Line index for the start of data not counting comment lines
     data_end : int
-        Line index for the end of data not counting comment or blank lines.
-        This value can be negative to count from the end.
+        Line index for the end of data (can be negative to count from end)
     converters : dict
         Dict of converters.
     data_Splitter : `~astropy.io.ascii.BaseSplitter`
