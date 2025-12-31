@@ -228,7 +228,10 @@ class NDData(NDDataBase):
         self._data = data
         self.mask = mask
         self._wcs = wcs
-        self.meta = meta  # TODO: Make this call the setter sometime
+        if meta is None:
+            self.meta = {}
+        else:
+            self.meta = dict(meta)  # makes a *copy* of the passed-in meta
         self._unit = unit
         # Call the setter for uncertainty to further check the uncertainty
         self.uncertainty = uncertainty
