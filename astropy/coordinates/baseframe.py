@@ -1456,19 +1456,8 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
         """
         Returns a string representation of the frame's attributes, if any.
         """
-        attr_strs = []
-        for attribute_name in self.get_frame_attr_names():
-            attr = getattr(self, attribute_name)
-            # Check to see if this object has a way of representing itself
-            # specific to being an attribute of a frame. (Note, this is not the
-            # Attribute class, it's the actual object).
-            if hasattr(attr, "_astropy_repr_in_frame"):
-                attrstr = attr._astropy_repr_in_frame()
-            else:
-                attrstr = str(attr)
-            attr_strs.append(f"{attribute_name}={attrstr}")
-
-        return ', '.join(attr_strs)
+        return ', '.join([attrnm + '=' + str(getattr(self, attrnm))
+                          for attrnm in self.get_frame_attr_names()])
 
     def _apply(self, method, *args, **kwargs):
         """Create a new instance, applying a method to the underlying data.
