@@ -463,27 +463,8 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
                         and 'distance' not in repr_kwargs):
                     representation_cls = representation_cls._unit_representation
 
-                try:
-                    representation_data = representation_cls(copy=copy,
-                                                             **repr_kwargs)
-                except TypeError as e:
-                    # this except clause is here to make the names of the
-                    # attributes more human-readable.  Without this the names
-                    # come from the representation instead of the frame's
-                    # attribute names.
-                    try:
-                        representation_data = (
-                            representation_cls._unit_representation(
-                                copy=copy, **repr_kwargs))
-                    except Exception:
-                        msg = str(e)
-                        names = self.get_representation_component_names()
-                        for frame_name, repr_name in names.items():
-                            msg = msg.replace(repr_name, frame_name)
-                        msg = msg.replace('__init__()',
-                                          f'{self.__class__.__name__}()')
-                        e.args = (msg,)
-                        raise e
+                representation_data = representation_cls(copy=copy,
+                                                         **repr_kwargs)
 
             # Now we handle the Differential data:
             # Get any differential data passed in to the frame initializer
@@ -506,22 +487,7 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
                 elif len(diff_kwargs) == 1 and 'd_distance' in diff_kwargs:
                     differential_cls = r.RadialDifferential
 
-                try:
-                    differential_data = differential_cls(copy=copy,
-                                                         **diff_kwargs)
-                except TypeError as e:
-                    # this except clause is here to make the names of the
-                    # attributes more human-readable.  Without this the names
-                    # come from the representation instead of the frame's
-                    # attribute names.
-                    msg = str(e)
-                    names = self.get_representation_component_names('s')
-                    for frame_name, repr_name in names.items():
-                        msg = msg.replace(repr_name, frame_name)
-                    msg = msg.replace('__init__()',
-                                      f'{self.__class__.__name__}()')
-                    e.args = (msg,)
-                    raise
+                differential_data = differential_cls(copy=copy, **diff_kwargs)
 
         if len(args) > 0:
             raise TypeError(
@@ -565,7 +531,7 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
         if repr_info is None:
             repr_info = {}
 
-        # the tuple() call below is necessary because if it is not there,
+        # the tuple() call below is necessary because if it is not there, 
         # the iteration proceeds in a difficult-to-predict manner in the
         # case that one of the class objects hash is such that it gets
         # revisited by the iteration.  The tuple() call prevents this by
@@ -762,7 +728,7 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
         ``set_represenation_cls`` method.
         """
         return self.get_representation_cls('s')
-
+      
     @differential_type.setter
     def differential_type(self, value):
         self.set_representation_cls(s=value)
