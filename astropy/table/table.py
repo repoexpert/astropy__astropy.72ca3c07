@@ -1489,9 +1489,9 @@ class Table:
                     tableclass=None):
         if descr_vals is None:
             descr_vals = [self.__class__.__name__]
-            if self.masked:
-                descr_vals.append('masked=True')
-            descr_vals.append(f'length={len(self)}')
+            for attr, val in (('masked', self.masked),
+                              ('length', len(self))):
+                descr_vals.append('{0}={1}'.format(attr, repr(val)))
 
         descr = ' '.join(descr_vals)
         if html:
