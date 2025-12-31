@@ -550,7 +550,7 @@ def sigma_clip(data, sigma=3, sigma_lower=None, sigma_upper=None, maxiters=5,
         If your data is a `~numpy.ndarray` with no invalid values and
         you want to use the mean as the centering function with
         ``axis=None`` and iterate to convergence, then
-        `scipy.stats.sigmaclip` is ~25-30% faster than the equivalent
+        `scipy.stats.sigmaclip` is ~25-30% faster than the an equivalent
         settings here (``sigma_clip(data, cenfunc='mean', maxiters=None,
         axis=None)``).
 
@@ -707,9 +707,8 @@ def sigma_clip(data, sigma=3, sigma_lower=None, sigma_upper=None, maxiters=5,
 
 
 def sigma_clipped_stats(data, mask=None, mask_value=None, sigma=3.0,
-                        sigma_lower=None, sigma_upper=None, maxiters=5,
-                        cenfunc='median', stdfunc='std', std_ddof=0,
-                        axis=None, grow=False):
+                        sigma_lower=None, sigma_upper=None, iters=5,
+                        cenfunc='median', stdfunc='std', axis=None):
     """
     Calculate sigma-clipped statistics on the provided data.
 
@@ -744,12 +743,12 @@ def sigma_clipped_stats(data, mask=None, mask_value=None, sigma=3.0,
         the clipping limit.  If `None` then the value of ``sigma`` is
         used.  The default is `None`.
 
-    maxiters : int or `None`, optional
+    iters : int or `None`, optional
         The maximum number of sigma-clipping iterations to perform or
         `None` to clip until convergence is achieved (i.e., iterate
         until the last iteration clips nothing).  If convergence is
-        achieved prior to ``maxiters`` iterations, the clipping
-        iterations will stop.  The default is 5.
+        achieved prior to ``iters`` iterations, the clipping iterations
+        will stop.  The default is 5.
 
     cenfunc : {'median', 'mean'} or callable, optional
         The statistic or callable function/object used to compute the
@@ -806,23 +805,8 @@ def sigma_clipped_stats(data, mask=None, mask_value=None, sigma=3.0,
         data = np.ma.MaskedArray(data, mask)
     if mask_value is not None:
         data = np.ma.masked_values(data, mask_value)
-
-    if isinstance(data, np.ma.MaskedArray) and data.mask.all():
-        return np.ma.masked, np.ma.masked, np.ma.masked
-
-    sigclip = SigmaClip(sigma=sigma, sigma_lower=sigma_lower,
-                        sigma_upper=sigma_upper, maxiters=maxiters,
-                        cenfunc=cenfunc, stdfunc=stdfunc, grow=grow)
-    data_clipped = sigclip(data, axis=axis, masked=False, return_bounds=False,
-                           copy=False)
-
-    if HAS_BOTTLENECK:
-        mean = _nanmean(data_clipped, axis=axis)
-        median = _nanmedian(data_clipped, axis=axis)
-        std = _nanstd(data_clipped, ddof=std_ddof, axis=axis)
-    else:  # pragma: no cover
-        mean = np.nanmean(data_clipped, axis=axis)
-        median = np.nanmedian(data_clipped, axis=axis)
-        std = np.nanstd(data_clipped, ddof=std_ddof, axis=axis)
-
-    return mean, median, std
+    data_clip = sigma_clip(data, sigma=sigma, sigma_lower=sigma_lower,
+                           sigma_upper=sigma_upper, iters=iters,
+                           cenfunc=cenfunc, stdfunc=stdfunc, axis=axis)
+    goodvals = np.ma.compressed(data_clip)
+    return np.mean(goodvals), np.median(goodvals), np.std(goodvals)
