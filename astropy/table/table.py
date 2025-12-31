@@ -28,7 +28,7 @@ from .pprint import TableFormatter
 from .column import (BaseColumn, Column, MaskedColumn, _auto_names, FalseArray,
                      col_copy, _convert_sequence_data_to_array)
 from .row import Row
-from .np_utils import fix_column_name
+from .np_utils import fix_column_name, recarray_fromrecords
 from .info import TableInfo
 from .index import Index, _IndexModeContext, get_index
 from .connect import TableRead, TableWrite
@@ -709,7 +709,8 @@ class Table:
             elif isinstance(rows, self.Row):
                 data = rows
             else:
-                data = list(zip(*rows))
+                rec_data = recarray_fromrecords(rows)
+                data = [rec_data[name] for name in rec_data.dtype.names]
 
         # Infer the type of the input data and set up the initialization
         # function, number of columns, and potentially the default col names
@@ -1211,23 +1212,16 @@ class Table:
         col : Column, MaskedColumn, mixin-column type
             Object that can be used as a column in self
         """
-        data_is_mixin = self._is_mixin_for_table(data)
+        is_mixin = self._is_mixin_for_table(data)
         masked_col_cls = (self.ColumnClass
                           if issubclass(self.ColumnClass, self.MaskedColumn)
                           else self.MaskedColumn)
 
-        try:
-            data0_is_mixin = self._is_mixin_for_table(data[0])
-        except Exception:
-            # Need broad exception, cannot predict what data[0] raises for arbitrary data
-            data0_is_mixin = False
-
         # Structured ndarray gets viewed as a mixin unless already a valid
         # mixin class
-        if (not isinstance(data, Column) and not data_is_mixin
+        if (not isinstance(data, Column) and not is_mixin
                 and isinstance(data, np.ndarray) and len(data.dtype) > 1):
             data = data.view(NdarrayMixin)
-            data_is_mixin = True
 
         # Get the final column name using precedence.  Some objects may not
         # have an info attribute. Also avoid creating info as a side effect.
@@ -1248,23 +1242,12 @@ class Table:
             # does not happen.
             col_cls = self._get_col_cls_for_table(data)
 
-        elif data_is_mixin:
+        elif self._is_mixin_for_table(data):
             # Copy the mixin column attributes if they exist since the copy below
             # may not get this attribute.
             col = col_copy(data, copy_indices=self._init_indices) if copy else data
             col.info.name = name
             return col
-
-        elif data0_is_mixin:
-            # Handle case of a sequence of a mixin, e.g. [1*u.m, 2*u.m].
-            try:
-                col = data[0].__class__(data)
-                col.info.name = name
-                return col
-            except Exception:
-                # If that didn't work for some reason, just turn it into np.array of object
-                data = np.array(data, dtype=object)
-                col_cls = self.ColumnClass
 
         elif isinstance(data, np.ma.MaskedArray):
             # Require that col_cls be a subclass of MaskedColumn, remembering
