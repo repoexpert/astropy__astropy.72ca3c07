@@ -854,169 +854,47 @@ class FittingWithOutlierRemoval:
             An analytic model which will be fit to the provided data.
             This also contains the initial guess for an optimization
             algorithm.
-        x : array_like
+        x : array
             Input coordinates.
-        y : array_like
+        y : array
             Data measurements (1D case) or input coordinates (2D case).
-        z : array_like, optional
+        z : array, optional
             Data measurements (2D case).
-        weights : array_like, optional
+        weights : array, optional
             Weights to be passed to the fitter.
-        kwargs : dict, optional
+        kwargs : dict
             Keyword arguments to be passed to the fitter.
         Returns
         -------
+        filtered_data : `numpy.ma.MaskedArray`
+            The data with outliers masked.
         fitted_model : `~astropy.modeling.FittableModel`
             Fitted model after outlier removal.
-        mask : `numpy.ndarray`
-            Boolean mask array, identifying which points were used in the final
-            fitting iteration (False) and which were found to be outliers or
-            were masked in the input (True).
         """
 
-        # For single models, the data get filtered here at each iteration and
-        # then passed to the fitter, which is the historical behavior and
-        # works even for fitters that don't understand masked arrays. For model
-        # sets, the fitter must be able to filter masked data internally,
-        # because fitters require a single set of x/y co-ordinates whereas the
-        # eliminated points can vary between models. To avoid this limitation,
-        # we could fall back to looping over individual model fits, but it
-        # would likely be fiddly and involve even more overhead (and the
-        # non-linear fitters don't work with model sets anyway, as of writing).
-
-        if len(model) == 1:
-            model_set_axis = None
-        else:
-            if not hasattr(self.fitter, 'supports_masked_input') or \
-               self.fitter.supports_masked_input is not True:
-                raise ValueError("{} cannot fit model sets with masked "
-                                 "values".format(type(self.fitter).__name__))
-
-            # Fitters use their input model's model_set_axis to determine how
-            # their input data are stacked:
-            model_set_axis = model.model_set_axis
-        # Construct input co-ordinate tuples for fitters & models that are
-        # appropriate for the dimensionality being fitted:
-        if z is None:
-            coords = (x, )
-            data = y
-        else:
-            coords = x, y
-            data = z
-
-        # For model sets, construct a numpy-standard "axis" tuple for the
-        # outlier function, to treat each model separately (if supported):
-        if model_set_axis is not None:
-
-            if model_set_axis < 0:
-                model_set_axis += data.ndim
-
-            if 'axis' not in self.outlier_kwargs:  # allow user override
-                # This also works for False (like model instantiation):
-                self.outlier_kwargs['axis'] = tuple(
-                    n for n in range(data.ndim) if n != model_set_axis
-                )
-
-        loop = False
-
-        # Starting fit, prior to any iteration and masking:
         fitted_model = self.fitter(model, x, y, z, weights=weights, **kwargs)
-        filtered_data = np.ma.masked_array(data)
-        if filtered_data.mask is np.ma.nomask:
-            filtered_data.mask = False
-        filtered_weights = weights
-        last_n_masked = filtered_data.mask.sum()
-        n = 0  # (allow recording no. of iterations when 0)
-
-        # Perform the iterative fitting:
-        for n in range(1, self.niter + 1):
-
-            # (Re-)evaluate the last model:
-            model_vals = fitted_model(*coords, model_set_axis=False)
-
-            # Determine the outliers:
-            if not loop:
-
-                # Pass axis parameter if outlier_func accepts it, otherwise
-                # prepare for looping over models:
-                try:
-                    filtered_data = self.outlier_func(
-                        filtered_data - model_vals, **self.outlier_kwargs
-                    )
-                # If this happens to catch an error with a parameter other
-                # than axis, the next attempt will fail accordingly:
-                except TypeError:
-                    if model_set_axis is None:
-                        raise
-                    else:
-                        self.outlier_kwargs.pop('axis', None)
-                        loop = True
-
-                        # Construct MaskedArray to hold filtered values:
-                        filtered_data = np.ma.masked_array(
-                            filtered_data,
-                            dtype=np.result_type(filtered_data, model_vals),
-                            copy=True
-                        )
-                        # Make sure the mask is an array, not just nomask:
-                        if filtered_data.mask is np.ma.nomask:
-                            filtered_data.mask = False
-
-                        # Get views transposed appropriately for iteration
-                        # over the set (handling data & mask separately due to
-                        # NumPy issue #8506):
-                        data_T = np.rollaxis(filtered_data, model_set_axis, 0)
-                        mask_T = np.rollaxis(filtered_data.mask,
-                                             model_set_axis, 0)
-
-            if loop:
-                model_vals_T = np.rollaxis(model_vals, model_set_axis, 0)
-                for row_data, row_mask, row_mod_vals in zip(data_T, mask_T,
-                                                            model_vals_T):
-                    masked_residuals = self.outlier_func(
-                        row_data - row_mod_vals, **self.outlier_kwargs
-                    )
-                    row_data.data[:] = masked_residuals.data
-                    row_mask[:] = masked_residuals.mask
-
-                # Issue speed warning after the fact, so it only shows up when
-                # the TypeError is genuinely due to the axis argument.
-                warnings.warn('outlier_func did not accept axis argument; '
-                              'reverted to slow loop over models.',
-                              AstropyUserWarning)
-
-            # Recombine newly-masked residuals with model to get masked values:
-            filtered_data += model_vals
-
-            # Re-fit the data after filtering, passing masked/unmasked values
-            # for single models / sets, respectively:
-            if model_set_axis is None:
-
-                good = ~filtered_data.mask
-
-                if weights is not None:
-                    filtered_weights = weights[good]
-
+        if z is None:
+            filtered_data = y
+            for n in range(self.niter):
+                filtered_data = self.outlier_func(filtered_data - fitted_model(x),
+                                                  **self.outlier_kwargs)
+                filtered_data += fitted_model(x)
                 fitted_model = self.fitter(fitted_model,
-                                           *(c[good] for c in coords),
-                                           filtered_data.data[good],
-                                           weights=filtered_weights, **kwargs)
-            else:
-                fitted_model = self.fitter(fitted_model, *coords,
-                                           filtered_data,
-                                           weights=filtered_weights, **kwargs)
-
-            # Stop iteration if the masked points are no longer changing (with
-            # cumulative rejection we only need to compare how many there are):
-            this_n_masked = filtered_data.mask.sum()  # (minimal overhead)
-            if this_n_masked == last_n_masked:
-                break
-            last_n_masked = this_n_masked
-
-        self.fit_info = {'niter': n}
-        self.fit_info.update(getattr(self.fitter, 'fit_info', {}))
-
-        return fitted_model, filtered_data.mask
+                               x[~filtered_data.mask],
+                               filtered_data.data[~filtered_data.mask],
+                               **kwargs)
+        else:
+            filtered_data = z
+            for n in range(self.niter):
+                filtered_data = self.outlier_func(filtered_data - fitted_model(x, y),
+                                                  **self.outlier_kwargs)
+                filtered_data += fitted_model(x, y)
+                fitted_model = self.fitter(fitted_model,
+                               x[~filtered_data.mask],
+                               y[~filtered_data.mask],
+                               filtered_data.data[~filtered_data.mask],
+                               **kwargs)
+        return filtered_data, fitted_model
 
 
 class LevMarLSQFitter(metaclass=_FitterMeta):
