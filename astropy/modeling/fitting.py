@@ -447,11 +447,11 @@ class LinearLSQFitter(metaclass=_FitterMeta):
     @staticmethod
     def _deriv_with_constraints(model, param_indices, x=None, y=None):
         if y is None:
-            d = np.array(model.fit_deriv(x, *model.parameters))
+            d = np.array(model.deriv(x=x))
         else:
-            d = np.array(model.fit_deriv(x, y, *model.parameters))
+            d = np.array(model.deriv(x=x, y=y))
 
-        if model.col_fit_deriv:
+        if model.col_deriv:
             return d[param_indices]
         else:
             return d[..., param_indices]
@@ -586,7 +586,7 @@ class LinearLSQFitter(metaclass=_FitterMeta):
                                                               x=x))
                 fixderivs = self._deriv_with_constraints(model_copy, fixparam_indices, x=x)
             else:
-                lhs = np.asarray(model_copy.fit_deriv(x, *model_copy.parameters))
+                lhs = model_copy.deriv(x=x)
             sum_of_implicit_terms = model_copy.sum_of_implicit_terms(x)
             rhs = y
         else:
@@ -613,7 +613,7 @@ class LinearLSQFitter(metaclass=_FitterMeta):
                                                          fixparam_indices,
                                                          x=x, y=y)
             else:
-                lhs = np.asanyarray(model_copy.fit_deriv(x, y, *model_copy.parameters))
+                lhs = model_copy.deriv(x=x, y=y)
             sum_of_implicit_terms = model_copy.sum_of_implicit_terms(x, y)
 
             if len(model_copy) > 1:
@@ -652,8 +652,7 @@ class LinearLSQFitter(metaclass=_FitterMeta):
                 if weights is not None:
                     weights = weights.flatten()
 
-        # If the derivative is defined along rows (as with non-linear models)
-        if model_copy.col_fit_deriv:
+        if model_copy.col_deriv:
             lhs = np.asarray(lhs).T
 
         # Some models (eg. Polynomial1D) don't flatten multi-dimensional inputs
@@ -667,7 +666,7 @@ class LinearLSQFitter(metaclass=_FitterMeta):
         # Subtract any terms fixed by the user from (a copy of) the RHS, in
         # order to fit the remaining terms correctly:
         if has_fixed:
-            if model_copy.col_fit_deriv:
+            if model_copy.col_deriv:
                 fixderivs = np.asarray(fixderivs).T  # as for lhs above
             rhs = rhs - fixderivs.dot(fixparams)  # evaluate user-fixed terms
 
@@ -1530,11 +1529,11 @@ class JointFitter(metaclass=_FitterMeta):
 def _convert_input(x, y, z=None, n_models=1, model_set_axis=0):
     """Convert inputs to float arrays."""
 
-    x = np.asanyarray(x, dtype=float)
-    y = np.asanyarray(y, dtype=float)
+    x = np.asarray(x)
+    y = np.asarray(y)
 
     if z is not None:
-        z = np.asanyarray(z, dtype=float)
+        z = np.asarray(z)
         data_ndim, data_shape = z.ndim, z.shape
     else:
         data_ndim, data_shape = y.ndim, y.shape
