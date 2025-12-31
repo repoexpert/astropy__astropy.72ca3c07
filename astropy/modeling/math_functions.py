@@ -66,9 +66,7 @@ def ufunc_model(name):
                'linear': False, 'fittable': False, '_separable': separable,
                '_is_dynamic': True, 'evaluate': evaluate}
 
-    klass = type(str(klass_name), (_NPUfuncModel,), members)
-    klass.__module__ = 'astropy.modeling.math_functions'
-    return klass
+    return type(str(klass_name), (_NPUfuncModel,), members)
 
 
 __all__ = []
