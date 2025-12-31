@@ -512,6 +512,12 @@ class BaseColumn(_ColumnGetitemShim, np.ndarray):
 
         return reconstruct_func, reconstruct_func_args, state
 
+    def __getitem__(self, item):
+        if isinstance(item, int):
+            return self.data[item]  # Return as plain ndarray or ma.MaskedArray
+        else:
+            return super(BaseColumn, self).__getitem__(item)
+
     def __array_finalize__(self, obj):
         # Obj will be none for direct call to Column() creator
         if obj is None:
@@ -1151,8 +1157,13 @@ class Column(BaseColumn):
 
         return _compare
 
-    __eq__ = _make_compare('__eq__')
-    __ne__ = _make_compare('__ne__')
+    # avoid == and != to be done based on type of subclass
+    # (helped solve #1446; see also __array_wrap__)
+    def __eq__(self, other):
+        return super(Column, self).__eq__(other)
+
+    def __ne__(self, other):
+        return super(Column, self).__ne__(other)
     __gt__ = _make_compare('__gt__')
     __lt__ = _make_compare('__lt__')
     __ge__ = _make_compare('__ge__')
