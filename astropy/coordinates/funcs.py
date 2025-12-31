@@ -17,14 +17,14 @@ import erfa
 from astropy import units as u
 from astropy.constants import c
 from astropy.io import ascii
-from astropy.utils import isiterable, data
+from astropy.utils import data
 from .sky_coordinate import SkyCoord
 from .builtin_frames import GCRS, PrecessedGeocentric
 from .representation import SphericalRepresentation, CartesianRepresentation
 from .builtin_frames.utils import get_jd12
 
 __all__ = ['cartesian_to_spherical', 'spherical_to_cartesian', 'get_sun',
-           'get_constellation', 'concatenate_representations', 'concatenate']
+           'get_constellation', 'concatenate_representations']
 
 
 def cartesian_to_spherical(x, y, z):
@@ -336,41 +336,3 @@ def concatenate_representations(reps):
         new_rep = new_rep.with_differentials({'s': new_dif})
 
     return new_rep
-
-
-def concatenate(coords):
-    """
-    Combine multiple coordinate objects into a single
-    `~astropy.coordinates.SkyCoord`.
-
-    "Coordinate objects" here mean frame objects with data,
-    `~astropy.coordinates.SkyCoord`, or representation objects.  Currently,
-    they must all be in the same frame, but in a future version this may be
-    relaxed to allow inhomogenous sequences of objects.
-
-    Parameters
-    ----------
-    coords : sequence of coordinate objects
-        The objects to concatenate
-
-    Returns
-    -------
-    cskycoord : SkyCoord
-        A single sky coordinate with its data set to the concatenation of all
-        the elements in ``coords``
-    """
-    if getattr(coords, 'isscalar', False) or not isiterable(coords):
-        raise TypeError('The argument to concatenate must be iterable')
-
-    scs = [SkyCoord(coord, copy=False) for coord in coords]
-
-    # Check that all frames are equivalent
-    for sc in scs[1:]:
-        if not sc.is_equivalent_frame(scs[0]):
-            raise ValueError("All inputs must have equivalent frames: "
-                             "{} != {}".format(sc, scs[0]))
-
-    # TODO: this can be changed to SkyCoord.from_representation() for a speed
-    # boost when we switch to using classmethods
-    return SkyCoord(concatenate_representations([c.data for c in coords]),
-                    frame=scs[0].frame)

@@ -683,8 +683,7 @@ class Longitude(Angle):
 
     def __array_finalize__(self, obj):
         super().__array_finalize__(obj)
-        self._wrap_angle = getattr(obj, '_wrap_angle',
-                                   self._default_wrap_angle)
+        self._wrap_angle = getattr(obj, '_wrap_angle', None)
 
     # Any calculation should drop to Angle
     def __array_ufunc__(self, *args, **kwargs):

@@ -145,12 +145,11 @@ class SkyCoord(ShapedLikeNDArray):
     """High-level object providing a flexible interface for celestial coordinate
     representation, manipulation, and transformation between systems.
 
-    The `SkyCoord` class accepts a wide variety of inputs for initialization. At
-    a minimum these must provide one or more celestial coordinate values with
-    unambiguous units.  Inputs may be scalars or lists/tuples/arrays, yielding
-    scalar or array coordinates (can be checked via ``SkyCoord.isscalar``).
-    Typically one also specifies the coordinate frame, though this is not
-    required. The general pattern for spherical representations is::
+    The `SkyCoord` class accepts a wide variety of inputs for initialization.
+    At a minimum these must provide one or more celestial coordinate values
+    with unambiguous units.  Typically one also specifies the coordinate
+    frame, though this is not required.  The general pattern for spherical
+    representations is::
 
       SkyCoord(COORD, [FRAME], keyword_args ...)
       SkyCoord(LON, LAT, [FRAME], keyword_args ...)
@@ -197,8 +196,6 @@ class SkyCoord(ShapedLikeNDArray):
 
       >>> c = SkyCoord(w=0, u=1, v=2, unit='kpc', frame='galactic',
       ...              representation_type='cartesian')
-
-      >>> c = SkyCoord([ICRS(ra=1*u.deg, dec=2*u.deg), ICRS(ra=3*u.deg, dec=4*u.deg)])
 
     Velocity components (proper motions or radial velocities) can also be
     provided in a similar manner::
