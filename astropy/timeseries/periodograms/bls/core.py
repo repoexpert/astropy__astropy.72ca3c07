@@ -6,11 +6,9 @@ __all__ = ["BoxLeastSquares", "BoxLeastSquaresResults"]
 import numpy as np
 
 from astropy import units
-from astropy.time import Time, TimeDelta
 from astropy.timeseries.periodograms.lombscargle.core import has_units, strip_units
-from astropy import units as u
+
 from . import methods
-from astropy.timeseries.periodograms.base import BasePeriodogram
 
 
 def validate_unit_consistency(reference_object, input_object):
@@ -23,7 +21,7 @@ def validate_unit_consistency(reference_object, input_object):
     return input_object
 
 
-class BoxLeastSquares(BasePeriodogram):
+class BoxLeastSquares(object):
     """Compute the box least squares periodogram
 
     This method is a commonly used tool for discovering transiting exoplanets
@@ -33,11 +31,11 @@ class BoxLeastSquares(BasePeriodogram):
 
     Parameters
     ----------
-    t : array_like, `~astropy.units.Quantity`, `~astropy.time.Time`, or `~astropy.time.TimeDelta`
+    t : array-like or Quantity
         Sequence of observation times.
-    y : array_like or `~astropy.units.Quantity`
+    y : array-like or Quantity
         Sequence of observations associated with times ``t``.
-    dy : float, array_like, or `~astropy.units.Quantity`, optional
+    dy : float, array-like or Quantity, optional
         Error or sequence of observational errors associated with times ``t``.
 
     Examples
@@ -88,27 +86,7 @@ class BoxLeastSquares(BasePeriodogram):
     """
 
     def __init__(self, t, y, dy=None):
-
-        # If t is a TimeDelta, convert it to a quantity. The units we convert
-        # to don't really matter since the user gets a Quantity back at the end
-        # so can convert to any units they like.
-        if isinstance(t, TimeDelta):
-            t = t.to('day')
-
-        # We want to expose self.t as being the times the user passed in, but
-        # if the times are absolute, we need to convert them to relative times
-        # internally, so we use self._trel and self._tstart for this.
-
-        self.t = t
-
-        if isinstance(self.t, (Time, TimeDelta)):
-            self._tstart = self.t[0]
-            trel = (self.t - self._tstart).to(u.day)
-        else:
-            self._tstart = None
-            trel = self.t
-
-        self._trel, self.y, self.dy = self._validate_inputs(trel, y, dy)
+        self.t, self.y, self.dy = self._validate_inputs(t, y, dy)
 
     def autoperiod(self, duration,
                    minimum_period=None, maximum_period=None,
@@ -123,9 +101,9 @@ class BoxLeastSquares(BasePeriodogram):
 
         Parameters
         ----------
-        duration : float, array_like, or `~astropy.units.Quantity`
+        duration : float, array-like or Quantity
             The set of durations that will be considered.
-        minimum_period, maximum_period : float or `~astropy.units.Quantity`, optional
+        minimum_period, maximum_period : float or Quantity, optional
             The minimum/maximum periods to search. If not provided, these will
             be computed as described in the notes below.
         minimum_n_transits : int, optional
@@ -141,7 +119,7 @@ class BoxLeastSquares(BasePeriodogram):
 
         Returns
         -------
-        period : array_like or `~astropy.units.Quantity`
+        period : array-like or Quantity
             The set of periods computed using these heuristics with the same
             units as ``t``.
 
@@ -169,9 +147,8 @@ class BoxLeastSquares(BasePeriodogram):
         coarser by increasing ``frequency_factor``.
 
         """
-
         duration = self._validate_duration(duration)
-        baseline = strip_units(self._trel.max() - self._trel.min())
+        baseline = strip_units(self.t.max() - self.t.min())
         min_duration = strip_units(np.min(duration))
 
         # Estimate the required frequency spacing
@@ -187,7 +164,7 @@ class BoxLeastSquares(BasePeriodogram):
         if minimum_period is None:
             minimum_period = 2.0 * strip_units(np.max(duration))
         else:
-            minimum_period = validate_unit_consistency(self._trel, minimum_period)
+            minimum_period = validate_unit_consistency(self.t, minimum_period)
             minimum_period = strip_units(minimum_period)
 
         # If no maximum period is provided, choose one by requiring that
@@ -197,7 +174,7 @@ class BoxLeastSquares(BasePeriodogram):
                 raise ValueError("minimum_n_transit must be greater than 1")
             maximum_period = baseline / (minimum_n_transit-1)
         else:
-            maximum_period = validate_unit_consistency(self._trel, maximum_period)
+            maximum_period = validate_unit_consistency(self.t, maximum_period)
             maximum_period = strip_units(maximum_period)
 
         if maximum_period < minimum_period:
@@ -237,9 +214,9 @@ class BoxLeastSquares(BasePeriodogram):
 
         Parameters
         ----------
-        period : array_like or `~astropy.units.Quantity`
+        period : array-like or Quantity
             The periods where the power should be computed
-        duration : float, array_like, or `~astropy.units.Quantity`
+        duration : float, array-like or Quantity
             The set of durations to test
         objective : {'likelihood', 'snr'}, optional
             The scalar that should be optimized to find the best fit phase,
@@ -301,8 +278,7 @@ class BoxLeastSquares(BasePeriodogram):
                              .format(method, allowed_methods))
 
         # Format and check the input arrays
-        t = np.ascontiguousarray(strip_units(self._trel), dtype=np.float64)
-        t_ref = np.min(t)
+        t = np.ascontiguousarray(strip_units(self.t), dtype=np.float64)
         y = np.ascontiguousarray(strip_units(self.y), dtype=np.float64)
         if self.dy is None:
             ivar = np.ones_like(y)
@@ -324,85 +300,39 @@ class BoxLeastSquares(BasePeriodogram):
 
         # Run the implementation
         results = bls(
-            t - t_ref, y - np.median(y), ivar, period_fmt, duration,
-            oversample, use_likelihood)
+            t, y, ivar, period_fmt, duration, oversample, use_likelihood)
 
-        return self._format_results(t_ref, objective, period, results)
-
-    def _as_relative_time(self, name, times):
-        """
-        Convert the provided times (if absolute) to relative times using the
-        current _tstart value. If the times provided are relative, they are
-        returned without conversion (though we still do some checks).
-        """
-
-        if isinstance(times, TimeDelta):
-            times = times.to('day')
-
-        if self._tstart is None:
-            if isinstance(times, Time):
-                raise TypeError('{} was provided as an absolute time but '
-                                'the BoxLeastSquares class was initialized '
-                                'with relative times.'.format(name))
-        else:
-            if isinstance(times, Time):
-                times = (times - self._tstart).to(u.day)
-            else:
-                raise TypeError('{} was provided as a relative time but '
-                                'the BoxLeastSquares class was initialized '
-                                'with absolute times.'.format(name))
-
-        times = validate_unit_consistency(self._trel, times)
-
-        return times
-
-    def _as_absolute_time_if_needed(self, name, times):
-        """
-        Convert the provided times to absolute times using the current _tstart
-        value, if needed.
-        """
-        if self._tstart is not None:
-            # Some time formats/scales can't represent dates/times too far
-            # off from the present, so we need to mask values offset by
-            # more than 100,000 yr (the periodogram algorithm can return
-            # transit times of e.g 1e300 for some periods).
-            reset = np.abs(times.to_value(u.year)) > 100000
-            times[reset] = 0
-            times = self._tstart + times
-            times[reset] = np.nan
-        return times
+        return self._format_results(objective, period, results)
 
     def model(self, t_model, period, duration, transit_time):
         """Compute the transit model at the given period, duration, and phase
 
         Parameters
         ----------
-        t_model : array_like, `~astropy.units.Quantity`, or `~astropy.time.Time`
+        t_model : array-like or Quantity
             Times at which to compute the model.
-        period : float or `~astropy.units.Quantity`
+        period : float or Quantity
             The period of the transits.
-        duration : float or `~astropy.units.Quantity`
+        duration : float or Quantity
             The duration of the transit.
-        transit_time : float or `~astropy.units.Quantity` or `~astropy.time.Time`
+        transit_time : float or Quantity
             The mid-transit time of a reference transit.
 
         Returns
         -------
-        y_model : array_like or `~astropy.units.Quantity`
+        y_model : array-like or Quantity
             The model evaluated at the times ``t_model`` with units of ``y``.
 
         """
-
         period, duration = self._validate_period_and_duration(period, duration)
-
-        transit_time = self._as_relative_time('transit_time', transit_time)
-        t_model = strip_units(self._as_relative_time('t_model', t_model))
+        transit_time = validate_unit_consistency(self.t, transit_time)
+        t_model = strip_units(validate_unit_consistency(self.t, t_model))
 
         period = float(strip_units(period))
         duration = float(strip_units(duration))
         transit_time = float(strip_units(transit_time))
 
-        t = np.ascontiguousarray(strip_units(self._trel), dtype=np.float64)
+        t = np.ascontiguousarray(strip_units(self.t), dtype=np.float64)
         y = np.ascontiguousarray(strip_units(self.y), dtype=np.float64)
         if self.dy is None:
             ivar = np.ones_like(y)
@@ -431,11 +361,11 @@ class BoxLeastSquares(BasePeriodogram):
 
         Parameters
         ----------
-        period : float or `~astropy.units.Quantity`
+        period : float or Quantity
             The period of the transits.
-        duration : float or `~astropy.units.Quantity`
+        duration : float or Quantity
             The duration of the transit.
-        transit_time : float or `~astropy.units.Quantity` or `~astropy.time.Time`
+        transit_time : float or Quantity
             The mid-transit time of a reference transit.
 
         Returns
@@ -469,15 +399,14 @@ class BoxLeastSquares(BasePeriodogram):
                 baseline.
 
         """
-
         period, duration = self._validate_period_and_duration(period, duration)
-        transit_time = self._as_relative_time('transit_time', transit_time)
+        transit_time = validate_unit_consistency(self.t, transit_time)
 
         period = float(strip_units(period))
         duration = float(strip_units(duration))
         transit_time = float(strip_units(transit_time))
 
-        t = np.ascontiguousarray(strip_units(self._trel), dtype=np.float64)
+        t = np.ascontiguousarray(strip_units(self.t), dtype=np.float64)
         y = np.ascontiguousarray(strip_units(self.y), dtype=np.float64)
         if self.dy is None:
             ivar = np.ones_like(y)
@@ -557,7 +486,7 @@ class BoxLeastSquares(BasePeriodogram):
         if self.dy is None:
             ll_unit = y_unit * y_unit
         return dict(
-            transit_times=self._as_absolute_time_if_needed('transit_times', transit_times * self._t_unit()),
+            transit_times=transit_times * self._t_unit(),
             per_transit_count=counts,
             per_transit_log_likelihood=lls * ll_unit,
             depth=(depth[0] * y_unit, depth[1] * y_unit),
@@ -574,13 +503,13 @@ class BoxLeastSquares(BasePeriodogram):
 
         Parameters
         ----------
-        t_model : array_like or `~astropy.units.Quantity`
+        t_model : array-like or Quantity
             Times where the mask should be evaluated.
-        period : float or `~astropy.units.Quantity`
+        period : float or Quantity
             The period of the transits.
-        duration : float or `~astropy.units.Quantity`
+        duration : float or Quantity
             The duration of the transit.
-        transit_time : float or `~astropy.units.Quantity` or `~astropy.time.Time`
+        transit_time : float or Quantity
             The mid-transit time of a reference transit.
 
         Returns
@@ -590,10 +519,9 @@ class BoxLeastSquares(BasePeriodogram):
             ``False`` indicates and out-of-transit point.
 
         """
-
         period, duration = self._validate_period_and_duration(period, duration)
-        transit_time = self._as_relative_time('transit_time', transit_time)
-        t = strip_units(self._as_relative_time('t', t))
+        transit_time = validate_unit_consistency(self.t, transit_time)
+        t = strip_units(validate_unit_consistency(self.t, t))
 
         period = float(strip_units(period))
         duration = float(strip_units(duration))
@@ -607,16 +535,16 @@ class BoxLeastSquares(BasePeriodogram):
 
         Parameters
         ----------
-        t : array_like, `~astropy.units.Quantity`, `~astropy.time.Time`, or `~astropy.time.TimeDelta`
+        t : array-like or Quantity
             Sequence of observation times.
-        y : array_like or `~astropy.units.Quantity`
+        y : array-like or Quantity
             Sequence of observations associated with times t.
-        dy : float, array_like, or `~astropy.units.Quantity`
+        dy : float, array-like or Quantity
             Error or sequence of observational errors associated with times t.
 
         Returns
         -------
-        t, y, dy : array_like, `~astropy.units.Quantity`, or `~astropy.time.Time`
+        t, y, dy : array-like or Quantity
             The inputs with consistent shapes and units.
 
         Raises
@@ -626,7 +554,6 @@ class BoxLeastSquares(BasePeriodogram):
             converted to the units of y.
 
         """
-
         # Validate shapes of inputs
         if dy is None:
             t, y = np.broadcast_arrays(t, y, subok=True)
@@ -646,12 +573,12 @@ class BoxLeastSquares(BasePeriodogram):
 
         Parameters
         ----------
-        duration : float, array_like, or `~astropy.units.Quantity`
+        duration : float, array-like or Quantity
             The set of durations that will be considered.
 
         Returns
         -------
-        duration : array_like or `~astropy.units.Quantity`
+        duration : array-like or Quantity
             The input reformatted with the correct shape and units.
 
         Raises
@@ -663,21 +590,21 @@ class BoxLeastSquares(BasePeriodogram):
         duration = np.atleast_1d(np.abs(duration))
         if duration.ndim != 1 or duration.size == 0:
             raise ValueError("duration must be 1-dimensional")
-        return validate_unit_consistency(self._trel, duration)
+        return validate_unit_consistency(self.t, duration)
 
     def _validate_period_and_duration(self, period, duration):
         """Private method used to check a set of periods and durations
 
         Parameters
         ----------
-        period : float, array_like, or `~astropy.units.Quantity`
+        period : float, array-like or Quantity
             The set of test periods.
-        duration : float, array_like, or `~astropy.units.Quantity`
+        duration : float, array-like or Quantity
             The set of durations that will be considered.
 
         Returns
         -------
-        period, duration : array_like or `~astropy.units.Quantity`
+        period, duration : array-like or Quantity
             The inputs reformatted with the correct shapes and units.
 
         Raises
@@ -691,7 +618,7 @@ class BoxLeastSquares(BasePeriodogram):
         period = np.atleast_1d(np.abs(period))
         if period.ndim != 1 or period.size == 0:
             raise ValueError("period must be 1-dimensional")
-        period = validate_unit_consistency(self._trel, period)
+        period = validate_unit_consistency(self.t, period)
 
         if not np.min(period) > np.max(duration):
             raise ValueError("The maximum transit duration must be shorter "
@@ -699,29 +626,25 @@ class BoxLeastSquares(BasePeriodogram):
 
         return period, duration
 
-    def _format_results(self, t_ref, objective, period, results):
+    def _format_results(self, objective, period, results):
         """A private method used to wrap and add units to the periodogram
 
         Parameters
         ----------
-        t_ref : float
-            The minimum time in the time series (a reference time).
-        objective : str
+        objective : string
             The name of the objective used in the optimization.
-        period : array_like or `~astropy.units.Quantity`
+        period : array-like or Quantity
             The set of trial periods.
         results : tuple
             The output of one of the periodogram implementations.
 
         """
-        (power, depth, depth_err, duration, transit_time, depth_snr,
+        (power, depth, depth_err, transit_time, duration, depth_snr,
          log_likelihood) = results
-        transit_time += t_ref
 
-        if has_units(self._trel):
-            transit_time = units.Quantity(transit_time, unit=self._trel.unit)
-            transit_time = self._as_absolute_time_if_needed('transit_time', transit_time)
-            duration = units.Quantity(duration, unit=self._trel.unit)
+        if has_units(self.t):
+            transit_time = units.Quantity(transit_time, unit=self.t.unit)
+            duration = units.Quantity(duration, unit=self.t.unit)
 
         if has_units(self.y):
             depth = units.Quantity(depth, unit=self.y.unit)
@@ -741,12 +664,12 @@ class BoxLeastSquares(BasePeriodogram):
                 log_likelihood = units.Quantity(log_likelihood, unit=units.one)
 
         return BoxLeastSquaresResults(
-            objective, period, power, depth, depth_err, duration, transit_time,
+            objective, period, power, depth, depth_err, transit_time, duration,
             depth_snr, log_likelihood)
 
     def _t_unit(self):
-        if has_units(self._trel):
-            return self._trel.unit
+        if has_units(self.t):
+            return self.t.unit
         else:
             return 1
 
@@ -762,12 +685,12 @@ class BoxLeastSquaresResults(dict):
 
     Attributes
     ----------
-    objective : str
+    objective : string
         The scalar used to optimize to find the best fit phase, duration, and
         depth. See :func:`BoxLeastSquares.power` for more information.
-    period : array_like or `~astropy.units.Quantity`
+    period : array-like or Quantity
         The set of test periods.
-    power : array_like or `~astropy.units.Quantity`
+    power : array-like or Quantity
         The periodogram evaluated at the periods in ``period``. If
         ``objective`` is:
 
@@ -777,26 +700,26 @@ class BoxLeastSquaresResults(dict):
           which the depth is measured maximized over phase, depth, and
           duration.
 
-    depth : array_like or `~astropy.units.Quantity`
+    depth : array-like or Quantity
         The estimated depth of the maximum power model at each period.
-    depth_err : array_like or `~astropy.units.Quantity`
+    depth_err : array-like or Quantity
         The 1-sigma uncertainty on ``depth``.
-    duration : array_like or `~astropy.units.Quantity`
+    duration : array-like or Quantity
         The maximum power duration at each period.
-    transit_time : array_like, `~astropy.units.Quantity`, or `~astropy.time.Time`
+    transit_time : array-like or Quantity
         The maximum power phase of the transit in units of time. This
         indicates the mid-transit time and it will always be in the range
         (0, period).
-    depth_snr : array_like or `~astropy.units.Quantity`
+    depth_snr : array-like or Quantity
         The signal-to-noise with which the depth is measured at maximum power.
-    log_likelihood : array_like or `~astropy.units.Quantity`
+    log_likelihood : array-like or Quantity
         The log likelihood of the maximum power model.
 
     """
     def __init__(self, *args):
         super().__init__(zip(
             ("objective", "period", "power", "depth", "depth_err",
-             "duration", "transit_time", "depth_snr", "log_likelihood"),
+             "transit_time", "duration", "depth_snr", "log_likelihood"),
             args
         ))
 
