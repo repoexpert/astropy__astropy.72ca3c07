@@ -157,12 +157,9 @@ def enable():
     Enable Imperial units so they appear in results of
     `~astropy.units.UnitBase.find_equivalent_units` and
     `~astropy.units.UnitBase.compose`.
-
-    This may be used with the ``with`` statement to enable Imperial
-    units only temporarily.
     """
     # Local import to avoid cyclical import
     from .core import add_enabled_units
     # Local import to avoid polluting namespace
     import inspect
-    return add_enabled_units(inspect.getmodule(enable))
+    add_enabled_units(inspect.getmodule(enable))

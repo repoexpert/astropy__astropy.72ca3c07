@@ -6,8 +6,10 @@ Core units classes and functions
 """
 
 
+import contextlib
 import inspect
 import operator
+import re
 import textwrap
 import warnings
 
@@ -26,6 +28,7 @@ __all__ = [
     'UnitBase', 'NamedUnit', 'IrreducibleUnit', 'Unit', 'CompositeUnit',
     'PrefixUnit', 'UnrecognizedUnit', 'def_unit', 'get_current_unit_registry',
     'set_enabled_units', 'add_enabled_units',
+    'set_enabled_units_context', 'add_enabled_units_context',
     'set_enabled_equivalencies', 'add_enabled_equivalencies',
     'dimensionless_unscaled', 'one']
 
@@ -263,48 +266,39 @@ class _UnitRegistry:
         self._equivalencies |= set(equivalencies)
 
 
-class _UnitContext:
-    def __init__(self, init=[], equivalencies=[]):
-        _unit_registries.append(
-            _UnitRegistry(init=init, equivalencies=equivalencies))
-
-    def __enter__(self):
-        pass
-
-    def __exit__(self, type, value, tb):
-        _unit_registries.pop()
-
-
-_unit_registries = [_UnitRegistry()]
+_current_unit_registry = _UnitRegistry()
 
 
 def get_current_unit_registry():
-    return _unit_registries[-1]
+    return _current_unit_registry
 
 
 def set_enabled_units(units):
+    return get_current_unit_registry().set_enabled_units(units)
+set_enabled_units.__doc__ = _UnitRegistry.set_enabled_units.__doc__
+
+
+def add_enabled_units(units):
+    return get_current_unit_registry().add_enabled_units(units)
+add_enabled_units.__doc__ = _UnitRegistry.add_enabled_units.__doc__
+
+
+@contextlib.contextmanager
+def set_enabled_units_context(units):
     """
-    Sets the units enabled in the unit registry.
-
-    These units are searched when using
-    `UnitBase.find_equivalent_units`, for example.
-
-    This may be used either permanently, or as a context manager using
-    the ``with`` statement (see example below).
+    A context manager for temporarily setting the set of units that
+    are searched by methods like `UnitBase.find_equivalent_units`.
 
     Parameters
     ----------
     units : list of sequences, dicts, or modules containing units, or units
-        This is a list of things in which units may be found
-        (sequences, dicts or modules), or units themselves.  The
-        entire set will be "enabled" for searching through by methods
-        like `UnitBase.find_equivalent_units` and `UnitBase.compose`.
+        See `set_enabled_units`.
 
     Examples
     --------
 
     >>> from astropy import units as u
-    >>> with u.set_enabled_units([u.pc]):
+    >>> with u.set_enabled_units_context([u.pc]):
     ...     u.m.find_equivalent_units()
     ...
       Primary name | Unit definition | Aliases
@@ -323,42 +317,34 @@ def set_enabled_units(units):
       m            | irreducible     | meter                 ,
       micron       | 1e-06 m         |                       ,
       pc           | 3.08568e+16 m   | parsec                ,
-      solRad       | 6.957e+08 m     | R_sun, Rsun           ,
+      solRad       | 6.95508e+08 m   | R_sun, Rsun           ,
     ]
     """
-    # get a context with a new registry, using equivalencies of the current one
-    context = _UnitContext(
-        equivalencies=get_current_unit_registry().equivalencies)
-    # in this new current registry, enable the units requested
-    get_current_unit_registry().set_enabled_units(units)
-    return context
+    global _current_unit_registry
+    old_registry = get_current_unit_registry()
+    _current_unit_registry = _UnitRegistry()
+    set_enabled_units(units)
+    yield
+    _current_unit_registry = old_registry
 
 
-def add_enabled_units(units):
+@contextlib.contextmanager
+def add_enabled_units_context(units):
     """
-    Adds to the set of units enabled in the unit registry.
-
-    These units are searched when using
-    `UnitBase.find_equivalent_units`, for example.
-
-    This may be used either permanently, or as a context manager using
-    the ``with`` statement (see example below).
+    A context manager for temporarily adding to the set of units that
+    are searched by methods like `UnitBase.find_equivalent_units`.
 
     Parameters
     ----------
     units : list of sequences, dicts, or modules containing units, or units
-        This is a list of things in which units may be found
-        (sequences, dicts or modules), or units themselves.  The
-        entire set will be added to the "enabled" set for searching
-        through by methods like `UnitBase.find_equivalent_units` and
-        `UnitBase.compose`.
+        See `add_enabled_units`.
 
     Examples
     --------
 
     >>> from astropy import units as u
     >>> from astropy.units import imperial
-    >>> with u.add_enabled_units(imperial):
+    >>> with u.add_enabled_units_context(imperial):
     ...     u.m.find_equivalent_units()
     ...
       Primary name | Unit definition | Aliases
@@ -378,15 +364,17 @@ def add_enabled_units(units):
       mil          | 2.54e-05 m      | thou                  ,
       nmi          | 1852 m          | nauticalmile, NM      ,
       pc           | 3.08568e+16 m   | parsec                ,
-      solRad       | 6.957e+08 m     | R_sun, Rsun           ,
+      solRad       | 6.95508e+08 m   | R_sun, Rsun           ,
       yd           | 0.9144 m        | yard                  ,
     ]
     """
-    # get a context with a new registry, which is a copy of the current one
-    context = _UnitContext(get_current_unit_registry())
-    # in this new current registry, enable the further units requested
-    get_current_unit_registry().add_enabled_units(units)
-    return context
+    global _current_unit_registry
+    old_registry = get_current_unit_registry()
+    _current_unit_registry = _UnitRegistry()
+    add_enabled_units(old_registry.all_units)
+    add_enabled_units(units)
+    yield
+    _current_unit_registry = old_registry
 
 
 def set_enabled_equivalencies(equivalencies):
