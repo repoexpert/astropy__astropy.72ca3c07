@@ -3895,7 +3895,7 @@ def _prepare_outputs_single_model(outputs, format_info):
         if broadcast_shape is not None:
             if not broadcast_shape:
                 # Shape is (), i.e. a scalar should be returned
-                outputs[idx] = output.item()
+                outputs[idx] = np.asscalar(output)
             else:
                 outputs[idx] = output.reshape(broadcast_shape)
 

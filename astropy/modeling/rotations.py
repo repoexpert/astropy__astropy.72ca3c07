@@ -39,7 +39,7 @@ def _create_matrix(angles, axes_order):
     for angle, axis in zip(angles, axes_order):
         if isinstance(angle, u.Quantity):
             angle = angle.value
-        angle = angle.item()
+        angle = np.asscalar(angle)
         matrices.append(rotation_matrix(angle, axis, unit=u.rad))
     result = matrix_product(*matrices[::-1])
     return result
