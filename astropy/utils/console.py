@@ -10,7 +10,6 @@ import re
 import math
 import multiprocessing
 import os
-import struct
 import sys
 import threading
 import time
@@ -32,8 +31,7 @@ from .decorators import classproperty
 
 __all__ = [
     'isatty', 'color_print', 'human_time', 'human_file_size',
-    'ProgressBar', 'Spinner', 'print_code_line', 'ProgressBarOrSpinner',
-    'terminal_size']
+    'ProgressBar', 'Spinner', 'print_code_line', 'ProgressBarOrSpinner']
 
 _DEFAULT_ENCODING = 'utf-8'
 
@@ -150,47 +148,6 @@ def isatty(file):
         return isinstance(file.stream, PyreadlineConsole)
 
     return False
-
-
-def terminal_size(file=None):
-    """
-    Returns a tuple (height, width) containing the height and width of
-    the terminal.
-
-    This function will look for the width in height in multiple areas
-    before falling back on the width and height in astropy's
-    configuration.
-    """
-
-    if file is None:
-        file = _get_stdout()
-
-    try:
-        s = struct.pack("HHHH", 0, 0, 0, 0)
-        x = fcntl.ioctl(file, termios.TIOCGWINSZ, s)
-        (lines, width, xpixels, ypixels) = struct.unpack("HHHH", x)
-        if lines > 12:
-            lines -= 6
-        if width > 10:
-            width -= 1
-        if lines <= 0 or width <= 0:
-            raise Exception('unable to get terminal size')
-        return (lines, width)
-    except Exception:
-        try:
-            # see if POSIX standard variables will work
-            return (int(os.environ.get('LINES')),
-                    int(os.environ.get('COLUMNS')))
-        except TypeError:
-            # fall back on configuration variables, or if not
-            # set, (25, 80)
-            lines = conf.max_lines
-            width = conf.max_width
-            if lines is None:
-                lines = 25
-            if width is None:
-                width = 80
-            return lines, width
 
 
 def _color_text(text, color):
@@ -542,7 +499,18 @@ class ProgressBar:
         self.update(0)
 
     def _handle_resize(self, signum=None, frame=None):
-        terminal_width = terminal_size(self._file)[1]
+        if self._should_handle_resize:
+            # Don't import numpy at module level since it may not be
+            # available in all contexts that this module is imported
+            import numpy as np
+            data = fcntl.ioctl(self._file, termios.TIOCGWINSZ, '\0' * 8)
+            arr = np.fromstring(data, dtype=np.int16)
+            terminal_width = arr[1]
+        else:
+            try:
+                terminal_width = int(os.environ.get('COLUMNS'))
+            except (TypeError, ValueError):
+                terminal_width = 78
         self._bar_length = terminal_width - 37
 
     def __enter__(self):

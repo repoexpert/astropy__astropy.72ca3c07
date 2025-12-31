@@ -1573,15 +1573,14 @@ class Table:
                show_unit=None, show_dtype=False, align=None):
         """Print a formatted string representation of the table.
 
-        If no value of ``max_lines`` is supplied then the height of the
-        screen terminal is used to set ``max_lines``.  If the terminal
-        height cannot be determined then the default is taken from the
-        configuration item ``astropy.conf.max_lines``.  If a negative
-        value of ``max_lines`` is supplied then there is no line limit
-        applied.
+        If no value of `max_lines` is supplied then the height of the
+        screen terminal is used to set `max_lines`.  If the terminal height
+        cannot be determined then the default is taken from the configuration
+        item `astropy.table.conf.max_lines`.  If a negative value of
+        `max_lines` is supplied then there is no line limit applied.
 
         The same applies for max_width except the configuration item is
-        ``astropy.conf.max_width``.
+        `astropy.table.conf.max_width`.
 
         """
         lines, outs = self.formatter._pformat_table(self, max_lines, max_width,
@@ -1770,15 +1769,14 @@ class Table:
         """Return a list of lines for the formatted string representation of
         the table.
 
-        If no value of ``max_lines`` is supplied then the height of the
-        screen terminal is used to set ``max_lines``.  If the terminal
-        height cannot be determined then the default is taken from the
-        configuration item ``astropy.conf.max_lines``.  If a negative
-        value of ``max_lines`` is supplied then there is no line limit
-        applied.
+        If no value of `max_lines` is supplied then the height of the
+        screen terminal is used to set `max_lines`.  If the terminal height
+        cannot be determined then the default is taken from the configuration
+        item `astropy.table.conf.max_lines`.  If a negative value of
+        `max_lines` is supplied then there is no line limit applied.
 
-        The same applies for ``max_width`` except the configuration item  is
-        ``astropy.conf.max_width``.
+        The same applies for `max_width` except the configuration item  is
+        `astropy.table.conf.max_width`.
 
         """
 

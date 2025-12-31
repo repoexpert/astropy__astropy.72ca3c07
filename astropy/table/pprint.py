@@ -8,7 +8,7 @@ import fnmatch
 import numpy as np
 
 from astropy import log
-from astropy.utils.console import Getch, color_print, terminal_size, conf
+from astropy.utils.console import Getch, color_print, conf
 from astropy.utils.data_info import dtype_info_name
 
 __all__ = []
@@ -196,7 +196,21 @@ class TableFormatter:
             max_width = conf.max_width
 
         if max_lines is None or max_width is None:
-            lines, width = terminal_size()
+            try:  # Will likely fail on Windows
+                import termios
+                import fcntl
+                import struct
+                s = struct.pack("HHHH", 0, 0, 0, 0)
+                fd_stdout = sys.stdout.fileno()
+                x = fcntl.ioctl(fd_stdout, termios.TIOCGWINSZ, s)
+                (lines, width, xpixels, ypixels) = struct.unpack("HHHH", x)
+                if lines > 12:
+                    lines -= 6
+                if width > 10:
+                    width -= 1
+            except Exception:
+                from . import conf
+                lines, width = conf.max_lines, conf.max_width
 
         if max_lines is None:
             max_lines = lines
