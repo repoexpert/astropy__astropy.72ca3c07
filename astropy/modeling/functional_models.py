@@ -37,11 +37,11 @@ class Gaussian1D(Fittable1DModel):
     Parameters
     ----------
     amplitude : float
-        Amplitude of the Gaussian.
+        Amplitude of the gaussian.
     mean : float
-        Mean of the Gaussian.
+        Mean of the gaussian.
     stddev : float
-        Standard deviation of the Gaussian.
+        Standard deviation of the gaussian.
 
     Notes
     -----
@@ -159,14 +159,14 @@ class Gaussian1D(Fittable1DModel):
     @staticmethod
     def evaluate(x, amplitude, mean, stddev):
         """
-        Gaussian1D model function.
+        Model function Gauss1D
         """
         return amplitude * np.exp(- 0.5 * (x - mean) ** 2 / stddev ** 2)
 
     @staticmethod
     def fit_deriv(x, amplitude, mean, stddev):
         """
-        Gaussian1D model function derivatives.
+        Model function derivatives Gauss1D
         """
 
         d_amplitude = np.exp(-0.5 / stddev ** 2 * (x - mean) ** 2)
@@ -193,27 +193,22 @@ class Gaussian2D(Fittable2DModel):
     Parameters
     ----------
     amplitude : float
-        Amplitude of the Gaussian.
+        Amplitude of the gaussian.
     x_mean : float
-        Mean of the Gaussian in x.
+        Mean of the gaussian in x.
     y_mean : float
-        Mean of the Gaussian in y.
-    x_stddev : float or None
-        Standard deviation of the Gaussian in x before rotating by theta. Must
-        be None if a covariance matrix (``cov_matrix``) is provided. If no
-        ``cov_matrix`` is given, ``None`` means the default value (1).
-    y_stddev : float or None
-        Standard deviation of the Gaussian in y before rotating by theta. Must
-        be None if a covariance matrix (``cov_matrix``) is provided. If no
-        ``cov_matrix`` is given, ``None`` means the default value (1).
-    theta : float, optional
-        Rotation angle in radians. The rotation angle increases
-        counterclockwise.  Must be None if a covariance matrix (``cov_matrix``)
-        is provided. If no ``cov_matrix`` is given, ``None`` means the default
-        value (0).
-    cov_matrix : ndarray, optional
-        A 2x2 covariance matrix. If specified, overrides the ``x_stddev``,
-        ``y_stddev``, and ``theta`` defaults.
+        Mean of the gaussian in y.
+    x_stddev : float
+        Standard deviation of the gaussian in x
+        Either x_fwhm or x_stddev must be specified.
+    y_stddev : float
+        Standard deviation of the gaussian in y
+        Either y_fwhm or y_stddev must be specified.
+    theta : float
+        Rotation angle in radians. Note: increases clockwise.
+    cov_matrix : ndarray
+        A 2x2 covariance matrix. If specified, overrides stddev, fwhm, and
+        theta specification.
 
     Notes
     -----
@@ -227,14 +222,14 @@ class Gaussian2D(Fittable2DModel):
     Using the following definitions:
 
         .. math::
-            a = \left(\frac{\cos^{2}{\left (\theta \right )}}{2 \sigma_{x}^{2}} +
-            \frac{\sin^{2}{\left (\theta \right )}}{2 \sigma_{y}^{2}}\right)
+            a = \left(- \frac{\sin^{2}{\left (\theta \right )}}{2 \sigma_{y}^{2}} -
+            \frac{\cos^{2}{\left (\theta \right )}}{2 \sigma_{x}^{2}}\right)
 
-            b = \left(\frac{\sin{\left (2 \theta \right )}}{2 \sigma_{x}^{2}} -
-            \frac{\sin{\left (2 \theta \right )}}{2 \sigma_{y}^{2}}\right)
+            b = \left(\frac{\sin{\left (2 \theta \right )}}{2 \sigma_{y}^{2}} -
+            \frac{\sin{\left (2 \theta \right )}}{2 \sigma_{x}^{2}}\right)
 
-            c = \left(\frac{\sin^{2}{\left (\theta \right )}}{2 \sigma_{x}^{2}} +
-            \frac{\cos^{2}{\left (\theta \right )}}{2 \sigma_{y}^{2}}\right)
+            c = \left(\frac{\cos^{2}{\left (\theta \right )}}{2 \sigma_{y}^{2}} +
+            \frac{\sin^{2}{\left (\theta \right )}}{2 \sigma_{x}^{2}}\right)
 
     If using a ``cov_matrix``, the model is of the form:
         .. math::
@@ -361,65 +356,54 @@ class Gaussian2D(Fittable2DModel):
     def evaluate(x, y, amplitude, x_mean, y_mean, x_stddev, y_stddev, theta):
         """Two dimensional Gaussian function"""
 
-        cost2 = np.cos(theta) ** 2
-        sint2 = np.sin(theta) ** 2
-        sin2t = np.sin(2. * theta)
-        xstd2 = x_stddev ** 2
-        ystd2 = y_stddev ** 2
-        xdiff = x - x_mean
-        ydiff = y - y_mean
-        a = 0.5 * ((cost2 / xstd2) + (sint2 / ystd2))
-        b = 0.5 * ((sin2t / xstd2) - (sin2t / ystd2))
-        c = 0.5 * ((sint2 / xstd2) + (cost2 / ystd2))
-        return amplitude * np.exp(-((a * xdiff ** 2) + (b * xdiff * ydiff) +
-                                    (c * ydiff ** 2)))
+        a = 0.5 * ((np.cos(theta) / x_stddev) ** 2 +
+                         (np.sin(theta) / y_stddev) ** 2)
+        b = 0.5 * (np.cos(theta) * np.sin(theta) *
+                         (1. / x_stddev ** 2 - 1. / y_stddev ** 2))
+        c = 0.5 * ((np.sin(theta) / x_stddev) ** 2 +
+                         (np.cos(theta) / y_stddev) ** 2)
+
+        return amplitude * np.exp(-(a * (x - x_mean) ** 2 +
+                                    b * (x - x_mean) * (y - y_mean) +
+                                    c * (y - y_mean) ** 2))
 
     @staticmethod
     def fit_deriv(x, y, amplitude, x_mean, y_mean, x_stddev, y_stddev, theta):
         """Two dimensional Gaussian function derivative with respect to parameters"""
 
-        cost = np.cos(theta)
-        sint = np.sin(theta)
-        cost2 = np.cos(theta) ** 2
-        sint2 = np.sin(theta) ** 2
-        cos2t = np.cos(2. * theta)
-        sin2t = np.sin(2. * theta)
-        xstd2 = x_stddev ** 2
-        ystd2 = y_stddev ** 2
-        xstd3 = x_stddev ** 3
-        ystd3 = y_stddev ** 3
-        xdiff = x - x_mean
-        ydiff = y - y_mean
-        xdiff2 = xdiff ** 2
-        ydiff2 = ydiff ** 2
-        a = 0.5 * ((cost2 / xstd2) + (sint2 / ystd2))
-        b = 0.5 * ((sin2t / xstd2) - (sin2t / ystd2))
-        c = 0.5 * ((sint2 / xstd2) + (cost2 / ystd2))
-        g = amplitude * np.exp(-((a * xdiff2) + (b * xdiff * ydiff) +
-                                 (c * ydiff2)))
-        da_dtheta = (sint * cost * ((1. / ystd2) - (1. / xstd2)))
-        da_dx_stddev = -cost2 / xstd3
-        da_dy_stddev = -sint2 / ystd3
-        db_dtheta = (cos2t / xstd2) - (cos2t / ystd2)
-        db_dx_stddev = -sin2t / xstd3
-        db_dy_stddev = sin2t / ystd3
-        dc_dtheta = -da_dtheta
-        dc_dx_stddev = -sint2 / xstd3
-        dc_dy_stddev = -cost2 / ystd3
-        dg_dA = g / amplitude
-        dg_dx_mean = g * ((2. * a * xdiff) + (b * ydiff))
-        dg_dy_mean = g * ((b * xdiff) + (2. * c * ydiff))
-        dg_dx_stddev = g * (-(da_dx_stddev * xdiff2 +
-                              db_dx_stddev * xdiff * ydiff +
-                              dc_dx_stddev * ydiff2))
-        dg_dy_stddev = g * (-(da_dy_stddev * xdiff2 +
-                              db_dy_stddev * xdiff * ydiff +
-                              dc_dy_stddev * ydiff2))
-        dg_dtheta = g * (-(da_dtheta * xdiff2 +
-                           db_dtheta * xdiff * ydiff +
-                           dc_dtheta * ydiff2))
-        return [dg_dA, dg_dx_mean, dg_dy_mean, dg_dx_stddev, dg_dy_stddev,
-                dg_dtheta]
+        # Helper quantities
+        a = 0.5 * ((np.cos(theta) / x_stddev) ** 2 +
+                         (np.sin(theta) / y_stddev) ** 2)
+        b = 0.5 * (np.cos(theta) * np.sin(theta) *
+                         (1. / x_stddev ** 2 - 1. / y_stddev ** 2))
+        c = 0.5 * ((np.sin(theta) / x_stddev) ** 2 +
+                         (np.cos(theta) / y_stddev) ** 2)
+
+        da_dtheta = np.sin(theta) * np.cos(theta) * (1/y_stddev**2 - 1/x_stddev**2)
+        da_dx_stddev = -np.cos(theta)**2/x_stddev**3
+        da_dy_stddev = -np.sin(theta)**2/y_stddev**3
+        db_dtheta = 0.5*np.cos(2*theta) * (1/x_stddev**2 - 1/y_stddev**2)
+        db_dx_stddev = -np.cos(theta)*np.sin(theta)/x_stddev**3
+        db_dy_stddev = np.cos(theta)*np.sin(theta)/y_stddev**3
+        dc_dtheta = np.cos(theta)*np.sin(theta)*(1/x_stddev**2 - 1/y_stddev**2)
+        dc_dx_stddev = -np.sin(theta)**2/x_stddev**3
+        dc_dy_stddev = -np.cos(theta)**2/y_stddev**3
+
+        d_A = np.exp(- a * (x - x_mean) ** 2
+                     - b * (x - x_mean) * (y - y_mean)
+                     - c * (y - y_mean) ** 2)
+        d_theta = amplitude * (-(x - x_mean) ** 2 * da_dtheta - (x - x_mean) *
+                               (y - y_mean) * db_dtheta - (y - y_mean) ** 2 * dc_dtheta) * d_A
+
+        d_x_stddev = amplitude * (-(x - x_mean) ** 2 *da_dx_stddev -
+                                  (x - x_mean) * (y - y_mean) * db_dx_stddev
+                                  - (y - y_mean) ** 2 * dc_dx_stddev) * d_A
+        d_y_stddev = amplitude * (-(x - x_mean) ** 2 *da_dy_stddev -
+                                  (x - x_mean) * (y - y_mean) * db_dy_stddev
+                                  - (y - y_mean) ** 2 * dc_dy_stddev) * d_A
+        d_y_mean = amplitude * (+(x - x_mean) * b + 2 * (y - y_mean) * c) * d_A
+        d_x_mean = amplitude * ((y - y_mean) * b + 2 * (x - x_mean) * a) * d_A
+        return [d_A, d_x_mean, d_y_mean, d_x_stddev, d_y_stddev, d_theta]
 
     @property
     def input_units(self):
@@ -1612,8 +1596,9 @@ class Box1D(Fittable1DModel):
     def evaluate(x, amplitude, x_0, width):
         """One dimensional Box model function"""
 
-        inside = np.logical_and(x >= x_0 - width / 2., x <= x_0 + width / 2.)
-        return np.select([inside], [amplitude], 0)
+        return np.select([np.logical_and(x >= x_0 - width / 2.,
+                                         x <= x_0 + width / 2.)],
+                                        [amplitude], 0)
 
     @property
     def bounding_box(self):
@@ -1692,10 +1677,8 @@ class Box2D(Fittable2DModel):
     def evaluate(x, y, amplitude, x_0, y_0, x_width, y_width):
         """Two dimensional Box model function"""
 
-        x_range = np.logical_and(x >= x_0 - x_width / 2.,
-                                 x <= x_0 + x_width / 2.)
-        y_range = np.logical_and(y >= y_0 - y_width / 2.,
-                                 y <= y_0 + y_width / 2.)
+        x_range = np.logical_and(x >= x_0 - x_width / 2., x <= x_0 + x_width / 2.)
+        y_range = np.logical_and(y >= y_0 - y_width / 2., y <= y_0 + y_width / 2.)
 
         result = np.select([np.logical_and(x_range, y_range)], [amplitude], 0)
 
