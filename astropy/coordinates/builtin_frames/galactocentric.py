@@ -487,9 +487,8 @@ class Galactocentric(BaseCoordinateFrame):
             galactocentric_frame_defaults.references.copy()
 
         for k in default_params:
-            if k in kwargs:
-                # If a frame attribute is set by the user, remove its reference
-                self.frame_attribute_references.pop(k, None)
+            # If a frame attribute is set by the user, remove its reference
+            self.frame_attribute_references.pop(k, None)
 
             # Keep the frame attribute if it is set by the user, otherwise use
             # the default value
