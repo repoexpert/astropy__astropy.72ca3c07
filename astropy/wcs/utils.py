@@ -48,7 +48,7 @@ def add_stokes_axis_to_wcs(wcs, add_before_ind):
 def _wcs_to_celestial_frame_builtin(wcs):
 
     # Import astropy.coordinates here to avoid circular imports
-    from astropy.coordinates import (FK4, FK4NoETerms, FK5, ICRS, ITRS,
+    from astropy.coordinates import (FK4, FK4NoETerms, FK5, ICRS,
                                      Galactic, SphericalRepresentation)
 
     # Import astropy.time here otherwise setup.py fails before extensions are compiled
@@ -107,7 +107,7 @@ def _wcs_to_celestial_frame_builtin(wcs):
 def _celestial_frame_to_wcs_builtin(frame, projection='TAN'):
 
     # Import astropy.coordinates here to avoid circular imports
-    from astropy.coordinates import BaseRADecFrame, FK4, FK4NoETerms, FK5, ICRS, ITRS, Galactic
+    from astropy.coordinates import BaseRADecFrame, FK4, FK4NoETerms, FK5, ICRS, Galactic
 
     # Create a 2-dimensional WCS
     wcs = WCS(naxis=2)
@@ -132,11 +132,6 @@ def _celestial_frame_to_wcs_builtin(frame, projection='TAN'):
     elif isinstance(frame, Galactic):
         xcoord = 'GLON'
         ycoord = 'GLAT'
-    elif isinstance(frame, ITRS):
-        xcoord = 'TLON'
-        ycoord = 'TLAT'
-        wcs.wcs.radesys = 'ITRS'
-        wcs.wcs.dateobs = frame.obstime.utc.isot
     else:
         return None
 
