@@ -113,7 +113,7 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
 
     Parameters
     ----------
-    array : `~astropy.nddata.NDData` or `numpy.ndarray` or array_like
+    array : `numpy.ndarray` or `~astropy.nddata.NDData`
         The array to convolve. This should be a 1, 2, or 3-dimensional array
         or a list or a set of nested lists representing a 1, 2, or
         3-dimensional array.  If an `~astropy.nddata.NDData`, the ``mask`` of
@@ -140,7 +140,7 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
         Whether to normalize the kernel to have a sum of one.
     nan_treatment : {'interpolate', 'fill'}
         interpolate will result in renormalization of the kernel at each
-        position ignoring (pixels that are NaN in the image) in both the image
+        position ignoring (pixels that are NaN in a image) in both the image
         and the kernel.
         'fill' will replace the NaN pixels with a fixed numerical value (default
         zero, see ``fill_value``) prior to convolution
@@ -202,15 +202,39 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
     # have exactly the desired type, we just alias to array_internal
     # Convert kernel to ndarray if not already
 
-    # Copy or alias array to array_internal
-    array_internal = _copy_input_if_needed(passed_array, dtype=float, order='C',
-                                           nan_treatment=nan_treatment, mask=mask,
-                                           fill_value=np.nan)
-    array_dtype = getattr(passed_array, 'dtype', array_internal.dtype)
-    # Copy or alias kernel to kernel_internal
-    kernel_internal = _copy_input_if_needed(passed_kernel, dtype=float, order='C',
-                                            nan_treatment=None, mask=None,
-                                            fill_value=fill_value)
+    # Check that the arguments are lists or Numpy arrays
+
+    if isinstance(array, list):
+        array_internal = np.array(array, dtype=float)
+        array_dtype = array_internal.dtype
+    elif isinstance(array, np.ndarray):
+        # Note this won't copy if it doesn't have to -- which is okay
+        # because none of what follows modifies array_internal.
+        array_dtype = array.dtype
+        array_internal = array.astype(float, copy=False)
+    else:
+        raise TypeError("array should be a list or a Numpy array")
+
+    if isinstance(kernel, list):
+        kernel_internal = np.array(kernel, dtype=float)
+    elif isinstance(kernel, np.ndarray):
+        # This won't copy if it doesn't have to
+        kernel_internal = kernel.astype(float, copy=False)
+    elif isinstance(kernel, Kernel):
+        # This must occur before the main alias/copy of ``passed_kernel`` to
+        # ``kernel_internal`` as it is used for filling masked kernels.
+        if isinstance(passed_array, Kernel):
+            warnings.warn("Both array and kernel are Kernel instances, hardwiring "
+                          "the following parameters: boundary='fill', fill_value=0,"
+                          " normalize_Kernel=True, nan_treatment='interpolate'",
+                          AstropyUserWarning)
+            boundary = 'fill'
+            fill_value = 0
+            normalize_kernel = True
+            nan_treatment = 'interpolate'
+        kernel_internal = kernel.array
+    else:
+        raise TypeError("kernel should be a list or a Numpy array")
 
     # Make sure kernel has all odd axes
     if has_even_axis(kernel_internal):
