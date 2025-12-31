@@ -151,7 +151,7 @@ class AsymmetricPercentileInterval(BaseInterval):
 
     def get_limits(self, values):
         # Make sure values is a Numpy array
-        values = np.asarray(values).ravel()
+        values = np.asarray(values)
 
         # If needed, limit the number of samples. We sample with replacement
         # since this is much faster.
@@ -162,8 +162,8 @@ class AsymmetricPercentileInterval(BaseInterval):
         values = values[np.isfinite(values)]
 
         # Determine values at percentiles
-        vmin, vmax = np.percentile(values, (self.lower_percentile,
-                                            self.upper_percentile))
+        vmin = np.percentile(values, self.lower_percentile)
+        vmax = np.percentile(values, self.upper_percentile)
 
         return vmin, vmax
 
