@@ -493,7 +493,7 @@ def deprecated_renamed_argument(old_name, new_name, since,
                             message += f'Use argument "{new_name[i]}" instead.'
                         elif alternative:
                             message += f'\n        Use {alternative} instead.'
-                        warnings.warn(message, warning_type, stacklevel=2)
+                        warnings.warn(message, warning_type)
 
                     # Check if the newkeyword was given as well.
                     newarg_in_args = (position[i] is not None and
