@@ -18,7 +18,7 @@ from astropy.utils import data
 from astropy.utils.decorators import format_doc
 from astropy.utils.exceptions import AstropyUserWarning
 
-from .angles import Angle, Longitude, Latitude
+from .angles import Longitude, Latitude
 from .representation import (BaseRepresentation, CartesianRepresentation,
                              CartesianDifferential)
 from .matrix_utilities import matrix_transpose
@@ -293,8 +293,7 @@ class EarthLocation(u.Quantity):
         ``gd2gc`` is used.  See https://github.com/liberfa/erfa
         """
         ellipsoid = _check_ellipsoid(ellipsoid, default=cls._ellipsoid)
-        # As wrapping fails on readonly input, we do so manually
-        lon = Angle(lon, u.degree, copy=False).wrap_at(180 * u.degree)
+        lon = Longitude(lon, u.degree, wrap_angle=180*u.degree, copy=False)
         lat = Latitude(lat, u.degree, copy=False)
         # don't convert to m by default, so we can use the height unit below.
         if not isinstance(height, u.Quantity):
