@@ -769,7 +769,7 @@ class Table:
                     data = data[np.newaxis, :]
                 n_cols = data.shape[1]
 
-        elif isinstance(data, Mapping):
+        elif isinstance(data, dict):
             init_func = self._init_from_dict
             default_names = list(data)
             n_cols = len(default_names)
