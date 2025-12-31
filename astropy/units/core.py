@@ -1848,31 +1848,28 @@ class _UnitMetaClass(type):
 
             try:
                 return f.parse(s)
-            except Exception as e:
-                if parse_strict == 'silent':
-                    pass
+            except ValueError as e:
+                # Deliberately not issubclass here. Subclasses
+                # should use their name.
+                if f is not unit_format.Generic:
+                    format_clause = f.name + ' '
                 else:
-                    # Deliberately not issubclass here. Subclasses
-                    # should use their name.
-                    if f is not unit_format.Generic:
-                        format_clause = f.name + ' '
-                    else:
-                        format_clause = ''
-                    msg = ("'{}' did not parse as {}unit: {} "
-                           "If this is meant to be a custom unit, "
-                           "define it with 'u.def_unit'. To have it "
-                           "recognized inside a file reader or other code, "
-                           "enable it with 'u.add_enabled_units'. "
-                           "For details, see "
-                           "https://docs.astropy.org/en/latest/units/combining_and_defining.html"
-                           .format(s, format_clause, str(e)))
-                    if parse_strict == 'raise':
-                        raise ValueError(msg)
-                    elif parse_strict == 'warn':
-                        warnings.warn(msg, UnitsWarning)
-                    else:
-                        raise ValueError("'parse_strict' must be 'warn', "
-                                         "'raise' or 'silent'")
+                    format_clause = ''
+                msg = ("'{}' did not parse as {}unit: {} "
+                       "If this is meant to be a custom unit, "
+                       "define it with 'u.def_unit'. To have it "
+                       "recognized inside a file reader or other code, "
+                       "enable it with 'u.add_enabled_units'. "
+                       "For details, see "
+                       "https://docs.astropy.org/en/latest/units/combining_and_defining.html"
+                       .format(s, format_clause, str(e)))
+                if parse_strict == 'raise':
+                    raise ValueError(msg)
+                elif parse_strict == 'warn':
+                    warnings.warn(msg, UnitsWarning)
+                elif parse_strict != 'silent':
+                    raise ValueError("'parse_strict' must be 'warn', "
+                                     "'raise' or 'silent'")
                 return UnrecognizedUnit(s)
 
         elif isinstance(s, (int, float, np.floating, np.integer)):
