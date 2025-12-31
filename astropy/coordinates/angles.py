@@ -552,8 +552,7 @@ class Latitude(Angle):
             invalid_angles = (np.any(angles.value < lower) or
                               np.any(angles.value > upper))
         if invalid_angles:
-            raise ValueError('Latitude angle(s) must be within -90 deg <= angle <= 90 deg, '
-                             'got {}'.format(angles.to(u.degree)))
+            raise ValueError('Latitude angle(s) must be within -90 deg <= angle <= 90 deg')
 
     def __setitem__(self, item, value):
         # Forbid assigning a Long to a Lat.
