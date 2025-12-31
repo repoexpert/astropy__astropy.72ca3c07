@@ -39,8 +39,6 @@ def_unit(['mil', 'thou'], 0.001 * inch, namespace=_ns,
          doc="Thousandth of an inch")
 def_unit(['nmi', 'nauticalmile', 'NM'], 1852 * si.m, namespace=_ns,
          doc="Nautical mile")
-def_unit(['fur', 'furlong'], 660 * ft, namespace=_ns,
-         doc="Furlong")
 
 
 ###########################################################################

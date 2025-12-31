@@ -368,7 +368,6 @@ def add_enabled_units(units):
       cm           | 0.01 m          | centimeter            ,
       earthRad     | 6.3781e+06 m    | R_earth, Rearth       ,
       ft           | 0.3048 m        | foot                  ,
-      fur          | 201.168 m       | furlong               ,
       inch         | 0.0254 m        |                       ,
       jupiterRad   | 7.1492e+07 m    | R_jup, Rjup, R_jupiter, Rjupiter ,
       lyr          | 9.46073e+15 m   | lightyear             ,
