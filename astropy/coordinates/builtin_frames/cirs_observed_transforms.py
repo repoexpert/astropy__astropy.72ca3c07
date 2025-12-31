@@ -10,7 +10,7 @@ import erfa
 
 from astropy import units as u
 from astropy.coordinates.baseframe import frame_transform_graph
-from astropy.coordinates.transformations import FunctionTransformWithFiniteDifference
+from astropy.coordinates.transformations import FunctionTransformWithFiniteDifference, FunctionTransform
 from astropy.coordinates.representation import (SphericalRepresentation,
                                                 UnitSphericalRepresentation)
 
@@ -27,21 +27,18 @@ def cirs_to_altaz(cirs_coo, altaz_frame):
         cirs_coo = cirs_coo.transform_to(CIRS(obstime=altaz_frame.obstime,
                                               location=altaz_frame.location))
 
-    # if the data are UnitSphericalRepresentation, we can skip the distance calculations
-    is_unitspherical = (isinstance(cirs_coo.data, UnitSphericalRepresentation) or
-                        cirs_coo.cartesian.x.unit == u.one)
-
     # We used to do "astrometric" corrections here, but these are no longer necesssary
     # CIRS has proper topocentric behaviour
     usrepr = cirs_coo.represent_as(UnitSphericalRepresentation)
-    cirs_ra = usrepr.lon.to_value(u.radian)
-    cirs_dec = usrepr.lat.to_value(u.radian)
+    cirs_ra = usrepr.lon.to(u.radian).value
+    cirs_dec = usrepr.lat.to(u.radian).value
 
     # first set up the astrometry context for CIRS<->AltAz
     astrom = erfa_astrom.get().apio(altaz_frame)
-    az, zen, _, _, _ = erfa.atioq(cirs_ra, cirs_dec, astrom)
+    az, zen, ha, obs_dec, obs_ra = erfa.atioq(cirs_ra, cirs_dec, astrom)
 
-    if is_unitspherical:
+    dat = cirs_coo.data
+    if dat.get_name() == 'unitspherical'  or dat.to_cartesian().x.unit == u.one:
         rep = UnitSphericalRepresentation(lat=u.Quantity(PIOVER2 - zen, u.radian, copy=False),
                                           lon=u.Quantity(az, u.radian, copy=False),
                                           copy=False)
@@ -64,22 +61,36 @@ def altaz_to_cirs(altaz_coo, cirs_frame):
     astrom = erfa_astrom.get().apio(altaz_coo)
 
     # the 'A' indicates zen/az inputs
-    cirs_ra, cirs_dec = erfa.atoiq('A', az, zen, astrom) << u.radian
-    if isinstance(altaz_coo.data, UnitSphericalRepresentation) or altaz_coo.cartesian.x.unit == u.one:
+    cirs_ra, cirs_dec = erfa.atoiq('A', az, zen, astrom) * u.radian
+    if isinstance(altaz_coo.data, UnitSphericalRepresentation):
         distance = None
     else:
-        distance = altaz_coo.distance
+        locitrs = altaz_coo.location.get_itrs(altaz_coo.obstime)
 
-    cirs_at_aa_time = CIRS(ra=cirs_ra, dec=cirs_dec, distance=distance,
-                           obstime=altaz_coo.obstime,
-                           location=altaz_coo.location)
+        # To compute the distance in a way that is reversible with cirs_to_altaz
+        # we use basic trigonometry.  The altaz_coo's distance ("d") is one leg
+        # of a triangle, and the earth center -> EarthLocation distance ("r")
+        # is a neighboring leg.  We can also easily get the angle between the
+        # earth center->target (calculated above by apio13), and
+        # earth center->EarthLocation vectors.  This is a Side-Side-Angle
+        # situation, and the formula below is the trig formula to solve for
+        # the remaining side
 
-    # this final transform may be a no-op if the obstimes and locations are the same
-    return cirs_at_aa_time.transform_to(cirs_frame)
+        ucirs = cirs_frame.realize_frame(UnitSphericalRepresentation(lon=cirs_ra, lat=cirs_dec))
+        delta = ucirs.separation(locitrs)
+        r = locitrs.spherical.distance
+        d = altaz_coo.distance
+
+        sindoverd = np.sin(delta) / d
+        distance = np.sin(delta + np.arcsin(r*sindoverd))/sindoverd
+
+    #the final transform may be a no-op if the obstimes are the same
+    return CIRS(ra=cirs_ra, dec=cirs_dec, distance=distance,
+                obstime=altaz_coo.obstime).transform_to(cirs_frame)
 
 
-@frame_transform_graph.transform(FunctionTransformWithFiniteDifference, AltAz, AltAz)
+@frame_transform_graph.transform(FunctionTransform, AltAz, AltAz)
 def altaz_to_altaz(from_coo, to_frame):
     # for now we just implement this through CIRS to make sure we get everything
     # covered
-    return from_coo.transform_to(CIRS(obstime=from_coo.obstime)).transform_to(to_frame)
+    return from_coo.transform_to(CIRS()).transform_to(to_frame)
