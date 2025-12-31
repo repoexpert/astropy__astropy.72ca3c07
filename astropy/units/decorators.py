@@ -115,12 +115,6 @@ class QuantityInput:
         Where an equivalency is specified in the decorator, the function will be
         executed with that equivalency in force.
 
-        Notes
-        -----
-
-        The checking of arguments inside variable arguments to a function is not
-        supported (i.e. \*arg or \**kwargs).
-
         Examples
         --------
 
@@ -182,11 +176,6 @@ class QuantityInput:
 
             # Iterate through the parameters of the original signature
             for param in wrapped_signature.parameters.values():
-                # We do not support variable arguments (*args, **kwargs)
-                if param.kind in (inspect.Parameter.VAR_KEYWORD,
-                                  inspect.Parameter.VAR_POSITIONAL):
-                    continue
-
                 # Catch the (never triggered) case where bind relied on a default value.
                 if (param.name not in bound_args.arguments
                         and param.default is not param.empty):
@@ -195,18 +184,15 @@ class QuantityInput:
                 # Get the value of this parameter (argument to new function)
                 arg = bound_args.arguments[param.name]
 
-                # Get target unit or physical type, either from decorator kwargs
-                #   or annotations
+                # Get target unit, either from decotrator kwargs or annotations
                 if param.name in self.decorator_kwargs:
-                    targets = self.decorator_kwargs[param.name]
-                    is_annotation = False
+                    target_unit = self.decorator_kwargs[param.name]
                 else:
-                    targets = param.annotation
-                    is_annotation = True
+                    target_unit = param.annotation
 
-                # If the targets is empty, then no target units or physical
-                #   types were specified so we can continue to the next arg
-                if targets is inspect.Parameter.empty:
+                # If the target_unit is empty, then no target unit was specified
+                # and we can continue to the next argument
+                if target_unit is inspect.Parameter.empty:
                     continue
 
                 # If the argument value is None, and the default value is None,
@@ -214,36 +200,9 @@ class QuantityInput:
                 if arg is None and param.default is None:
                     continue
 
-                # Here, we check whether multiple target unit/physical type's
-                #   were specified in the decorator/annotation, or whether a
-                #   single string (unit or physical type) or a Unit object was
-                #   specified
-                if (isinstance(targets, str)
-                        or not isinstance(targets, Sequence)):
-                    valid_targets = [targets]
-
-                # Check for None in the supplied list of allowed units and, if
-                #   present and the passed value is also None, ignore.
-                elif None in targets:
-                    if arg is None:
-                        continue
-                    else:
-                        valid_targets = [t for t in targets if t is not None]
-
-                else:
-                    valid_targets = targets
-
-                # If we're dealing with an annotation, skip all the targets that
-                #    are not strings or subclasses of Unit. This is to allow
-                #    non unit related annotations to pass through
-                if is_annotation:
-                    valid_targets = [t for t in valid_targets
-                                     if isinstance(t, (str, UnitBase))]
-
-                # Now we loop over the allowed units/physical types and validate
-                #   the value of the argument:
+                # Here, we do the validation of the argument's unit
                 _validate_arg_value(param.name, wrapped_function.__name__,
-                                    arg, valid_targets, self.equivalencies,
+                                    arg, [target_unit], self.equivalencies,
                                     self.strict_dimensionless)
 
             # Call the original function with any equivalencies in force.
