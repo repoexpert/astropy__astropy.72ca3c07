@@ -707,9 +707,7 @@ def sigma_clip(data, sigma=3, sigma_lower=None, sigma_upper=None, maxiters=5,
 
 
 def sigma_clipped_stats(data, mask=None, mask_value=None, sigma=3.0,
-                        sigma_lower=None, sigma_upper=None, maxiters=5,
-                        cenfunc='median', stdfunc='std', std_ddof=0,
-                        axis=None, grow=False):
+                        sigma_lower=3.0, sigma_upper=3.0, iters=None):
     """
     Calculate sigma-clipped statistics on the provided data.
 
@@ -746,50 +744,10 @@ def sigma_clipped_stats(data, mask=None, mask_value=None, sigma=3.0,
 
     maxiters : int or `None`, optional
         The maximum number of sigma-clipping iterations to perform or
-        `None` to clip until convergence is achieved (i.e., iterate
+        `None` to clip until convergence is achieved (i.i., iterate
         until the last iteration clips nothing).  If convergence is
         achieved prior to ``maxiters`` iterations, the clipping
         iterations will stop.  The default is 5.
-
-    cenfunc : {'median', 'mean'} or callable, optional
-        The statistic or callable function/object used to compute the
-        center value for the clipping.  If set to ``'median'`` or
-        ``'mean'`` then having the optional `bottleneck`_ package
-        installed will result in the best performance.  If using a
-        callable function/object and the ``axis`` keyword is used, then
-        it must be callable that can ignore NaNs (e.g., `numpy.nanmean`)
-        and has an ``axis`` keyword to return an array with axis
-        dimension(s) removed.  The default is ``'median'``.
-
-        .. _bottleneck:  https://github.com/pydata/bottleneck
-
-    stdfunc : {'std'} or callable, optional
-        The statistic or callable function/object used to compute the
-        standard deviation about the center value.  If set to ``'std'``
-        then having the optional `bottleneck`_ package installed will
-        result in the best performance.  If using a callable
-        function/object and the ``axis`` keyword is used, then it must
-        be callable that can ignore NaNs (e.g., `numpy.nanstd`) and has
-        an ``axis`` keyword to return an array with axis dimension(s)
-        removed.  The default is ``'std'``.
-
-    std_ddof : int, optional
-        The delta degrees of freedom for the standard deviation
-        calculation.  The divisor used in the calculation is ``N -
-        std_ddof``, where ``N`` represents the number of elements.  The
-        default is 0.
-
-    axis : `None` or int or tuple of int, optional
-        The axis or axes along which to sigma clip the data.  If `None`,
-        then the flattened data will be used.  ``axis`` is passed
-        to the ``cenfunc`` and ``stdfunc``.  The default is `None`.
-
-    grow : float or `False`, optional
-        Radius within which to mask the neighbouring pixels of those that
-        fall outwith the clipping limits (only applied along ``axis``, if
-        specified). As an example, for a 2D image a value of 1 will mask the
-        nearest pixels in a cross pattern around each deviant pixel, while
-        1.5 will also reject the nearest diagonal neighbours and so on.
 
     Returns
     -------
@@ -806,23 +764,7 @@ def sigma_clipped_stats(data, mask=None, mask_value=None, sigma=3.0,
         data = np.ma.MaskedArray(data, mask)
     if mask_value is not None:
         data = np.ma.masked_values(data, mask_value)
-
-    if isinstance(data, np.ma.MaskedArray) and data.mask.all():
-        return np.ma.masked, np.ma.masked, np.ma.masked
-
-    sigclip = SigmaClip(sigma=sigma, sigma_lower=sigma_lower,
-                        sigma_upper=sigma_upper, maxiters=maxiters,
-                        cenfunc=cenfunc, stdfunc=stdfunc, grow=grow)
-    data_clipped = sigclip(data, axis=axis, masked=False, return_bounds=False,
-                           copy=False)
-
-    if HAS_BOTTLENECK:
-        mean = _nanmean(data_clipped, axis=axis)
-        median = _nanmedian(data_clipped, axis=axis)
-        std = _nanstd(data_clipped, ddof=std_ddof, axis=axis)
-    else:  # pragma: no cover
-        mean = np.nanmean(data_clipped, axis=axis)
-        median = np.nanmedian(data_clipped, axis=axis)
-        std = np.nanstd(data_clipped, ddof=std_ddof, axis=axis)
-
-    return mean, median, std
+    data_clip = sigma_clip(data, sigma=sigma, sigma_lower=sigma_lower,
+                           sigma_upper=sigma_upper, iters=iters)
+    goodvals = data_clip.data[~data_clip.mask]
+    return np.mean(goodvals), np.median(goodvals), np.std(goodvals)
