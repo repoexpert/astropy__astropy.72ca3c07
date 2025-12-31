@@ -5,7 +5,7 @@ import math
 import numpy as np
 
 from .core import Kernel1D, Kernel2D, Kernel
-from .utils import has_even_axis, raise_even_kernel_exception
+from .utils import has_even_axis, raise_even_kernel_exception, KernelSizeError
 from astropy.modeling import models
 from astropy.modeling.core import Fittable1DModel, Fittable2DModel
 from astropy.utils.decorators import deprecated
@@ -97,17 +97,12 @@ class Gaussian2DKernel(Kernel2D):
 
     Parameters
     ----------
-    x_stddev : float
-        Standard deviation of the Gaussian in x before rotating by theta.
-    y_stddev : float
-        Standard deviation of the Gaussian in y before rotating by theta.
-    theta : float or :class:`~astropy.units.Quantity`
-        Rotation angle. If passed as a float, it is assumed to be in radians.
-        The rotation angle increases counterclockwise.
+    stddev : number
+        Standard deviation of the Gaussian kernel.
     x_size : odd int, optional
-        Size in x direction of the kernel array. Default = 8 * stddev.
+        Size of the kernel array. Default = 8 * stddev.
     y_size : odd int, optional
-        Size in y direction of the kernel array. Default = 8 * stddev.
+        Size of the kernel array. Default = 8 * stddev.
     mode : str, optional
         One of the following discretization modes:
             * 'center' (default)
@@ -151,14 +146,10 @@ class Gaussian2DKernel(Kernel2D):
     _separable = True
     _is_bool = False
 
-    def __init__(self, x_stddev, y_stddev=None, theta=0.0, **kwargs):
-        if y_stddev is None:
-            y_stddev = x_stddev
-        self._model = models.Gaussian2D(1. / (2 * np.pi * x_stddev * y_stddev),
-                                        0, 0, x_stddev=x_stddev,
-                                        y_stddev=y_stddev, theta=theta)
-        self._default_size = _round_up_to_odd_integer(
-            8 * np.max([x_stddev, y_stddev]))
+    def __init__(self, stddev, **kwargs):
+        self._model = models.Gaussian2D(1. / (2 * np.pi * stddev ** 2), 0,
+                                        0, stddev, stddev)
+        self._default_size = _round_up_to_odd_integer(8 * stddev)
         super().__init__(**kwargs)
         self._truncation = np.abs(1. - self._array.sum())
 
