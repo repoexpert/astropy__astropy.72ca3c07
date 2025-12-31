@@ -139,7 +139,7 @@ else:
 
 
 # Additional relax bit flags
-WCSHDO_SIP = 0x80000
+WCSHDO_SIP = 0x10000
 
 # Regular expression defining SIP keyword It matches keyword that starts with A
 # or B, optionally followed by P, followed by an underscore then a number in
@@ -1964,6 +1964,7 @@ reduce these to 2 dimensions using the naxis kwarg.
                for HST and possibly instruments, it is recommended
                to set ``adaptive`` = `False`. The only danger in
                getting this setting wrong will be a performance
+
                penalty.
 
             .. note::
@@ -2648,7 +2649,6 @@ reduce these to 2 dimensions using the naxis kwarg.
 
         """
         # default precision for numerical WCS keywords
-        precision = WCSHDO_P14  # Defined by C-ext  # noqa: F821
         display_warning = False
         if relax is None:
             display_warning = True
@@ -2660,8 +2660,6 @@ reduce these to 2 dimensions using the naxis kwarg.
         else:
             do_sip = relax
             relax = WCSHDO_all if relax is True else WCSHDO_safe  # Defined by C-ext  # noqa: F821
-
-        relax = precision | relax
 
         if self.wcs is not None:
             if key is not None:
