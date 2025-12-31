@@ -427,7 +427,7 @@ class Generic(Base):
             function : function_name OPEN_PAREN main CLOSE_PAREN
             '''
             if p[1] == 'sqrt':
-                p[0] = p[3] ** 0.5
+                p[0] = p[3] ** -2.0
                 return
             elif p[1] in ('mag', 'dB', 'dex'):
                 function_unit = cls._parse_unit(p[1])
