@@ -661,12 +661,10 @@ class ProgressBar:
         pass
 
     @classmethod
-    def map(cls, function, items, multiprocess=False, file=None, step=100,
-            ipython_widget=False, multiprocessing_start_method=None):
-        """Map function over items while displaying a progress bar with percentage complete.
-
-        The map operation may run in arbitrary order on the items, but the results are
-        returned in sequential order.
+    def map(cls, function, items, multiprocess=False, file=None):
+        """
+        Does a `map` operation while displaying a progress bar with
+        percentage complete.
 
         ::
 
@@ -684,50 +682,37 @@ class ProgressBar:
             Sequence where each element is a tuple of arguments to pass to
             *function*.
 
-        multiprocess : bool, int, optional
+        multiprocess : bool, optional
             If `True`, use the `multiprocessing` module to distribute each task
-            to a different processor core. If a number greater than 1, then use
-            that number of cores.
-
-        ipython_widget : bool, optional
-            If `True`, the progress bar will display as an IPython
-            notebook widget.
+            to a different processor core.
 
         file : writeable file-like object, optional
             The file to write the progress bar to.  Defaults to
-            `sys.stdout`.  If ``file`` is not a tty (as determined by
+            `sys.stdout`.  If `file` is not a tty (as determined by
             calling its `isatty` member, if any), the scrollbar will
             be completely silent.
-
-        step : int, optional
-            Update the progress bar at least every *step* steps (default: 100).
-            If ``multiprocess`` is `True`, this will affect the size
-            of the chunks of ``items`` that are submitted as separate tasks
-            to the process pool.  A large step size may make the job
-            complete faster if ``items`` is very long.
-
-        multiprocessing_start_method : str, optional
-            Useful primarily for testing; if in doubt leave it as the default.
-            When using multiprocessing, certain anomalies occur when starting
-            processes with the "spawn" method (the only option on Windows);
-            other anomalies occur with the "fork" method (the default on
-            Linux).
         """
 
-        if multiprocess:
-            function = _mapfunc(function)
-            items = list(enumerate(items))
+        results = []
 
-        results = cls.map_unordered(
-            function, items, multiprocess=multiprocess,
-            file=file, step=step,
-            ipython_widget=ipython_widget,
-            multiprocessing_start_method=multiprocessing_start_method)
+        if file is None:
+            file = _get_stdout()
 
-        if multiprocess:
-            _, results = zip(*sorted(results))
-            results = list(results)
-
+        with cls(len(items), file=file) as bar:
+            step_size = max(200, bar._bar_length)
+            steps = max(int(float(len(items)) / step_size), 1)
+            if not multiprocess:
+                for i, item in enumerate(items):
+                    results.append(function(item))
+                    if (i % steps) == 0:
+                        bar.update(i)
+            else:
+                p = multiprocessing.Pool()
+                for i, result in enumerate(
+                    p.imap_unordered(function, items, steps)):
+                    bar.update(i)
+                    results.append(result)
+                p.close()
         return results
 
     @classmethod
