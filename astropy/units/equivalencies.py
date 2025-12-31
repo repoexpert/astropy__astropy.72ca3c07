@@ -20,7 +20,7 @@ from . import dimensionless_unscaled
 from .core import UnitsError, Unit
 
 
-__all__ = ['parallax', 'spectral', 'spectral_density', 'doppler_radio',
+__all__ = ['spectral', 'spectral_density', 'doppler_radio',
            'doppler_optical', 'doppler_relativistic', 'mass_energy',
            'brightness_temperature', 'thermodynamic_temperature',
            'beam_angular_area', 'dimensionless_angles', 'logarithmic',
@@ -76,31 +76,6 @@ def logarithmic():
         (dimensionless_unscaled, function_units.dex,
          np.log10, lambda x: 10.**x)
     ], "logarithmic")
-
-
-def parallax():
-    """
-    Returns a list of equivalence pairs that handle the conversion
-    between parallax angle and distance.
-    """
-
-    def parallax_converter(x):
-        x = np.asanyarray(x)
-        d = 1 / x
-
-        if isiterable(d):
-            d[d < 0] = np.nan
-            return d
-
-        else:
-            if d < 0:
-                return np.array(np.nan)
-            else:
-                return d
-
-    return Equivalency([
-        (si.arcsecond, astrophys.parsec, parallax_converter)
-    ], "parallax")
 
 
 def spectral():
