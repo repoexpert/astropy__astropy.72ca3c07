@@ -42,75 +42,67 @@ Example uses of fitscheck:
 
 import sys
 import logging
-import argparse
+import optparse
+import textwrap
 import warnings
 
+from astropy.tests.helper import catch_warnings
 from astropy.io import fits
 from astropy import __version__
 
 log = logging.getLogger('fitscheck')
-
-DESCRIPTION = """
-e.g. fitscheck example.fits
-
-Verifies and optionally re-writes the CHECKSUM and DATASUM keywords
-for a .fits file.
-Optionally detects and fixes FITS standard compliance problems.
-
-This script is part of the Astropy package. See
-https://docs.astropy.org/en/latest/io/fits/usage/scripts.html#module-astropy.io.fits.scripts.fitscheck
-for further documentation.
-""".strip()
 
 
 def handle_options(args):
     if not len(args):
         args = ['-h']
 
-    parser = argparse.ArgumentParser(
-        description=DESCRIPTION,
-        formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = optparse.OptionParser(usage=textwrap.dedent("""
+        fitscheck [options] <.fits files...>
+
+        .e.g. fitscheck example.fits
+
+        Verifies and optionally re-writes the CHECKSUM and DATASUM keywords
+        for a .fits file.
+        Optionally detects and fixes FITS standard compliance problems.
+        """.strip()))
 
     parser.add_argument(
         '--version', action='version',
         version=f'%(prog)s {__version__}')
 
-    parser.add_argument(
-        'fits_files', metavar='file', nargs='+',
-        help='.fits files to process.')
-
-    parser.add_argument(
+    parser.add_option(
         '-k', '--checksum', dest='checksum_kind',
-        choices=['standard', 'remove', 'none'],
+        type='choice', choices=['standard', 'remove', 'none'],
         help='Choose FITS checksum mode or none.  Defaults standard.',
-        default='standard')
+        default='standard', metavar='[standard | remove | none]')
 
-    parser.add_argument(
+    parser.add_option(
         '-w', '--write', dest='write_file',
         help='Write out file checksums and/or FITS compliance fixes.',
         default=False, action='store_true')
 
-    parser.add_argument(
+    parser.add_option(
         '-f', '--force', dest='force',
         help='Do file update even if original checksum was bad.',
         default=False, action='store_true')
 
-    parser.add_argument(
+    parser.add_option(
         '-c', '--compliance', dest='compliance',
         help='Do FITS compliance checking; fix if possible.',
         default=False, action='store_true')
 
-    parser.add_argument(
+    parser.add_option(
         '-i', '--ignore-missing', dest='ignore_missing',
         help='Ignore missing checksums.',
         default=False, action='store_true')
 
-    parser.add_argument(
+    parser.add_option(
         '-v', '--verbose', dest='verbose', help='Generate extra output.',
         default=False, action='store_true')
 
     global OPTIONS
-    OPTIONS = parser.parse_args(args)
+    OPTIONS, fits_files = parser.parse_args(args)
 
     if OPTIONS.checksum_kind == 'none':
         OPTIONS.checksum_kind = False
@@ -120,7 +112,7 @@ def handle_options(args):
         OPTIONS.write_file = True
         OPTIONS.force = True
 
-    return OPTIONS.fits_files
+    return fits_files
 
 
 def setup_logging():
