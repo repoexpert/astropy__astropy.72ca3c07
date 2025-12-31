@@ -10,9 +10,7 @@ import inspect
 import numpy as np
 
 from astropy.utils.decorators import wraps
-from .core import (Unit, UnitBase, UnitsError, add_enabled_equivalencies,
-                   dimensionless_unscaled)
-from .physical import _unit_physical_mapping
+from .core import UnitsError, add_enabled_equivalencies
 
 
 def _get_allowed_units(targets):
