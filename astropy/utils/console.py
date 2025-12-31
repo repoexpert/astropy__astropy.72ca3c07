@@ -684,10 +684,9 @@ class ProgressBar:
             Sequence where each element is a tuple of arguments to pass to
             *function*.
 
-        multiprocess : bool, int, optional
-            If `True`, use the `multiprocessing` module to distribute each task
-            to a different processor core. If a number greater than 1, then use
-            that number of cores.
+        multiprocess : bool, optional
+            If `True`, use the `multiprocessing` module to distribute each
+            task to a different processor core.
 
         ipython_widget : bool, optional
             If `True`, the progress bar will display as an IPython
@@ -756,10 +755,9 @@ class ProgressBar:
             Sequence where each element is a tuple of arguments to pass to
             *function*.
 
-        multiprocess : bool, int, optional
-            If `True`, use the `multiprocessing` module to distribute each task
-            to a different processor core. If a number greater than 1, then use
-            that number of cores.
+        multiprocess : bool, optional
+            If `True`, use the `multiprocessing` module to distribute each
+            task to a different processor core.
 
         ipython_widget : bool, optional
             If `True`, the progress bar will display as an IPython
@@ -797,28 +795,17 @@ class ProgressBar:
             else:
                 default_step = max(int(float(len(items)) / bar._bar_length), 1)
                 chunksize = min(default_step, step)
-            if not multiprocess or multiprocess < 1:
+            if not multiprocess:
                 for i, item in enumerate(items):
                     results.append(function(item))
                     if (i % chunksize) == 0:
                         bar.update(i)
             else:
-                ctx = multiprocessing.get_context(multiprocessing_start_method)
-                if sys.version_info >= (3, 7):
-                    kwargs = dict(mp_context=ctx)
-                else:
-                    kwargs = {}
-                with ProcessPoolExecutor(
-                        max_workers=(int(multiprocess)
-                                     if multiprocess is not True
-                                     else None),
-                        **kwargs) as p:
-                    for i, f in enumerate(
-                            as_completed(
-                                p.submit(function, item)
-                                for item in items)):
-                        bar.update(i)
-                        results.append(f.result())
+                p = multiprocessing.Pool()
+                for i, result in enumerate(
+                        p.imap_unordered(function, items, chunksize=chunksize)):
+                    bar.update(i)
+                    results.append(result)
 
         return results
 
