@@ -110,15 +110,6 @@ class NDUncertainty(metaclass=ABCMeta):
         return None
 
     @property
-    def supports_correlated(self):
-        """`bool` : Supports uncertainty propagation with correlated \
-                 uncertainties?
-
-        .. versionadded:: 1.2
-        """
-        return False
-
-    @property
     def array(self):
         """`numpy.ndarray` : the uncertainty's value.
         """
@@ -699,16 +690,6 @@ class StdDevUncertainty(_VariancePropagationMixin, NDUncertainty):
     .. note::
         The unit will not be displayed.
     """
-
-    @property
-    def supports_correlated(self):
-        """`True` : `StdDevUncertainty` allows to propagate correlated \
-                    uncertainties.
-
-        ``correlation`` must be given, this class does not implement computing
-        it by itself.
-        """
-        return True
 
     @property
     def uncertainty_type(self):
