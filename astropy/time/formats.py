@@ -985,8 +985,8 @@ class TimeDatetime(TimeUnique):
         """Convert datetime object contained in val1 to jd1, jd2"""
         # Iterate through the datetime objects, getting year, month, etc.
         iterator = np.nditer([val1, None, None, None, None, None, None],
-                             flags=['refs_ok', 'zerosize_ok'],
-                             op_dtypes=[None] + 5*[np.intc] + [np.double])
+                             flags=['refs_ok'],
+                             op_dtypes=[object] + 5*[np.intc] + [np.double])
         for val, iy, im, id, ihr, imin, dsec in iterator:
             dt = val.item()
 
@@ -1041,8 +1041,8 @@ class TimeDatetime(TimeUnique):
         isecs = ihmsfs['s']
         ifracs = ihmsfs['f']
         iterator = np.nditer([iys, ims, ids, ihrs, imins, isecs, ifracs, None],
-                             flags=['refs_ok', 'zerosize_ok'],
-                             op_dtypes=7*[None] + [object])
+                             flags=['refs_ok'],
+                             op_dtypes=7*[iys.dtype] + [object])
 
         for iy, im, id, ihr, imin, isec, ifracsec, out in iterator:
             if isec >= 60:
@@ -1329,7 +1329,7 @@ class TimeString(TimeUnique):
         return libpt
 
     def _check_val_type(self, val1, val2):
-        if val1.dtype.kind not in ('S', 'U') and val1.size:
+        if val1.dtype.kind not in ('S', 'U'):
             raise TypeError(f'Input values for {self.name} class must be strings')
         if val2 is not None:
             raise ValueError(
@@ -1409,8 +1409,7 @@ class TimeString(TimeUnique):
         to_string = (str if val1.dtype.kind == 'U' else
                      lambda x: str(x.item(), encoding='ascii'))
         iterator = np.nditer([val1, None, None, None, None, None, None],
-                             flags=['zerosize_ok'],
-                             op_dtypes=[None] + 5 * [np.intc] + [np.double])
+                             op_dtypes=[val1.dtype] + 5*[np.intc] + [np.double])
         for val, iy, im, id, ihr, imin, dsec in iterator:
             val = to_string(val)
             iy[...], im[...], id[...], ihr[...], imin[...], dsec[...] = (
@@ -1503,8 +1502,7 @@ class TimeString(TimeUnique):
         isecs = ihmsfs['s']
         ifracs = ihmsfs['f']
         for iy, im, id, ihr, imin, isec, ifracsec in np.nditer(
-                [iys, ims, ids, ihrs, imins, isecs, ifracs],
-                flags=['zerosize_ok']):
+                [iys, ims, ids, ihrs, imins, isecs, ifracs]):
             if has_yday:
                 yday = datetime.datetime(iy, im, id).timetuple().tm_yday
 
@@ -1679,11 +1677,8 @@ class TimeDatetime64(TimeISOT):
 
     def _check_val_type(self, val1, val2):
         if not val1.dtype.kind == 'M':
-            if val1.size > 0:
-                raise TypeError('Input values for {} class must be '
-                                'datetime64 objects'.format(self.name))
-            else:
-                val1 = np.array([], 'datetime64[D]')
+            raise TypeError('Input values for {} class must be '
+                            'datetime64 objects'.format(self.name))
         if val2 is not None:
             raise ValueError(
                 f'{self.name} objects do not accept a val2 but you provided {val2}')
@@ -1804,7 +1799,7 @@ class TimeFITS(TimeString):
             # If we have times before year 0 or after year 9999, we can
             # output only in a "long" format, using signed 5-digit years.
             jd = self.jd1 + self.jd2
-            if jd.size and (jd.min() < 1721425.5 or jd.max() >= 5373484.5):
+            if jd.min() < 1721425.5 or jd.max() >= 5373484.5:
                 self.out_subfmt = 'long' + self.out_subfmt
         return super().value
 
@@ -1865,8 +1860,7 @@ class TimeEpochDateString(TimeString):
         # Be liberal in what we accept: convert bytes to ascii.
         to_string = (str if val1.dtype.kind == 'U' else
                      lambda x: str(x.item(), encoding='ascii'))
-        iterator = np.nditer([val1, None], op_dtypes=[val1.dtype, np.double],
-                             flags=['zerosize_ok'])
+        iterator = np.nditer([val1, None], op_dtypes=[val1.dtype, np.double])
         for val, years in iterator:
             try:
                 time_str = to_string(val)
