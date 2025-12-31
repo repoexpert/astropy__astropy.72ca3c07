@@ -1457,12 +1457,12 @@ class Ring2D(Fittable2DModel):
         x position center of the disk
     y_0 : float
         y position center of the disk
-    r_in : float
-        Inner radius of the ring
+    R_in : float
+        Inner Radius of the ring
+    R_out : float
+        Outer Radius of the ring
     width : float
-        Width of the ring.
-    r_out : float
-        Outer Radius of the ring. Can be specified instead of width.
+        width of the ring. Can be specified instead of R_out.
 
     See Also
     --------
@@ -1476,42 +1476,41 @@ class Ring2D(Fittable2DModel):
 
             f(r) = \\left \\{
                      \\begin{array}{ll}
-                       A & : r_{in} \\leq r \\leq r_{out} \\\\
-                       0 & : \\text{else}
+                       A & : R_{in} \\leq r \\leq R_{out} \\\\
+                       0 & : \\textnormal{else}
                      \\end{array}
                    \\right.
-
-    Where :math:`r_{out} = r_{in} + r_{width}`.
     """
 
     amplitude = Parameter(default=1)
     x_0 = Parameter(default=0)
     y_0 = Parameter(default=0)
-    r_in = Parameter(default=1)
-    width = Parameter(default=1)
+    R_in = Parameter(default=1)
+    R_out = Parameter(default=2)
 
     def __init__(self, amplitude=amplitude.default, x_0=x_0.default,
-                 y_0=y_0.default, r_in=r_in.default, width=width.default,
-                 r_out=None, **kwargs):
-        # If outer radius explicitly given, it overrides default width.
-        if r_out is not None:
-            if width != self.width.default:
+                 y_0=y_0.default, R_in=R_in.default, R_out=None,
+                 width=None, **kwargs):
+        # If width is given, it sets R_out.
+        if width is not None:
+            if R_out is not None:
                 raise InputParameterError(
                     "Cannot specify both width and outer radius separately.")
-            width = r_out - r_in
-        elif width is None:
-            width = self.width.default
+            R_out = R_in + width
+
+        if R_out is None:
+            raise InputParameterError("Either specify R_out or width.")
 
         super().__init__(
-            amplitude=amplitude, x_0=x_0, y_0=y_0, r_in=r_in, width=width,
+            amplitude=amplitude, x_0=x_0, y_0=y_0, R_in=R_in, R_out=R_out,
             **kwargs)
 
     @staticmethod
-    def evaluate(x, y, amplitude, x_0, y_0, r_in, width):
+    def evaluate(x, y, amplitude, x_0, y_0, R_in, R_out):
         """Two dimensional Ring model function."""
 
         rr = (x - x_0) ** 2 + (y - y_0) ** 2
-        r_range = np.logical_and(rr >= r_in ** 2, rr <= (r_in + width) ** 2)
+        r_range = np.logical_and(rr >= R_in ** 2, rr <= R_out ** 2)
         result = np.select([r_range], [amplitude])
 
         if isinstance(amplitude, Quantity):
@@ -1526,7 +1525,7 @@ class Ring2D(Fittable2DModel):
         ``((y_low, y_high), (x_low, x_high))``
         """
 
-        dr = self.r_in + self.width
+        dr = self.R_out
 
         return ((self.y_0 - dr, self.y_0 + dr),
                 (self.x_0 - dr, self.x_0 + dr))
@@ -1546,8 +1545,8 @@ class Ring2D(Fittable2DModel):
             raise UnitsError("Units of 'x' and 'y' inputs should match")
         return {'x_0': inputs_unit[self.inputs[0]],
                 'y_0': inputs_unit[self.inputs[0]],
-                'r_in': inputs_unit[self.inputs[0]],
-                'width': inputs_unit[self.inputs[0]],
+                'R_in': inputs_unit[self.inputs[0]],
+                'R_out': inputs_unit[self.inputs[0]],
                 'amplitude': outputs_unit[self.outputs[0]]}
 
 
