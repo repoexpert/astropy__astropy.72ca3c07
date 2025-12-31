@@ -18,6 +18,7 @@ import unicodedata
 import locale
 import threading
 import re
+import collections
 
 from contextlib import contextmanager
 from collections import defaultdict, OrderedDict
@@ -33,11 +34,9 @@ __all__ = ['isiterable', 'silence', 'format_exception', 'NumpyRNGContext',
 
 def isiterable(obj):
     """Returns `True` if the given object is iterable."""
-
-    try:
-        iter(obj)
+    if isinstance(obj, collections.Iterable):
         return True
-    except TypeError:
+    else:
         return False
 
 
