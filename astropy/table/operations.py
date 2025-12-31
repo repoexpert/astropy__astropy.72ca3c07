@@ -24,7 +24,7 @@ from astropy.units import Quantity
 from . import _np_utils
 from .np_utils import fix_column_name, TableMergeError
 
-__all__ = ['join', 'setdiff', 'hstack', 'vstack', 'unique',
+__all__ = ['join', 'setdiff', 'hstack', 'vstack',
            'join_skycoord', 'join_distance']
 
 __doctest_requires__ = {'join_skycoord': ['scipy'], 'join_distance': ['scipy']}
@@ -711,137 +711,6 @@ def hstack(tables, join_type='outer',
     _merge_table_meta(out, tables, metadata_conflicts=metadata_conflicts)
 
     return out
-
-
-def unique(input_table, keys=None, silent=False, keep='first'):
-    """
-    Returns the unique rows of a table.
-
-    Parameters
-    ----------
-
-    input_table : `~astropy.table.Table` object or a value that
-        will initialize a `~astropy.table.Table` object
-    keys : str or list of str
-        Name(s) of column(s) used to create unique rows.
-        Default is to use all columns.
-    keep : one of 'first', 'last' or 'none'
-        Whether to keep the first or last row for each set of
-        duplicates. If 'none', all rows that are duplicate are
-        removed, leaving only rows that are already unique in
-        the input.
-        Default is 'first'.
-    silent : bool
-        If `True`, masked value column(s) are silently removed from
-        ``keys``. If `False`, an exception is raised when ``keys``
-        contains masked value column(s).
-        Default is `False`.
-
-    Returns
-    -------
-    unique_table : `~astropy.table.Table` object
-        New table containing only the unique rows of ``input_table``.
-
-    Examples
-    --------
-    >>> from astropy.table import unique, Table
-    >>> import numpy as np
-    >>> table = Table(data=[[1,2,3,2,3,3],
-    ... [2,3,4,5,4,6],
-    ... [3,4,5,6,7,8]],
-    ... names=['col1', 'col2', 'col3'],
-    ... dtype=[np.int32, np.int32, np.int32])
-    >>> table
-    <Table length=6>
-     col1  col2  col3
-    int32 int32 int32
-    ----- ----- -----
-        1     2     3
-        2     3     4
-        3     4     5
-        2     5     6
-        3     4     7
-        3     6     8
-    >>> unique(table, keys='col1')
-    <Table length=3>
-     col1  col2  col3
-    int32 int32 int32
-    ----- ----- -----
-        1     2     3
-        2     3     4
-        3     4     5
-    >>> unique(table, keys=['col1'], keep='last')
-    <Table length=3>
-     col1  col2  col3
-    int32 int32 int32
-    ----- ----- -----
-        1     2     3
-        2     5     6
-        3     6     8
-    >>> unique(table, keys=['col1', 'col2'])
-    <Table length=5>
-     col1  col2  col3
-    int32 int32 int32
-    ----- ----- -----
-        1     2     3
-        2     3     4
-        2     5     6
-        3     4     5
-        3     6     8
-    >>> unique(table, keys=['col1', 'col2'], keep='none')
-    <Table length=4>
-     col1  col2  col3
-    int32 int32 int32
-    ----- ----- -----
-        1     2     3
-        2     3     4
-        2     5     6
-        3     6     8
-    >>> unique(table, keys=['col1'], keep='none')
-    <Table length=1>
-     col1  col2  col3
-    int32 int32 int32
-    ----- ----- -----
-        1     2     3
-
-    """
-
-    if keep not in ('first', 'last', 'none'):
-        raise ValueError("'keep' should be one of 'first', 'last', 'none'")
-
-    if isinstance(keys, str):
-        keys = [keys]
-    if keys is None:
-        keys = input_table.colnames
-    else:
-        if len(set(keys)) != len(keys):
-            raise ValueError("duplicate key names")
-
-    # Check for columns with masked values
-    for key in keys[:]:
-        col = input_table[key]
-        if hasattr(col, 'mask') and np.any(col.mask):
-            if not silent:
-                raise ValueError(
-                    "cannot use columns with masked values as keys; "
-                    "remove column '{}' from keys and rerun "
-                    "unique()".format(key))
-            del keys[keys.index(key)]
-    if len(keys) == 0:
-        raise ValueError("no column remained in ``keys``; "
-                         "unique() cannot work with masked value "
-                         "key columns")
-
-    grouped_table = input_table.group_by(keys)
-    indices = grouped_table.groups.indices
-    if keep == 'first':
-        indices = indices[:-1]
-    elif keep == 'last':
-        indices = indices[1:] - 1
-    else:
-        indices = indices[:-1][np.diff(indices) == 1]
-
-    return grouped_table[indices]
 
 
 def get_col_name_map(arrays, common_names, uniq_col_name='{col_name}_{table_name}',

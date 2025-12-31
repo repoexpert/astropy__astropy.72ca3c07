@@ -50,7 +50,7 @@ from .groups import TableGroups, ColumnGroups  # noqa: E402
 from .table import (Table, QTable, TableColumns, Row, TableFormatter,
                     NdarrayMixin, TableReplaceWarning, TableAttribute,
                     PprintIncludeExclude)  # noqa: E402
-from .operations import (join, setdiff, hstack, dstack, vstack, unique,  # noqa: E402
+from .operations import (join, setdiff, hstack, dstack, vstack,  # noqa: E402
                          TableMergeError, join_skycoord, join_distance)  # noqa: E402
 from .bst import BST  # noqa: E402
 from .sorted_array import SortedArray  # noqa: E402
