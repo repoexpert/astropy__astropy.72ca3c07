@@ -98,8 +98,8 @@ class FunctionUnitBase(metaclass=ABCMeta):
             if (not isinstance(self._physical_unit, UnitBase) or
                 self._physical_unit.is_equivalent(
                     self._default_function_unit)):
-                raise UnitConversionError("Unit {} is not a physical unit."
-                                          .format(self._physical_unit))
+                raise ValueError("Unit {0} is not a physical unit."
+                                 .format(self._physical_unit))
 
         if function_unit is None:
             self._function_unit = self._default_function_unit
@@ -110,11 +110,12 @@ class FunctionUnitBase(metaclass=ABCMeta):
             if function_unit.is_equivalent(self._default_function_unit):
                 self._function_unit = function_unit
             else:
-                raise UnitConversionError(
-                    "Cannot initialize '{}' instance with function unit '{}'"
-                    ", as it is not equivalent to default function unit '{}'."
-                    .format(self.__class__.__name__, function_unit,
-                            self._default_function_unit))
+                raise ValueError("Cannot initialize '{0}' instance with "
+                                 "function unit '{1}', as it is not "
+                                 "equivalent to default function unit '{2}'."
+                                 .format(self.__class__.__name__,
+                                         function_unit,
+                                         self._default_function_unit))
 
     def _copy(self, physical_unit=None):
         """Copy oneself, possibly with a different physical unit."""
@@ -641,15 +642,6 @@ class FunctionQuantity(Quantity):
 
     def __le__(self, other):
         return self._comparison(other, self.value.__le__)
-
-    def __lshift__(self, other):
-        """Unit converstion operator `<<`"""
-        try:
-            other = Unit(other, parse_strict='silent')
-        except UnitTypeError:
-            return NotImplemented
-
-        return self.__class__(self, other, copy=False, subok=True)
 
     # Ensure Quantity methods are used only if they make sense.
     def _wrap_function(self, function, *args, **kwargs):
