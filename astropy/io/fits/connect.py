@@ -33,7 +33,7 @@ def is_column_keyword(keyword):
     return re.match(COLUMN_KEYWORD_REGEXP, keyword) is not None
 
 
-def is_fits(origin, filepath, fileobj, *args, **kwargs):
+def is_fits(origin, *args, **kwargs):
     """
     Determine whether `origin` is a FITS file.
 
@@ -47,15 +47,18 @@ def is_fits(origin, filepath, fileobj, *args, **kwargs):
     is_fits : bool
         Returns `True` if the given file is a FITS file.
     """
-    if fileobj is not None:
-        pos = fileobj.tell()
-        sig = fileobj.read(30)
-        fileobj.seek(pos)
-        return sig == FITS_SIGNATURE
-    elif filepath is not None:
-        if filepath.lower().endswith(('.fits', '.fits.gz', '.fit', '.fit.gz',
-                                      '.fts', '.fts.gz')):
+    if isinstance(args[0], basestring):
+        if args[0].lower().endswith(('.fits', '.fits.gz', '.fit', '.fit.gz')):
             return True
+        elif origin == 'read':
+            with open(args[0], 'rb') as f:
+                sig = f.read(30)
+            return sig == FITS_SIGNATURE
+    elif hasattr(args[0], 'read'):
+        pos = args[0].tell()
+        sig = args[0].read(30)
+        args[0].seek(pos)
+        return sig == FITS_SIGNATURE
     elif isinstance(args[0], (HDUList, TableHDU, BinTableHDU, GroupsHDU)):
         return True
     else:
@@ -122,17 +125,9 @@ def _decode_mixins(tbl):
     return tbl
 
 
-def read_table_fits(input, hdu=None, astropy_native=False, memmap=False,
-                    character_as_bytes=True):
+def read_table_fits(input, hdu=None):
     """
     Read a Table object from an FITS file
-
-    If the ``astropy_native`` argument is ``True``, then input FITS columns
-    which are representations of an astropy core object will be converted to
-    that class and stored in the ``Table`` as "mixin columns".  Currently this
-    is limited to FITS columns which adhere to the FITS Time standard, in which
-    case they will be converted to a `~astropy.time.Time` column in the output
-    table.
 
     Parameters
     ----------
@@ -146,24 +141,13 @@ def read_table_fits(input, hdu=None, astropy_native=False, memmap=False,
         - :class:`~astropy.io.fits.hdu.hdulist.HDUList`
     hdu : int or str, optional
         The HDU to read the table from.
-    astropy_native : bool, optional
-        Read in FITS columns as native astropy objects where possible instead
-        of standard Table Column objects. Default is False.
-    memmap : bool, optional
-        Whether to use memory mapping, which accesses data on disk as needed. If
-        you are only accessing part of the data, this is often more efficient.
-        If you want to access all the values in the table, and you are able to
-        fit the table in memory, you may be better off leaving memory mapping
-        off. However, if your table would not fit in memory, you should set this
-        to `True`.
-    character_as_bytes : bool, optional
-        If `True`, string columns are stored as Numpy byte arrays (dtype ``S``)
-        and are converted on-the-fly to unicode strings when accessing
-        individual elements. If you need to use Numpy unicode arrays (dtype
-        ``U``) internally, you should set this to `False`, but note that this
-        will use more memory. If set to `False`, string columns will not be
-        memory-mapped even if ``memmap`` is `True`.
     """
+
+    if isinstance(input, basestring) or hasattr(input, 'read'):
+        input = fits_open(input)
+        to_close = input
+    else:
+        to_close = None
 
     if isinstance(input, HDUList):
 
@@ -218,57 +202,31 @@ def read_table_fits(input, hdu=None, astropy_native=False, memmap=False,
 
     else:
 
-        hdulist = fits_open(input, character_as_bytes=character_as_bytes,
-                            memmap=memmap)
-
-        try:
-            return read_table_fits(hdulist, hdu=hdu,
-                                   astropy_native=astropy_native)
-        finally:
-            hdulist.close()
+        raise ValueError(
+            "Input should be a string, readable file-like object, "
+            "an HDUList, TableHDU, BinTableHDU, or GroupsHDU instance")
 
     # Check if table is masked
-    masked = any(col.null is not None for col in table.columns)
-
-    # TODO: in future, it may make more sense to do this column-by-column,
-    # rather than via the structured array.
-
-    # In the loop below we access the data using data[col.name] rather than
-    # col.array to make sure that the data is scaled correctly if needed.
-    data = table.data
-
-    columns = []
-    for col in data.columns:
-
-        # Set column data
-        if masked:
-            column = MaskedColumn(data=data[col.name], name=col.name, copy=False)
-            if col.null is not None:
-                column.set_fill_value(col.null)
-                column.mask[column.data == col.null] = True
-        else:
-            column = Column(data=data[col.name], name=col.name, copy=False)
-
-        # Copy over units
-        if col.unit is not None:
-            column.unit = u.Unit(col.unit, format='fits', parse_strict='silent')
-
-        # Copy over display format
-        if col.disp is not None:
-            column.format = _fortran_to_python_format(col.disp)
-
-        columns.append(column)
+    masked = False
+    for col in table.columns:
+        if col.null is not None:
+            masked = True
+            break
 
     # Create Table object
-    t = Table(columns, masked=masked, copy=False)
+    t = Table(table.data, masked=masked, copy=False)
+
+    # TODO: deal properly with unsigned integers
+
+    # Copy over units
+    for col in table.columns:
+        if col.unit is not None:
+            t[col.name].units = u.Unit(
+                col.unit, format='fits', parse_strict='warn')
 
     # TODO: deal properly with unsigned integers
 
     hdr = table.header
-    if astropy_native:
-        # Avoid circular imports, and also only import if necessary.
-        from .fitstime import fits_to_time
-        hdr = fits_to_time(hdr, t)
 
     for key, value, comment in hdr.cards:
 
@@ -299,8 +257,8 @@ def read_table_fits(input, hdu=None, astropy_native=False, memmap=False,
 
     # TODO: implement masking
 
-    # Decode any mixin columns that have been stored as standard Columns.
-    t = _decode_mixins(t)
+    if to_close is not None:
+        to_close.close()
 
     return t
 

@@ -38,17 +38,17 @@ def _find_all_structured_arrays(handle):
     return structured_arrays
 
 
-def is_hdf5(origin, filepath, fileobj, *args, **kwargs):
+def is_hdf5(origin, *args, **kwargs):
 
-    if fileobj is not None:
-        loc = fileobj.tell()
-        try:
-            signature = fileobj.read(8)
-        finally:
-            fileobj.seek(loc)
-        return signature == HDF5_SIGNATURE
-    elif filepath is not None:
-        return filepath.endswith(('.hdf5', '.h5'))
+    if isinstance(args[0], str):
+        if os.path.exists(args[0]):
+            with open(args[0], 'rb') as f:
+                if f.read(8) == HDF5_SIGNATURE:
+                    return True
+                else:
+                    return False
+        elif args[0].endswith('.hdf5') or args[0].endswith('.h5'):
+            return True
 
     try:
         import h5py
@@ -126,12 +126,6 @@ def read_table_hdf5(input, path=None, character_as_bytes=True):
 
         # If a file object was passed, then we need to extract the filename
         # because h5py cannot properly read in file objects.
-
-        if hasattr(input, 'read'):
-            try:
-                input = input.name
-            except AttributeError:
-                raise TypeError("h5py can only open regular files")
 
         # Open the file for reading, and recursively call read_table_hdf5 with
         # the file object and the path.
