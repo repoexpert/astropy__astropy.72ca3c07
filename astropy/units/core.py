@@ -1681,6 +1681,11 @@ class IrreducibleUnit(NamedUnit):
     only once instance of such a unit per type.
     """
 
+    def __hash__(self):
+        # Since this class defines __eq__, it will become unhashable
+        # on Python 3.x, so we need to define our own hash.
+        return id(self)
+
     def __reduce__(self):
         # When IrreducibleUnit objects are passed to other processes
         # over multiprocessing, they need to be recreated to be the
@@ -1990,11 +1995,6 @@ class Unit(NamedUnit, metaclass=_UnitMetaClass):
 
     def is_unity(self):
         return self._represents.is_unity()
-
-    def __hash__(self):
-        if self._hash is None:
-            self._hash = hash((self.name, self._represents))
-        return self._hash
 
     @classmethod
     def _from_physical_type_id(cls, physical_type_id):
