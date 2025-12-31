@@ -272,13 +272,27 @@ class _TableBaseHDU(ExtensionHDU, _TableLikeHDU):
     which perform their own heap maintenance.
     """
 
-    def __init__(self, data=None, header=None, name=None, uint=False, ver=None,
-                 character_as_bytes=False):
+    def __init__(self, data=None, header=None, name=None, uint=False):
+        """
+        Parameters
+        ----------
+        header : Header instance
+            header to be used
 
-        super().__init__(data=data, header=header, name=name, ver=ver)
+        data : array
+            data to be used
+
+        name : str
+            name to be populated in ``EXTNAME`` keyword
+
+        uint : bool, optional
+            set to `True` if the table contains unsigned integer columns.
+        """
+
+        super(_TableBaseHDU, self).__init__(data=data, header=header,
+                                            name=name)
 
         self._uint = uint
-        self._character_as_bytes = character_as_bytes
 
         if data is DELAYED:
             # this should never happen
@@ -704,25 +718,6 @@ class _TableBaseHDU(ExtensionHDU, _TableLikeHDU):
 class TableHDU(_TableBaseHDU):
     """
     FITS ASCII table extension HDU class.
-
-    Parameters
-    ----------
-    data : array or `FITS_rec`
-        Data to be used.
-    header : `Header`
-        Header to be used.
-    name : str
-        Name to be populated in ``EXTNAME`` keyword.
-    ver : int > 0 or None, optional
-        The ver of the HDU, will be the value of the keyword ``EXTVER``.
-        If not given or None, it defaults to the value of the ``EXTVER``
-        card of the ``header`` or 1.
-        (default: None)
-    character_as_bytes : bool
-        Whether to return bytes for string columns. By default this is `False`
-        and (unicode) strings are returned, but this does not respect memory
-        mapping and loads the whole column in memory when accessed.
-
     """
 
     _extension = 'TABLE'
@@ -818,45 +813,10 @@ class TableHDU(_TableBaseHDU):
 class BinTableHDU(_TableBaseHDU):
     """
     Binary table HDU class.
-
-    Parameters
-    ----------
-    data : array, `FITS_rec`, or `~astropy.table.Table`
-        Data to be used.
-    header : `Header`
-        Header to be used.
-    name : str
-        Name to be populated in ``EXTNAME`` keyword.
-    uint : bool, optional
-        Set to `True` if the table contains unsigned integer columns.
-    ver : int > 0 or None, optional
-        The ver of the HDU, will be the value of the keyword ``EXTVER``.
-        If not given or None, it defaults to the value of the ``EXTVER``
-        card of the ``header`` or 1.
-        (default: None)
-    character_as_bytes : bool
-        Whether to return bytes for string columns. By default this is `False`
-        and (unicode) strings are returned, but this does not respect memory
-        mapping and loads the whole column in memory when accessed.
-
     """
 
     _extension = 'BINTABLE'
     _ext_comment = 'binary table extension'
-
-    def __init__(self, data=None, header=None, name=None, uint=False, ver=None,
-                 character_as_bytes=False):
-        from astropy.table import Table
-        if isinstance(data, Table):
-            from astropy.io.fits.convenience import table_to_hdu
-            hdu = table_to_hdu(data)
-            if header is not None:
-                hdu.header.update(header)
-            data = hdu.data
-            header = hdu.header
-
-        super().__init__(data, header, name=name, uint=uint, ver=ver,
-                         character_as_bytes=character_as_bytes)
 
     @classmethod
     def match_header(cls, header):
