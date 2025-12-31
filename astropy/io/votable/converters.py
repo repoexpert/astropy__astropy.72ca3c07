@@ -683,34 +683,18 @@ class FloatingPoint(Numeric):
     """
     default = np.nan
 
-    def __init__(self, field, config=None, pos=None):
-        if config is None:
-            config = {}
-
+    def __init__(self, field, config={}, pos=None):
         Numeric.__init__(self, field, config, pos)
 
         precision = field.precision
-        width = field.width
-
         if precision is None:
-            format_parts = ['{!r:>']
+            self._output_format = "%g"
+        elif precision.startswith("E"):
+            self._output_format = "%%.%dE" % (int(precision[1:]))
+        elif precision.startswith("F"):
+            self._output_format = "%%.%dg" % (int(precision[1:]))
         else:
-            format_parts = ['{:']
-
-        if width is not None:
-            format_parts.append(str(width))
-
-        if precision is not None:
-            if precision.startswith("E"):
-                format_parts.append(f'.{int(precision[1:]):d}g')
-            elif precision.startswith("F"):
-                format_parts.append(f'.{int(precision[1:]):d}f')
-            else:
-                format_parts.append(f'.{int(precision):d}f')
-
-        format_parts.append('}')
-
-        self._output_format = ''.join(format_parts)
+            self._output_format = "%%.%dg" % (int(precision))
 
         self.nan = np.array(np.nan, self.format)
 
