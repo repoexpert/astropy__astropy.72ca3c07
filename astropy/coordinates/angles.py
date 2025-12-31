@@ -527,10 +527,7 @@ class Latitude(Angle):
         If the angle parameter is an instance of :class:`~astropy.coordinates.Longitude`.
     """
     def __new__(cls, angle, unit=None, **kwargs):
-        # Forbid creating a Lat from a Long.
-        if isinstance(angle, Longitude):
-            raise TypeError("A Latitude angle cannot be created from a Longitude angle")
-        self = super().__new__(cls, angle, unit=unit, **kwargs)
+        self = super(Latitude, cls).__new__(cls, angle, unit=unit, **kwargs)
         self._validate_angles()
         return self
 
@@ -556,12 +553,9 @@ class Latitude(Angle):
                              'got {}'.format(angles.to(u.degree)))
 
     def __setitem__(self, item, value):
-        # Forbid assigning a Long to a Lat.
-        if isinstance(value, Longitude):
-            raise TypeError("A Longitude angle cannot be assigned to a Latitude angle")
         # first check bounds
         self._validate_angles(value)
-        super().__setitem__(item, value)
+        super(Latitude, self).__setitem__(item, value)
 
     # Any calculation should drop to Angle
     def __array_ufunc__(self, *args, **kwargs):
@@ -632,22 +626,13 @@ class Longitude(Angle):
     _default_wrap_angle = Angle(360 * u.deg)
     info = LongitudeInfo()
 
-    def __new__(cls, angle, unit=None, wrap_angle=None, **kwargs):
-        # Forbid creating a Long from a Lat.
-        if isinstance(angle, Latitude):
-            raise TypeError("A Longitude angle cannot be created from "
-                            "a Latitude angle.")
-        self = super().__new__(cls, angle, unit=unit, **kwargs)
-        if wrap_angle is None:
-            wrap_angle = getattr(angle, 'wrap_angle', self._default_wrap_angle)
+    def __new__(cls, angle, unit=None, wrap_angle=360 * u.deg, **kwargs):
+        self = super(Longitude, cls).__new__(cls, angle, unit=unit, **kwargs)
         self.wrap_angle = wrap_angle
         return self
 
     def __setitem__(self, item, value):
-        # Forbid assigning a Lat to a Long.
-        if isinstance(value, Latitude):
-            raise TypeError("A Latitude angle cannot be assigned to a Longitude angle")
-        super().__setitem__(item, value)
+        super(Longitude, self).__setitem__(item, value)
         self._wrap_internal()
 
     def _wrap_internal(self):
