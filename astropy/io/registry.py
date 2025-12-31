@@ -494,7 +494,7 @@ def read(cls, *args, format=None, cache=False, **kwargs):
             fileobj = None
 
             if len(args):
-                if isinstance(args[0], PATH_TYPES) and not os.path.isdir(args[0]):
+                if isinstance(args[0], PATH_TYPES):
                     from astropy.utils.data import get_readable_fileobj
                     # path might be a pathlib.Path object
                     if isinstance(args[0], pathlib.Path):
