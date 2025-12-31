@@ -519,11 +519,9 @@ class SigmaClip:
                                             copy=copy)
 
 
-def sigma_clip(data, sigma=3, sigma_lower=None, sigma_upper=None, maxiters=5,
-               cenfunc='median', stdfunc='std', axis=None, masked=True,
-               return_bounds=False, copy=True, grow=False):
-    """
-    Perform sigma-clipping on the provided data.
+def sigma_clip(data, sig=3, iters=1, cenfunc=np.ma.median, varfunc=np.var,
+               axis=None, copy=True):
+    """Perform sigma-clipping on the provided data.
 
     The data will be iterated over, each time rejecting values that are
     less or more than a specified number of standard deviations from a
