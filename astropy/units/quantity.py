@@ -58,59 +58,6 @@ class Conf(_config.ConfigNamespace):
 conf = Conf()
 
 
-class QuantityIterator:
-    """
-    Flat iterator object to iterate over Quantities
-
-    A `QuantityIterator` iterator is returned by ``q.flat`` for any Quantity
-    ``q``.  It allows iterating over the array as if it were a 1-D array,
-    either in a for-loop or by calling its `next` method.
-
-    Iteration is done in C-contiguous style, with the last index varying the
-    fastest. The iterator can also be indexed using basic slicing or
-    advanced indexing.
-
-    See Also
-    --------
-    Quantity.flatten : Returns a flattened copy of an array.
-
-    Notes
-    -----
-    `QuantityIterator` is inspired by `~numpy.ma.core.MaskedIterator`.  It
-    is not exported by the `~astropy.units` module.  Instead of
-    instantiating a `QuantityIterator` directly, use `Quantity.flat`.
-    """
-
-    def __init__(self, q):
-        self._quantity = q
-        self._dataiter = q.view(np.ndarray).flat
-
-    def __iter__(self):
-        return self
-
-    def __getitem__(self, indx):
-        out = self._dataiter.__getitem__(indx)
-        # For single elements, ndarray.flat.__getitem__ returns scalars; these
-        # need a new view as a Quantity.
-        if isinstance(out, type(self._quantity)):
-            return out
-        else:
-            return self._quantity._new_view(out)
-
-    def __setitem__(self, index, value):
-        self._dataiter[index] = self._quantity._to_own_unit(value)
-
-    def __next__(self):
-        """
-        Return the next value, or raise StopIteration.
-        """
-        out = next(self._dataiter)
-        # ndarray.flat._dataiter returns scalars, so need a view as a Quantity.
-        return self._quantity._new_view(out)
-
-    next = __next__
-
-
 class QuantityInfoBase(ParentDtypeInfo):
     # This is on a base class rather than QuantityInfo directly, so that
     # it can be used for EarthLocationInfo yet make clear that that class
@@ -1404,24 +1351,7 @@ class Quantity(np.ndarray):
         self.view(np.ndarray).fill(self._to_own_unit(value))
 
     # Shape manipulation: resize cannot be done (does not own data), but
-    # shape, transpose, swapaxes, flatten, ravel, squeeze all OK.  Only
-    # the flat iterator needs to be overwritten, otherwise single items are
-    # returned as numbers.
-    @property
-    def flat(self):
-        """A 1-D iterator over the Quantity array.
-
-        This returns a ``QuantityIterator`` instance, which behaves the same
-        as the `~numpy.flatiter` instance returned by `~numpy.ndarray.flat`,
-        and is similar to, but not a subclass of, Python's built-in iterator
-        object.
-        """
-        return QuantityIterator(self)
-
-    @flat.setter
-    def flat(self, value):
-        y = self.ravel()
-        y[:] = value
+    # shape, transpose, swapaxes, flatten, ravel, squeeze all OK.
 
     # Item selection and manipulation
     # repeat, sort, compress, diagonal OK
