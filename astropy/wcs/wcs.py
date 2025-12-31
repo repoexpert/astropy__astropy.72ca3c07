@@ -138,9 +138,6 @@ else:
     InvalidTabularParametersError = None
 
 
-# Additional relax bit flags
-WCSHDO_SIP = 0x80000
-
 # Regular expression defining SIP keyword It matches keyword that starts with A
 # or B, optionally followed by P, followed by an underscore then a number in
 # range of 0-19, followed by an underscore and another number in range of 0-19.
@@ -375,7 +372,7 @@ class WCS(FITSWCSAPIMixin, WCSBase):
 
     def __init__(self, header=None, fobj=None, key=' ', minerr=0.0,
                  relax=True, naxis=None, keysel=None, colsel=None,
-                 fix=True, translate_units='', _do_set=True):
+                 fix=True, translate_units=''):
         close_fds = []
 
         if header is None:
@@ -461,9 +458,7 @@ class WCS(FITSWCSAPIMixin, WCSBase):
 
             self.naxis = est_naxis
 
-            header = fits.Header.fromstring(header_string)
-
-            det2im = self._read_det2im_kw(header, fobj, err=minerr)
+            det2im = self._read_det2im_kw(header, fobj)
             cpdis = self._read_distortion_kw(
                 header, fobj, dist='CPDIS', err=minerr)
             sip = self._read_sip_kw(header, wcskey=key)
@@ -509,12 +504,7 @@ distortion paper lookup tables or SIP distortion, you must select or
 reduce these to 2 dimensions using the naxis kwarg.
 """.format(wcsprm.naxis))
 
-            header_naxis = header.get('NAXIS', None)
-            if header_naxis is not None and header_naxis < wcsprm.naxis:
-                warnings.warn(
-                    "The WCS transformation has more axes ({:d}) than the "
-                    "image it is associated with ({:d})".format(
-                        wcsprm.naxis, header_naxis), FITSFixedWarning)
+            header = fits.Header.fromstring(header_string)
 
         self._get_naxis(header)
         WCSBase.__init__(self, sip, cpdis, wcsprm, det2im)
@@ -527,8 +517,7 @@ reduce these to 2 dimensions using the naxis kwarg.
             else:
                 self.fix(translate_units=translate_units)
 
-        if _do_set:
-            self.wcs.set()
+        self.wcs.set()
 
         for fd in close_fds:
             fd.close()
@@ -709,7 +698,7 @@ reduce these to 2 dimensions using the naxis kwarg.
                         format(key, val),
                         FITSFixedWarning)
 
-    def calc_footprint(self, header=None, undistort=True, axes=None, center=True):
+    def calcFootprint(self, header=None, undistort=True, axes=None):
         """
         Calculates the footprint of the image on the sky.
 
@@ -733,9 +722,6 @@ reduce these to 2 dimensions using the naxis kwarg.
             image.  Otherwise, use the ``NAXIS1`` and ``NAXIS2``
             keywords from the header that was used to create this
             `WCS` object.
-
-        center : bool, optional
-            If `True` use the center of the pixel, otherwise use the corner.
 
         Returns
         -------
@@ -762,23 +748,17 @@ reduce these to 2 dimensions using the naxis kwarg.
             raise ValueError(
                     "Image size could not be determined.")
 
-        if center:
-            corners = np.array([[1, 1],
-                                [1, naxis2],
-                                [naxis1, naxis2],
-                                [naxis1, 1]], dtype=np.float64)
-        else:
-            corners = np.array([[0.5, 0.5],
-                                [0.5, naxis2 + 0.5],
-                                [naxis1 + 0.5, naxis2 + 0.5],
-                                [naxis1 + 0.5, 0.5]], dtype=np.float64)
+        corners = np.array([[1, 1],
+                            [1, naxis2],
+                            [naxis1, naxis2],
+                            [naxis1, 1]], dtype=np.float64)
 
         if undistort:
             return self.all_pix2world(corners, 1)
         else:
             return self.wcs_pix2world(corners, 1)
 
-    def _read_det2im_kw(self, header, fobj, err=0.0):
+    def _read_det2im_kw(self, header, fobj):
         """
         Create a `distortion paper`_ type lookup table for detector to
         image plane correction.
@@ -802,9 +782,7 @@ reduce these to 2 dimensions using the naxis kwarg.
         tables = {}
         for i in range(1, self.naxis + 1):
             d_error = header.get(err_kw + str(i), 0.0)
-            if d_error < err:
-                tables[i] = None
-                continue
+            tables[i] = None
             distortion = dist + str(i)
             if distortion in header:
                 dis = header[distortion].lower()
@@ -1019,29 +997,22 @@ reduce these to 2 dimensions using the naxis kwarg.
             if cpdis is None:
                 return
 
-            hdulist[0].header[f'{dist}{num:d}'] = (
-                'LOOKUP', 'Prior distortion function type')
-            hdulist[0].header[f'{d_kw}{num:d}.EXTVER'] = (
-                num, 'Version number of WCSDVARR extension')
-            hdulist[0].header[f'{d_kw}{num:d}.NAXES'] = (
-                len(cpdis.data.shape), f'Number of independent variables in {dist} function')
-
-            for i in range(cpdis.data.ndim):
-                jth = {1: '1st', 2: '2nd', 3: '3rd'}.get(i + 1, f'{i + 1}th')
-                hdulist[0].header[f'{d_kw}{num:d}.AXIS.{i + 1:d}'] = (
-                    i + 1,
-                    f'Axis number of the {jth} variable in a {dist} function')
+            hdulist[0].header.update('{0}{1:d}'.format(dist, num), 'LOOKUP')
+            hdulist[0].header.update('{0}{1:d}.EXTVER'.format(d_kw, num),
+                                     len(hdulist))
+            hdulist[0].header.update('{0}{1:d}.AXIS.{1:d}'.format(d_kw, num),
+                                     num)
 
             image = fits.ImageHDU(cpdis.data, name='WCSDVARR')
             header = image.header
 
-            header['CRPIX1'] = (cpdis.crpix[0], 'Coordinate system reference pixel')
-            header['CRPIX2'] = (cpdis.crpix[1], 'Coordinate system reference pixel')
-            header['CRVAL1'] = (cpdis.crval[0], 'Coordinate system value at reference pixel')
-            header['CRVAL2'] = (cpdis.crval[1], 'Coordinate system value at reference pixel')
-            header['CDELT1'] = (cpdis.cdelt[0], 'Coordinate increment along axis')
-            header['CDELT2'] = (cpdis.cdelt[1], 'Coordinate increment along axis')
-            image.ver = int(hdulist[0].header[f'{d_kw}{num:d}.EXTVER'])
+            header.update('CRPIX1', cpdis.crpix[0])
+            header.update('CRPIX2', cpdis.crpix[1])
+            header.update('CRVAL1', cpdis.crval[0])
+            header.update('CRVAL2', cpdis.crval[1])
+            header.update('CDELT1', cpdis.cdelt[0])
+            header.update('CDELT2', cpdis.cdelt[1])
+
             hdulist.append(image)
 
         write_dist(1, self.cpdis1)
@@ -2573,7 +2544,7 @@ reduce these to 2 dimensions using the naxis kwarg.
 
         return hdulist
 
-    def to_header(self, relax=None, key=None):
+    def to_header(self, relax=False):
         """Generate an `astropy.io.fits.Header` object with the basic WCS
         and SIP information stored in this object.  This should be
         logically identical to the input FITS file, but it will be
@@ -2645,69 +2616,18 @@ reduce these to 2 dimensions using the naxis kwarg.
              `to_header` tries hard to write meaningful comments.
 
           8. Keyword order may be changed.
-
         """
-        # default precision for numerical WCS keywords
-        precision = WCSHDO_P14  # Defined by C-ext  # noqa: F821
-        display_warning = False
-        if relax is None:
-            display_warning = True
-            relax = False
-
-        if relax not in (True, False):
-            do_sip = relax & WCSHDO_SIP
-            relax &= ~WCSHDO_SIP
-        else:
-            do_sip = relax
-            relax = WCSHDO_all if relax is True else WCSHDO_safe  # Defined by C-ext  # noqa: F821
-
-        relax = precision | relax
 
         if self.wcs is not None:
-            if key is not None:
-                orig_key = self.wcs.alt
-                self.wcs.alt = key
             header_string = self.wcs.to_header(relax)
             header = fits.Header.fromstring(header_string)
-            keys_to_remove = ["", " ", "COMMENT"]
-            for kw in keys_to_remove:
-                if kw in header:
-                    del header[kw]
         else:
             header = fits.Header()
 
-        if do_sip and self.sip is not None:
-            if self.wcs is not None and any(not ctyp.endswith('-SIP') for ctyp in self.wcs.ctype):
-                self._fix_ctype(header, add_sip=True)
+        if self.sip is not None:
+            for key, val in self._write_sip_kw().items():
+                header.update(key, val)
 
-            for kw, val in self._write_sip_kw().items():
-                header[kw] = val
-
-        if not do_sip and self.wcs is not None and any(self.wcs.ctype) and self.sip is not None:
-            # This is called when relax is not False or WCSHDO_SIP
-            # The default case of ``relax=None`` is handled further in the code.
-            header = self._fix_ctype(header, add_sip=False)
-
-        if display_warning:
-            full_header = self.to_header(relax=True, key=key)
-            missing_keys = []
-            for kw, val in full_header.items():
-                if kw not in header:
-                    missing_keys.append(kw)
-
-            if len(missing_keys):
-                warnings.warn(
-                    "Some non-standard WCS keywords were excluded: {} "
-                    "Use the ``relax`` kwarg to control this.".format(
-                        ', '.join(missing_keys)),
-                    AstropyWarning)
-            # called when ``relax=None``
-            # This is different from the case of ``relax=False``.
-            if any(self.wcs.ctype) and self.sip is not None:
-                header = self._fix_ctype(header, add_sip=False, log_message=False)
-        # Finally reset the key. This must be called after ``_fix_ctype``.
-        if key is not None:
-            self.wcs.alt = orig_key
         return header
 
     def _fix_ctype(self, header, add_sip=True, log_message=True):
