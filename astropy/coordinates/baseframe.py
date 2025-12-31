@@ -1280,62 +1280,44 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
     def _frameattr_equiv(left_fattr, right_fattr):
         """
         Determine if two frame attributes are equivalent.  Implemented as a
-        staticmethod mainly as a convenient location, although conceivable it
+        staticmethod mainly as a convenient location, althought conceivable it
         might be desirable for subclasses to override this behavior.
 
-        Primary purpose is to check for equality of representations.  This
-        aspect can actually be simplified/removed now that representations have
-        equality defined.
+        Primary purpose is to check for equality of representations, since by
+        default representation equality is only "is it the same object", which
+        is too strict for frame comparisons.
 
-        Secondary purpose is to check for equality of coordinate attributes,
-        which first checks whether they themselves are in equivalent frames
-        before checking for equality in the normal fashion.  This is because
-        checking for equality with non-equivalent frames raises an error.
+        Note: this method may be removed when/if representations have an
+        appropriate equality defined.
         """
-        if left_fattr is right_fattr:
-            # shortcut if it's exactly the same object
-            return True
-        elif left_fattr is None or right_fattr is None:
-            # shortcut if one attribute is unspecified and the other isn't
-            return False
-
-        left_is_repr = isinstance(left_fattr, r.BaseRepresentationOrDifferential)
-        right_is_repr = isinstance(right_fattr, r.BaseRepresentationOrDifferential)
-        if left_is_repr and right_is_repr:
-            # both are representations.
-            if (getattr(left_fattr, 'differentials', False) or
-                    getattr(right_fattr, 'differentials', False)):
-                warnings.warn('Two representation frame attributes were '
-                              'checked for equivalence when at least one of'
-                              ' them has differentials.  This yields False '
-                              'even if the underlying representations are '
-                              'equivalent (although this may change in '
-                              'future versions of Astropy)', AstropyWarning)
-                return False
-            if isinstance(right_fattr, left_fattr.__class__):
-                # if same representation type, compare components.
-                return np.all([(getattr(left_fattr, comp) ==
-                                getattr(right_fattr, comp))
-                               for comp in left_fattr.components])
-            else:
-                # convert to cartesian and see if they match
-                return np.all(left_fattr.to_cartesian().xyz ==
-                              right_fattr.to_cartesian().xyz)
-        elif left_is_repr or right_is_repr:
-            return False
-
-        left_is_coord = isinstance(left_fattr, BaseCoordinateFrame)
-        right_is_coord = isinstance(right_fattr, BaseCoordinateFrame)
-        if left_is_coord and right_is_coord:
-            # both are coordinates
-            if left_fattr.is_equivalent_frame(right_fattr):
-                return np.all(left_fattr == right_fattr)
+        if isinstance(left_fattr, r.BaseRepresentationOrDifferential):
+            if left_fattr is right_fattr:
+                # shortcut if it's exactly the same object
+                return True
+            elif isinstance(right_fattr, r.BaseRepresentationOrDifferential):
+                # both are representations.
+                if (getattr(left_fattr, 'differentials', False) or
+                        getattr(right_fattr, 'differentials', False)):
+                    warnings.warn('Two representation frame attributes were '
+                                  'checked for equivalence when at least one of'
+                                  ' them has differentials.  This yields False '
+                                  'even if the underlying representations are '
+                                  'equivalent (although this may change in '
+                                  'future versions of Astropy)', AstropyWarning)
+                    return False
+                if isinstance(right_fattr, left_fattr.__class__):
+                    # if same representation type, compare components.
+                    return np.all([(getattr(left_fattr, comp) ==
+                                    getattr(right_fattr, comp))
+                                   for comp in left_fattr.components])
+                else:
+                    # convert to cartesian and see if they match
+                    return np.all(left_fattr.to_cartesian().xyz ==
+                                  right_fattr.to_cartesian().xyz)
             else:
                 return False
-        elif left_is_coord or right_is_coord:
-            return False
-
-        return np.all(left_fattr == right_fattr)
+        else:
+            return np.all(left_fattr == right_fattr)
 
     def is_equivalent_frame(self, other):
         """
