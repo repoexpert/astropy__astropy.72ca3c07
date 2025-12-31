@@ -1,6 +1,7 @@
 # -*- coding: utf-8 -*-
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 
+import warnings
 import copy
 from collections.abc import MappingView
 from types import MappingProxyType
@@ -10,6 +11,7 @@ import numpy as np
 from astropy import units as u
 from astropy.utils.state import ScienceState
 from astropy.utils.decorators import format_doc, classproperty, deprecated
+from astropy.utils.exceptions import AstropyDeprecationWarning
 from astropy.coordinates.angles import Angle
 from astropy.coordinates.matrix_utilities import rotation_matrix, matrix_product, matrix_transpose
 from astropy.coordinates import representation as r
@@ -96,12 +98,12 @@ class galactocentric_frame_defaults(ScienceState):
     modified globally::
 
         >>> from astropy.coordinates import galactocentric_frame_defaults
-        >>> _ = galactocentric_frame_defaults.set('v4.0') # doctest: +SKIP
-        >>> Galactocentric() # doctest: +SKIP
+        >>> _ = galactocentric_frame_defaults.set('v4.0')
+        >>> Galactocentric() # doctest: +FLOAT_CMP
         <Galactocentric Frame (galcen_coord=<ICRS Coordinate: (ra, dec) in deg
             (266.4051, -28.936175)>, galcen_distance=8.122 kpc, galcen_v_sun=(12.9, 245.6, 7.78) km / s, z_sun=20.8 pc, roll=0.0 deg)>
-        >>> _ = galactocentric_frame_defaults.set('pre-v4.0') # doctest: +SKIP
-        >>> Galactocentric() # doctest: +SKIP
+        >>> _ = galactocentric_frame_defaults.set('pre-v4.0')
+        >>> Galactocentric() # doctest: +FLOAT_CMP
         <Galactocentric Frame (galcen_coord=<ICRS Coordinate: (ra, dec) in deg
             (266.4051, -28.936175)>, galcen_distance=8.3 kpc, galcen_v_sun=(11.1, 232.24, 7.25) km / s, z_sun=27.0 pc, roll=0.0 deg)>
 
@@ -142,199 +144,101 @@ class galactocentric_frame_defaults(ScienceState):
 
     """
 
-    _latest_value = 'v4.0'
-    _value = None
+    # the default is to use the original definition of this frame
+    # TODO: change this to 'latest' in v4.1?
+    _value = 'pre-v4.0'
     _references = None
-    _state = dict()  # all other data
 
-    # Note: _StateProxy() produces read-only view of enclosed mapping.
-    _registry = {
-        "v4.0": {
-            "parameters": _StateProxy(
-                {
-                    "galcen_coord": ICRS(
-                        ra=266.4051 * u.degree, dec=-28.936175 * u.degree
-                    ),
-                    "galcen_distance": 8.122 * u.kpc,
-                    "galcen_v_sun": r.CartesianDifferential(
-                        [12.9, 245.6, 7.78] * (u.km / u.s)
-                    ),
-                    "z_sun": 20.8 * u.pc,
-                    "roll": 0 * u.deg,
-                }
-            ),
-            "references": _StateProxy(
-                {
-                    "galcen_coord": "https://ui.adsabs.harvard.edu/abs/2004ApJ...616..872R",
-                    "galcen_distance": "https://ui.adsabs.harvard.edu/abs/2018A%26A...615L..15G",
-                    "galcen_v_sun": [
-                        "https://ui.adsabs.harvard.edu/abs/2018RNAAS...2..210D",
-                        "https://ui.adsabs.harvard.edu/abs/2018A%26A...615L..15G",
-                        "https://ui.adsabs.harvard.edu/abs/2004ApJ...616..872R",
-                    ],
-                    "z_sun": "https://ui.adsabs.harvard.edu/abs/2019MNRAS.482.1417B",
-                    "roll": None,
-                }
-            ),
-        },
-        "pre-v4.0": {
-            "parameters": _StateProxy(
-                {
-                    "galcen_coord": ICRS(
-                        ra=266.4051 * u.degree, dec=-28.936175 * u.degree
-                    ),
-                    "galcen_distance": 8.3 * u.kpc,
-                    "galcen_v_sun": r.CartesianDifferential(
-                        [11.1, 220 + 12.24, 7.25] * (u.km / u.s)
-                    ),
-                    "z_sun": 27.0 * u.pc,
-                    "roll": 0 * u.deg,
-                }
-            ),
-            "references": _StateProxy(
-                {
-                    "galcen_coord": "https://ui.adsabs.harvard.edu/abs/2004ApJ...616..872R",
-                    "galcen_distance": "https://ui.adsabs.harvard.edu/#abs/2009ApJ...692.1075G",
-                    "galcen_v_sun": [
-                        "https://ui.adsabs.harvard.edu/#abs/2010MNRAS.403.1829S",
-                        "https://ui.adsabs.harvard.edu/#abs/2015ApJS..216...29B",
-                    ],
-                    "z_sun": "https://ui.adsabs.harvard.edu/#abs/2001ApJ...553..184C",
-                    "roll": None,
-                }
-            ),
-        },
-    }
-
-    @classproperty  # read-only
-    def parameters(cls):
-        return cls._value
-
-    @classproperty  # read-only
-    def references(cls):
-        return cls._references
-
-    @classmethod
-    def get_from_registry(cls, name: str):
+    @staticmethod
+    def get_solar_params_from_string(arg):
+        """Return Galactocentric solar parameters given string names for the
+        parameter sets.
         """
-        Return Galactocentric solar parameters and metadata given string names
-        for the parameter sets. This method ensures the returned state is a
-        mutable copy, so any changes made do not affect the registry state.
-
-        Returns
-        -------
-        state : dict
-            Copy of the registry for the string name.
-            Should contain, at minimum:
-
-            - "parameters": dict
-                Galactocentric solar parameters
-            - "references" : Dict[str, Union[str, Sequence[str]]]
-                References for "parameters".
-                Fields are str or sequence of str.
-
-        Raises
-        ------
-        KeyError
-            If invalid string input to registry
-            to retrieve solar parameters for Galactocentric frame.
-
-        """
-        # Resolve the meaning of 'latest': latest parameter set is from v4.0
+        # Resolve the meaning of 'latest': The latest parameter set is from v4.0
         # - update this as newer parameter choices are added
-        if name == 'latest':
-            name = cls._latest_value
+        if arg == 'latest':
+            arg = 'v4.0'
 
-        # Get the state from the registry.
-        # Copy to ensure registry is immutable to modifications of "_value".
-        # Raises KeyError if `name` is invalid string input to registry
-        # to retrieve solar parameters for Galactocentric frame.
-        state = copy.deepcopy(cls._registry[name])  # ensure mutable
+        params = dict()
+        references = dict()
 
-        return state
+        if arg == 'pre-v4.0':
+            params['galcen_coord'] = ICRS(ra=266.4051*u.degree,
+                                          dec=-28.936175*u.degree)
+            references['galcen_coord'] = \
+                'https://ui.adsabs.harvard.edu/abs/2004ApJ...616..872R'
 
-    @deprecated("v4.2", alternative="`get_from_registry`")
-    @classmethod
-    def get_solar_params_from_string(cls, arg):
-        """
-        Return Galactocentric solar parameters given string names
-        for the parameter sets.
+            params['galcen_distance'] = 8.3*u.kpc
+            references['galcen_distance'] = \
+                'https://ui.adsabs.harvard.edu/#abs/2009ApJ...692.1075G'
 
-        Returns
-        -------
-        parameters : dict
-            Copy of Galactocentric solar parameters from registry
+            # Note: a more recent value for U is 11.1 from SBD10, but that is
+            # not used here to maintain consistency with previous versions of
+            # astropy
+            params['galcen_v_sun'] = r.CartesianDifferential([11.1, 220+12.24, 7.25]*u.km/u.s)
+            references['galcen_v_sun'] = [
+                'https://ui.adsabs.harvard.edu/#abs/2010MNRAS.403.1829S',
+                'https://ui.adsabs.harvard.edu/#abs/2015ApJS..216...29B']
 
-        Raises
-        ------
-        KeyError
-            If invalid string input to registry
-            to retrieve solar parameters for Galactocentric frame.
+            params['z_sun'] = 27.0*u.pc
+            references['z_sun'] = \
+                'https://ui.adsabs.harvard.edu/#abs/2001ApJ...553..184C'
 
-        """
-        return cls.get_from_registry(arg)["parameters"]
+            params['roll'] = 0*u.deg
+            references['roll'] = None
+
+        elif arg == 'v4.0':
+            params['galcen_coord'] = ICRS(ra=266.4051*u.degree,
+                                          dec=-28.936175*u.degree)
+            references['galcen_coord'] = \
+                'https://ui.adsabs.harvard.edu/abs/2004ApJ...616..872R'
+
+            params['galcen_distance'] = 8.122*u.kpc
+            references['galcen_distance'] = \
+                'https://ui.adsabs.harvard.edu/abs/2018A%26A...615L..15G'
+
+            params['galcen_v_sun'] = r.CartesianDifferential([12.9, 245.6, 7.78]*u.km/u.s)
+            references['galcen_v_sun'] = [
+                'https://ui.adsabs.harvard.edu/abs/2018RNAAS...2..210D',
+                'https://ui.adsabs.harvard.edu/abs/2018A%26A...615L..15G',
+                'https://ui.adsabs.harvard.edu/abs/2004ApJ...616..872R']
+
+            params['z_sun'] = 20.8*u.pc
+            references['z_sun'] = \
+                'https://ui.adsabs.harvard.edu/abs/2019MNRAS.482.1417B'
+
+            params['roll'] = 0*u.deg
+            references['roll'] = None
+
+        else:
+            raise ValueError('Invalid string input to retrieve solar '
+                             'parameters for Galactocentric frame: "{}"'
+                             .format(arg))
+
+        return params, references
 
     @classmethod
     def validate(cls, value):
-        if value is None:
-            value = cls._latest_value
-
         if isinstance(value, str):
-            state = cls.get_from_registry(value)
-            cls._references = state["references"]
-            cls._state = state
-            parameters = state["parameters"]
+            params, refs = cls.get_solar_params_from_string(value)
+            cls._references = refs
+            return params
 
         elif isinstance(value, dict):
-            parameters = value
+            return value
 
         elif isinstance(value, Galactocentric):
             # turn the frame instance into a dict of frame attributes
-            parameters = dict()
+            params = dict()
             for k in value.frame_attributes:
-                parameters[k] = getattr(value, k)
+                params[k] = getattr(value, k)
             cls._references = value.frame_attribute_references.copy()
-            cls._state = dict(parameters=parameters,
-                              references=cls._references)
+            return params
 
         else:
             raise ValueError("Invalid input to retrieve solar parameters for "
                              "Galactocentric frame: input must be a string, "
                              "dict, or Galactocentric instance")
-
-        return parameters
-
-    @classmethod
-    def register(cls, name: str, parameters: dict, references=None,
-                 **meta: dict):
-        """Register a set of parameters.
-
-        Parameters
-        ----------
-        name : str
-            The registration name for the parameter and metadata set.
-        parameters : dict
-            The solar parameters for Galactocentric frame.
-        references : dict or None, optional
-            References for contents of `parameters`.
-            None becomes empty dict.
-        **meta: dict, optional
-            Any other properties to register.
-
-        """
-        # check on contents of `parameters`
-        must_have = {"galcen_coord", "galcen_distance", "galcen_v_sun",
-                     "z_sun", "roll"}
-        missing = must_have.difference(parameters)
-        if missing:
-            raise ValueError(f"Missing parameters: {missing}")
-
-        references = references or {}  # None -> {}
-
-        state = dict(parameters=parameters, references=references)
-        state.update(meta)  # meta never has keys "parameters" or "references"
-
-        cls._registry[name] = state
 
 
 doc_components = """
@@ -374,6 +278,10 @@ doc_footer = """
 
     Examples
     --------
+    .. testsetup::
+
+        >>> from astropy.coordinates import galactocentric_frame_defaults
+        >>> _ = galactocentric_frame_defaults.set('pre-v4.0')
 
     To transform to the Galactocentric frame with the default
     frame attributes, pass the uninstantiated class name to the
@@ -386,20 +294,20 @@ doc_footer = """
         ...                    distance=[11.5, 24.12] * u.kpc,
         ...                    frame='icrs')
         >>> c.transform_to(coord.Galactocentric) # doctest: +FLOAT_CMP
-        <SkyCoord (Galactocentric: galcen_coord=<ICRS Coordinate: (ra, dec) in deg
-            (266.4051, -28.936175)>, galcen_distance=8.122 kpc, galcen_v_sun=(12.9, 245.6, 7.78) km / s, z_sun=20.8 pc, roll=0.0 deg): (x, y, z) in kpc
-            [( -9.43489286, -9.40062188, 6.51345359),
-             (-21.11044918, 18.76334013, 7.83175149)]>
+        <Galactocentric Coordinate (galcen_coord=<ICRS Coordinate: (ra, dec) in deg
+            ( 266.4051, -28.936175)>, galcen_distance=8.3 kpc, galcen_v_sun=( 11.1,  232.24,  7.25) km / s, z_sun=27.0 pc, roll=0.0 deg): (x, y, z) in kpc
+            [( -9.6083819 ,  -9.40062188,  6.52056066),
+             (-21.28302307,  18.76334013,  7.84693855)]>
 
 
     To specify a custom set of parameters, you have to include extra keyword
     arguments when initializing the Galactocentric frame object::
 
         >>> c.transform_to(coord.Galactocentric(galcen_distance=8.1*u.kpc)) # doctest: +FLOAT_CMP
-        <SkyCoord (Galactocentric: galcen_coord=<ICRS Coordinate: (ra, dec) in deg
-            (266.4051, -28.936175)>, galcen_distance=8.1 kpc, galcen_v_sun=(12.9, 245.6, 7.78) km / s, z_sun=20.8 pc, roll=0.0 deg): (x, y, z) in kpc
-            [( -9.41284763, -9.40062188, 6.51346272),
-             (-21.08839478, 18.76334013, 7.83184184)]>
+        <Galactocentric Coordinate (galcen_coord=<ICRS Coordinate: (ra, dec) in deg
+            ( 266.4051, -28.936175)>, galcen_distance=8.1 kpc, galcen_v_sun=( 11.1,  232.24,  7.25) km / s, z_sun=27.0 pc, roll=0.0 deg): (x, y, z) in kpc
+            [( -9.40785924,  -9.40062188,  6.52066574),
+             (-21.08239383,  18.76334013,  7.84798135)]>
 
     Similarly, transforming from the Galactocentric frame to another coordinate frame::
 
@@ -408,9 +316,9 @@ doc_footer = """
         ...                    z=[0.027, 24.12] * u.kpc,
         ...                    frame=coord.Galactocentric)
         >>> c.transform_to(coord.ICRS) # doctest: +FLOAT_CMP
-        <SkyCoord (ICRS): (ra, dec, distance) in (deg, deg, kpc)
-            [( 88.22423301, 29.88672864,  0.17813456),
-             (289.72864549, 49.9865043 , 85.93949064)]>
+        <ICRS Coordinate: (ra, dec, distance) in (deg, deg, kpc)
+            [(  86.22349059, 28.83894138,  4.39157788e-05),
+             ( 289.66802652, 49.88763881,  8.59640735e+01)]>
 
     Or, with custom specification of the Galactic center::
 
@@ -420,9 +328,16 @@ doc_footer = """
         ...                    frame=coord.Galactocentric,
         ...                    z_sun=21 * u.pc, galcen_distance=8. * u.kpc)
         >>> c.transform_to(coord.ICRS) # doctest: +FLOAT_CMP
-        <SkyCoord (ICRS): (ra, dec, distance) in (deg, deg, kpc)
-            [( 86.2585249 , 28.85773187, 2.75625475e-05),
-             (289.77285255, 50.06290457, 8.59216010e+01)]>
+        <ICRS Coordinate: (ra, dec, distance) in (deg, deg, kpc)
+            [(  86.2585249 ,  28.85773187,  2.75625475e-05),
+             ( 289.77285255,  50.06290457,  8.59216010e+01)]>
+
+
+    # TODO: this needs to be audited and removed if we change the default
+    # defaults (yes) for v4.1. This is a hack to get around the fact that
+    # the doctests here actually change the *class* state:
+
+        >>> galactocentric_frame_defaults._value = 'pre-v4.0'
 
 """
 
@@ -484,16 +399,44 @@ class Galactocentric(BaseCoordinateFrame):
         # for the solar parameters defined above
         default_params = galactocentric_frame_defaults.get()
         self.frame_attribute_references = \
-            galactocentric_frame_defaults.references.copy()
+            galactocentric_frame_defaults._references.copy()
 
+        warn = False
         for k in default_params:
             if k in kwargs:
                 # If a frame attribute is set by the user, remove its reference
                 self.frame_attribute_references.pop(k, None)
 
+            else:
+                # If a parameter is read from the defaults, we might want to
+                # warn the user that the defaults will change (see below)
+                warn = True
+
             # Keep the frame attribute if it is set by the user, otherwise use
             # the default value
             kwargs[k] = kwargs.get(k, default_params[k])
+
+        # If the frame defaults have not been updated with the ScienceState
+        # class, and the user uses any default parameter value, raise a
+        # deprecation warning to inform them that the defaults will change in
+        # the future:
+        if galactocentric_frame_defaults._value == 'pre-v4.0' and warn:
+            docs_link = 'http://docs.astropy.org/en/latest/coordinates/galactocentric.html'
+            warnings.warn('In v4.1 and later versions, the Galactocentric '
+                          'frame will adopt default parameters that may update '
+                          'with time. An updated default parameter set is '
+                          'already available through the '
+                          'astropy.coordinates.galactocentric_frame_defaults '
+                          'ScienceState object, as described in but the '
+                          'default is currently still set to the pre-v4.0 '
+                          'parameter defaults. The safest way to guard against '
+                          'changing default parameters in the future is to '
+                          'either (1) specify all Galactocentric frame '
+                          'attributes explicitly when using the frame, '
+                          'or (2) set the galactocentric_frame_defaults '
+                          f'parameter set name explicitly. See {docs_link} for more '
+                          'information.',
+                          AstropyDeprecationWarning)
 
         super().__init__(*args, **kwargs)
 
