@@ -809,7 +809,7 @@ class Quantity(np.ndarray):
         return not self.shape
 
     # This flag controls whether convenience conversion members, such
-    # as `q.m` equivalent to `q.to_value(u.m)` are available.  This is
+    # as `q.m` equivalent to `q.to(u.m).value` are available.  This is
     # not turned on on Quantity itself, but is on some subclasses of
     # Quantity, such as `astropy.coordinates.Angle`.
     _include_easy_conversion_members = False
@@ -821,13 +821,14 @@ class Quantity(np.ndarray):
         have the same physical type.  This function is implemented in
         order to make autocompletion still work correctly in IPython.
         """
-        if not self._include_easy_conversion_members:
-            return []
         extra_members = set()
-        equivalencies = Unit._normalize_equivalencies(self.equivalencies)
         for equivalent in self.unit._get_units_with_same_physical_type(
-                equivalencies):
-            extra_members.update(equivalent.names)
+                self._equivalencies):
+            if len(equivalent.aliases):
+                name = equivalent.aliases[0]
+            else:
+                name = equivalent.name
+            extra_members.add(name)
         return extra_members
 
     def __getattr__(self, attr):
@@ -835,15 +836,18 @@ class Quantity(np.ndarray):
         Quantities are able to directly convert to other units that
         have the same physical type.
         """
-        if not self._include_easy_conversion_members:
-            raise AttributeError(
-                f"'{self.__class__.__name__}' object has no '{attr}' member")
-
         def get_virtual_unit_attribute():
-            registry = get_current_unit_registry().registry
-            to_unit = registry.get(attr, None)
-            if to_unit is None:
+            try:
+                to_unit = Unit(attr)
+            except ValueError:
                 return None
+
+            if len(to_unit.aliases):
+                if to_unit.aliases[0] != attr:
+                    return None
+            else:
+                if to_unit.name != attr:
+                    return None
 
             try:
                 return self.unit.to(

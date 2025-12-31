@@ -91,7 +91,6 @@ class Distance(u.SpecificTypeQuantity):
     """
 
     _equivalent_unit = u.m
-    _include_easy_conversion_members = True
 
     def __new__(cls, value=None, unit=None, z=None, cosmology=None,
                 distmod=None, parallax=None, dtype=None, copy=True, order=None,
@@ -233,3 +232,26 @@ class Distance(u.SpecificTypeQuantity):
     def parallax(self):
         """The parallax angle as an `~astropy.coordinates.Angle` object"""
         return Angle(self.to(u.milliarcsecond, u.parallax()))
+
+    #these might be included in future revisions of Quantity depending on how
+    #the automatic conversion members are implemented, but make sure they're
+    #always available
+    @property
+    def pc(self):
+        return self.to(u.parsec).value
+
+    @property
+    def kpc(self):
+        return self.to(u.kiloparsec).value
+
+    @property
+    def Mpc(self):
+        return self.to(u.megaparsec).value
+
+    @property
+    def lyr(self):
+        return self.to(u.lightyear).value
+
+    @property
+    def km(self):
+        return self.to(u.kilometer).value

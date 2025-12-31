@@ -106,7 +106,6 @@ class Angle(u.SpecificTypeQuantity):
         If a unit is not provided or it is not an angular unit.
     """
     _equivalent_unit = u.radian
-    _include_easy_conversion_members = True
 
     def __new__(cls, angle, unit=None, dtype=None, copy=True, **kwargs):
 
