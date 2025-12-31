@@ -451,26 +451,12 @@ def table_to_hdu(table, character_as_bytes=False):
     # Header to store Time related metadata
     hdr = None
 
-    # Not all tables with mixin columns are supported
+    # Tables with mixin columns are not supported
     if table.has_mixin_columns:
-        # Import is done here, in order to avoid it at build time as erfa is not
-        # yet available then.
-        from astropy.table.column import BaseColumn
-        from astropy.time import Time
-        from astropy.units import Quantity
-        from .fitstime import time_to_fits
-
-        # Only those columns which are instances of BaseColumn, Quantity or Time can
-        # be written
-        unsupported_cols = table.columns.not_isinstance((BaseColumn, Quantity, Time))
-        if unsupported_cols:
-            unsupported_names = [col.info.name for col in unsupported_cols]
-            raise ValueError(f'cannot write table with mixin column(s) '
-                             f'{unsupported_names}')
-
-        time_cols = table.columns.isinstance(Time)
-        if time_cols:
-            table, hdr = time_to_fits(table)
+        mixin_names = [name for name, col in table.columns.items()
+                       if not isinstance(col, table.ColumnClass)]
+        raise ValueError('cannot write table with mixin column(s) {0}'
+                         .format(mixin_names))
 
     # Create a new HDU object
     if table.masked:
