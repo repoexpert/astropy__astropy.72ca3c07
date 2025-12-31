@@ -907,6 +907,7 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
         The replica is a new frame object that has the same data as this frame
         object and with frame attributes overridden if they are provided as extra
         keyword arguments to this method. If ``copy`` is set to `True` then a
+
         copy of the internal arrays will be made.  Otherwise the replica will
         use a reference to the original arrays when possible to save memory. The
         internal arrays are normally not changeable by the user so in most cases
@@ -1376,13 +1377,28 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
         frameattrs = self._frame_attrs_repr()
         data_repr = self._data_repr()
 
-        if frameattrs:
-            frameattrs = f' ({frameattrs})'
-
         if data_repr:
-            return f'<{self.__class__.__name__} Coordinate{frameattrs}: {data_repr}>'
+            if data_repr.startswith('<' + data.__class__.__name__):
+                # standard form from BaseRepresentation
+                if frameattrs:
+                    frameattrs = frameattrs + ', '
+
+                #remove both the leading "<" and the space after the name
+                data_repr = data_repr[(len(data.__class__.__name__) + 2):]
+
+                return '<{0} Coordinate: {1}{2}'.format(self.__class__.__name__,
+                                                         frameattrs, data_repr)
+            else:
+                # should only happen if a representation has a non-standard
+                # __repr__ method, and we just punt to that
+                if frameattrs:
+                    frameattrs = ': ' + frameattrs + ', '
+                s = '<{0} Coordinate{1}Data:\n{2}>'
+                return s.format(self.__class__.__name__, frameattrs, data_repr)
         else:
-            return f'<{self.__class__.__name__} Frame{frameattrs}>'
+            if frameattrs:
+                frameattrs = ': ' + frameattrs
+            return '<{0} Frame{1}>'.format(self.__class__.__name__, frameattrs)
 
     def _data_repr(self):
         """Returns a string representation of the coordinate data."""

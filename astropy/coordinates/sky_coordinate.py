@@ -868,15 +868,9 @@ class SkyCoord(ShapedLikeNDArray):
     def __repr__(self):
         clsnm = self.__class__.__name__
         coonm = self.frame.__class__.__name__
-        frameattrs = self.frame._frame_attrs_repr()
-        if frameattrs:
-            frameattrs = ': ' + frameattrs
-
-        data = self.frame._data_repr()
-        if data:
-            data = ': ' + data
-
-        return '<{clsnm} ({coonm}{frameattrs}){data}>'.format(**locals())
+        s = '<{clsnm} ({coonm})'.format(**locals())
+        crepr = repr(self.frame)
+        return s + crepr[crepr.index(':'):]
 
     def to_string(self, style='decimal', **kwargs):
         """
