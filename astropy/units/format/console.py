@@ -69,8 +69,7 @@ class Console(base.Base):
                 s = cls.format_exponential_notation(unit.scale)
 
             if len(unit.bases):
-                positives, negatives = utils.get_grouped_by_powers(
-                    unit.bases, unit.powers)
+                positives, negatives = utils.get_grouped_by_powers(unit)
                 if len(negatives):
                     if len(positives):
                         positives = cls._format_unit_list(positives)
