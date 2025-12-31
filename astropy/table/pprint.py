@@ -2,6 +2,7 @@
 
 import os
 import sys
+import inspect
 import re
 import fnmatch
 
@@ -81,8 +82,8 @@ def get_auto_format_func(
         if format_ in col.info._format_funcs:
             return col.info._format_funcs[format_](format_, val)
 
-        if callable(format_):
-            format_func = lambda format_, val: format_(val)  # noqa
+        if inspect.isfunction(format_):
+            format_func = lambda format_, val: format_(val.tolist())
             try:
                 out = format_func(format_, val)
                 if not isinstance(out, str):
