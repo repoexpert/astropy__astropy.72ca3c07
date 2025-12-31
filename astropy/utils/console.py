@@ -26,7 +26,6 @@ except ImportError:
 
 from astropy import conf
 
-from .misc import isiterable
 from .decorators import classproperty
 
 
@@ -474,25 +473,19 @@ class ProgressBar:
     """
     A class to display a progress bar in the terminal.
 
-    It is designed to be used either with the ``with`` statement::
+    It is designed to be used with the ``with`` statement::
 
         with ProgressBar(len(items)) as bar:
             for item in enumerate(items):
                 bar.update()
-
-    or as a generator::
-
-        for item in ProgressBar(items):
-            item.process()
     """
 
-    def __init__(self, total_or_items, ipython_widget=False, file=None):
+    def __init__(self, total, ipython_widget=False, file=None):
         """
         Parameters
         ----------
-        total_or_items : int or sequence
-            If an int, the number of increments in the process being
-            tracked.  If a sequence, the items to iterate over.
+        total : int
+            The number of increments in the process being tracked.
 
         ipython_widget : bool, optional
             If `True`, the progress bar will display as an IPython
@@ -514,16 +507,7 @@ class ProgressBar:
         else:
             self._silent = False
 
-        if isiterable(total_or_items):
-            self._items = iter(total_or_items)
-            self._total = len(total_or_items)
-        else:
-            try:
-                self._total = int(total_or_items)
-            except TypeError:
-                raise TypeError("First argument must be int or sequence")
-            else:
-                self._items = iter(range(self._total))
+        self._total = total
 
         self._file = file
         self._start_time = time.time()
@@ -556,19 +540,6 @@ class ProgressBar:
             self._file.flush()
             if self._signal_set:
                 signal.signal(signal.SIGWINCH, signal.SIG_DFL)
-
-    def __iter__(self):
-        return self
-
-    def __next__(self):
-        try:
-            rv = next(self._items)
-        except StopIteration:
-            self.__exit__(None, None, None)
-            raise
-        else:
-            self.update()
-            return rv
 
     def update(self, value=None):
         """
@@ -822,6 +793,39 @@ class ProgressBar:
 
         return results
 
+    @classmethod
+    def iterate(cls, items, file=sys.stdout):
+        """
+        Iterate over `items` while displaying a progress bar.
+
+        This is a convenience function that is equivalent to::
+
+            with ProgressBar(len(items)) as bar:
+                for item in items:
+                    yield item
+                    bar.update()
+
+        Parameters
+        ----------
+        items : sequence
+            The items to iterate over.
+
+        file : writeable file-like object, optional
+            The file to write the progress bar to.  Defaults to
+            `sys.stdout`.  If ``file`` is not a tty (as determined by
+            calling its `isatty` member, if any), the scrollbar will
+            be completely silent.
+
+        Returns
+        -------
+        generator :
+            A generator over `items`
+        """
+        with cls(len(items), file=file) as bar:
+            for item in items:
+                yield item
+                bar.update()
+
 
 class Spinner:
     """
@@ -1009,7 +1013,7 @@ class ProgressBarOrSpinner:
         given to the constructor.
         """
         if self._is_spinner:
-            next(self._iter)
+            self._iter.next()
         else:
             self._obj.update(value)
 
