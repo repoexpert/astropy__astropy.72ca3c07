@@ -56,18 +56,6 @@ class CDS(Base):
 
     @classproperty(lazy=True)
     def _units(cls):
-        return cls._generate_unit_names()
-
-    @classproperty(lazy=True)
-    def _parser(cls):
-        return cls._make_parser()
-
-    @classproperty(lazy=True)
-    def _lexer(cls):
-        return cls._make_lexer()
-
-    @staticmethod
-    def _generate_unit_names():
         from astropy.units import cds
         from astropy import units as u
 
@@ -78,6 +66,14 @@ class CDS(Base):
                 names[key] = val
 
         return names
+
+    @classproperty(lazy=True)
+    def _parser(cls):
+        return cls._make_parser()
+
+    @classproperty(lazy=True)
+    def _lexer(cls):
+        return cls._make_lexer()
 
     @classmethod
     def _make_lexer(cls):
@@ -115,8 +111,8 @@ class CDS(Base):
             t.value = float(t.value + '1')
             return t
 
-        def t_X(t):  # multiplication for factor in front of unit
-            r'[x×]'
+        def t_X(t):
+            r'x'
             return t
 
         def t_UNIT(t):
@@ -163,16 +159,15 @@ class CDS(Base):
             main : factor combined_units
                  | combined_units
                  | OPEN_BRACKET combined_units CLOSE_BRACKET
-                 | factor
             '''
-            from astropy.units.core import Unit
             from astropy.units import dex
             if len(p) == 3:
+                from astropy.units.core import Unit
                 p[0] = Unit(p[1] * p[2])
             elif len(p) == 4:
                 p[0] = dex(p[2])
             else:
-                p[0] = Unit(p[1])
+                p[0] = p[1]
 
         def p_combined_units(p):
             '''
@@ -343,22 +338,28 @@ class CDS(Base):
                 out.append(f'{cls._get_unit_name(base)}{int(power)}')
         return '.'.join(out)
 
-    @classmethod
-    def to_string(cls, unit):
+    def to_string(self, unit):
         # Remove units that aren't known to the format
-        unit = utils.decompose_to_known_units(unit, cls._get_unit_name)
+        unit = utils.decompose_to_known_units(unit, self._get_unit_name)
 
         if isinstance(unit, core.CompositeUnit):
-            if(unit.physical_type == 'dimensionless' and
-               is_effectively_unity(unit.scale*100.)):
-                return '%'
+            if unit.physical_type == 'dimensionless':
+                if unit.scale == 1.:
+                    return ''
+                elif is_effectively_unity(unit.scale*100.):
+                    return '%'
+
+                raise ValueError("The CDS unit format is not able to "
+                                 "represent scale for dimensionless units. "
+                                 "Multiply your data by {0:e}."
+                                 .format(unit.scale))
 
             if unit.scale == 1:
                 s = ''
             else:
                 m, e = utils.split_mantissa_exponent(unit.scale)
                 parts = []
-                if m not in ('', '1'):
+                if m:
                     parts.append(m)
                 if e:
                     if not e.startswith('-'):
@@ -367,12 +368,11 @@ class CDS(Base):
                 s = 'x'.join(parts)
 
             pairs = list(zip(unit.bases, unit.powers))
-            if len(pairs) > 0:
-                pairs.sort(key=operator.itemgetter(1), reverse=True)
+            pairs.sort(key=lambda x: x[1], reverse=True)
 
-                s += cls._format_unit_list(pairs)
+            s += self._format_unit_list(pairs)
 
         elif isinstance(unit, core.NamedUnit):
-            s = cls._get_unit_name(unit)
+            s = self._get_unit_name(unit)
 
         return s
