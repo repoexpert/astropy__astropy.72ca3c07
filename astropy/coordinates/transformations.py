@@ -1287,9 +1287,18 @@ class StaticMatrixTransform(BaseAffineTransform):
         super().__init__(fromsys, tosys, priority=priority,
                          register_graph=register_graph)
 
-    def __call__(self, fromcoord, toframe):
-        newrep = self._apply_transform(fromcoord, self.matrix, None)
-        return toframe.realize_frame(newrep)
+    # TODO: array: this needs some extra bits to do the broadcasting right
+    def __call__(self, fromcoord):
+        v = [fromcoord.x.value, fromcoord.y.value, fromcoord.z.value]
+        x, y, z = np.dot(np.asarray(self.matrix), v)
+        unit = None if fromcoord.distance is None else fromcoord.distance._unit
+        result = self.tosys(x=x, y=y, z=z, unit=unit)
+
+        # copy over the observation time
+        if hasattr(fromcoord, '_obstime') and hasattr(result, '_obstime'):
+            result._obstime = fromcoord._obstime
+
+        return result
 
 
 class DynamicMatrixTransform(BaseAffineTransform):
@@ -1336,10 +1345,18 @@ class DynamicMatrixTransform(BaseAffineTransform):
         super().__init__(fromsys, tosys, priority=priority,
                          register_graph=register_graph)
 
-    def __call__(self, fromcoord, toframe):
-        M = self.matrix_func(fromcoord, toframe)
-        newrep = self._apply_transform(fromcoord, M, None)
-        return toframe.realize_frame(newrep)
+    # TODO: array: this needs some extra bits to do the broadcasting right
+    def __call__(self, fromcoord):
+        v = [fromcoord.x.value, fromcoord.y.value, fromcoord.z.value]
+        x, y, z = np.dot(np.asarray(self.matrix_func(fromcoord)), v)
+        unit = None if fromcoord.distance is None else fromcoord.distance._unit
+        result = self.tosys(x=x, y=y, z=z, unit=unit)
+
+        # copy over the observation time
+        if hasattr(fromcoord, '_obstime') and hasattr(result, '_obstime'):
+            result._obstime = fromcoord._obstime
+
+        return result
 
 
 class CompositeTransform(CoordinateTransform):
