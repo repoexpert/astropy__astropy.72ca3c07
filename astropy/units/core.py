@@ -1134,7 +1134,7 @@ class UnitBase:
         return [self]
 
     def compose(self, equivalencies=[], units=None, max_depth=2,
-                include_prefix_units=None):
+                include_prefix_units=False):
         """
         Return the simplest possible composite unit(s) that represent
         the given unit.  Since there may be multiple equally simple
@@ -1160,8 +1160,7 @@ class UnitBase:
 
         include_prefix_units : bool, optional
             When `True`, include prefixed units in the result.
-            Default is `True` if a sequence is passed in to ``units``,
-            `False` otherwise.
+            Default is `False`.
 
         Returns
         -------
@@ -1171,11 +1170,6 @@ class UnitBase:
             automatically determine which of the candidates are
             better.
         """
-        # if units parameter is specified and is a sequence (list|tuple),
-        # include_prefix_units is turned on by default.  Ex: units=[u.kpc]
-        if include_prefix_units is None:
-            include_prefix_units = isinstance(units, (list, tuple))
-
         # Pre-normalize the equivalencies list
         equivalencies = self._normalize_equivalencies(equivalencies)
 
