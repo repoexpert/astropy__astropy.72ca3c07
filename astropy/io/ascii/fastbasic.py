@@ -1,7 +1,6 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 
 import re
-import copy
 from collections import OrderedDict
 
 from . import core
@@ -95,17 +94,6 @@ class FastBasic(metaclass=core.MetaBaseReader):
 
         self.strict_names = self.kwargs.pop('strict_names', False)
 
-        # Process fast_reader kwarg, which may or may not exist (though ui.py will always
-        # pass this as a dict with at least 'enable' set).
-        fast_reader = self.kwargs.get('fast_reader', True)
-        if not isinstance(fast_reader, dict):
-            fast_reader = {}
-
-        fast_reader.pop('enable', None)
-        self.return_header_chars = fast_reader.pop('return_header_chars', False)
-        # Put fast_reader dict back into kwargs.
-        self.kwargs['fast_reader'] = fast_reader
-
         self.engine = cparser.CParser(table, self.strip_whitespace_lines,
                                       self.strip_whitespace_fields,
                                       delimiter=self.delimiter,
@@ -126,15 +114,6 @@ class FastBasic(metaclass=core.MetaBaseReader):
 
         with _set_locale('C'):
             data, comments = self.engine.read(try_int, try_float, try_string)
-        out = self.make_table(data, comments)
-
-        if self.return_header_chars:
-            out.meta['__ascii_fast_reader_header_chars__'] = self.engine.header_chars
-
-        return out
-
-    def make_table(self, data, comments):
-        """Actually make the output table give the data and comments."""
         meta = OrderedDict()
         if comments:
             meta['comments'] = comments
@@ -257,23 +236,21 @@ class FastCommentedHeader(FastBasic):
         if 'data_start' not in kwargs:
             self.data_start = 0
 
-    def make_table(self, data, comments):
+    def read(self, table):
         """
-        Actually make the output table give the data and comments.  This is
-        slightly different from the base FastBasic method in the way comments
-        are handled.
+        Read input data (file-like object, filename, list of strings, or
+        single string) into a Table and return the result.
         """
-        meta = OrderedDict()
-        if comments:
-            idx = self.header_start
-            if idx < 0:
-                idx = len(comments) + idx
-            meta['comments'] = comments[:idx] + comments[idx+1:]  # noqa
-            if not meta['comments']:
-                del meta['comments']
+        out = super().read(table)
 
-        names = core._deduplicate_names(self.engine.get_names())
-        return Table(data, names=names, meta=meta)
+        # Strip off first comment since this is the header line for
+        # commented_header format.
+        if 'comments' in out.meta:
+            out.meta['comments'] = out.meta['comments'][1:]
+            if not out.meta['comments']:
+                del out.meta['comments']
+
+        return out
 
     def _read_header(self):
         tmp = self.engine.source
