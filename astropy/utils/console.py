@@ -293,70 +293,102 @@ def _write_with_fallback(s, write, fileobj):
     return write
 
 
-def color_print(*args, end='\n', **kwargs):
+def color_print(s, color='default', bold=False, italic=False, file=sys.stdout,
+                end='\n'):
     """
     Prints colors and styles to the terminal uses ANSI escape
     sequences.
 
-    ::
-
-       color_print('This is the color ', 'default', 'GREEN', 'green')
-
     Parameters
     ----------
-    positional args : str
-        The positional arguments come in pairs (*msg*, *color*), where
-        *msg* is the string to display and *color* is the color to
-        display it in.
+    s : str
+        The message to print
 
-        *color* is an ANSI terminal color name.  Must be one of:
-        black, red, green, brown, blue, magenta, cyan, lightgrey,
-        default, darkgrey, lightred, lightgreen, yellow, lightblue,
-        lightmagenta, lightcyan, white, or '' (the empty string).
+    color : str, optional
+        An ANSI terminal color name.  Must be one of: black, red,
+        green, brown, blue, magenta, cyan, lightgrey, default,
+        darkgrey, lightred, lightgreen, yellow, lightblue,
+        lightmagenta, lightcyan, white.
+
+    bold : bool, optional
+        When `True` use boldface font.
+
+    italic : bool, optional
+        When `True`, use italic font.
 
     file : writeable file-like object, optional
-        Where to write to.  Defaults to `sys.stdout`.  If file is not
-        a tty (as determined by calling its `isatty` member, if one
-        exists), no coloring will be included.
+        Where to write to.  Defaults to `sys.stdout`.
 
     end : str, optional
         The ending of the message.  Defaults to ``\\n``.  The end will
         be printed after resetting any color or font state.
     """
+    # TODO: Be smart about when to use and not use color.
 
-    file = kwargs.get('file', _get_stdout())
+    color_mapping = {
+        'black': '0;30',
+        'red': '0;31',
+        'green': '0;32',
+        'brown': '0;33',
+        'blue': '0;34',
+        'magenta': '0;35',
+        'cyan': '0;36',
+        'lightgrey': '0;37',
+        'default': '0;39',
+        'darkgrey': '1;30',
+        'lightred': '1;31',
+        'lightgreen': '1;32',
+        'yellow': '1;33',
+        'lightblue': '1;34',
+        'lightmagenta': '1;35',
+        'lightcyan': '1;36',
+        'white': '1;37'}
 
-    write = file.write
-    if isatty(file) and conf.use_color:
-        for i in range(0, len(args), 2):
-            msg = args[i]
-            if i + 1 == len(args):
-                color = ''
-            else:
-                color = args[i + 1]
+    color_code = color_mapping.get(color, '0;39')
 
-            if color:
-                msg = _color_text(msg, color)
-
-            # Some file objects support writing unicode sensibly on some Python
-            # versions; if this fails try creating a writer using the locale's
-            # preferred encoding. If that fails too give up.
-
-            write = _write_with_fallback(msg, write, file)
-
-        write(end)
-    else:
-        for i in range(0, len(args), 2):
-            msg = args[i]
-            write(msg)
-        write(end)
+    styles = []
+    if bold:
+        styles.append(';1')
+    if italic:
+        styles.append(';3')
+    styles = ''.join(styles)
+    file.write('\033[%s%sm' % (color_code, styles))
+    if isinstance(s, bytes):
+        s = s.decode('ascii')
+    file.write(s)
+    file.write('\033[0m')
+    if end is not None:
+        if isinstance(end, bytes):
+            end = end.decode('ascii')
+        file.write(end)
 
 
-def strip_ansi_codes(s):
+def color_string(s, color='default', bold=False, italic=False):
     """
-    Remove ANSI color codes from the string.
+    Returns a string containing ANSI color codes in the given
+    color.
+
+    Parameters
+    ----------
+    s : str
+        The message to color
+
+    color : str, optional
+        An ANSI terminal color name.  Must be one of: black, red,
+        green, brown, blue, magenta, cyan, lightgrey, default,
+        darkgrey, lightred, lightgreen, yellow, lightblue,
+        lightmagenta, lightcyan, white.
+
+    bold : bool, optional
+        When `True` use boldface font.
+
+    italic : bool, optional
+        When `True`, use italic font.
     """
-    return re.sub('\033\\[([0-9]+)(;[0-9]+)*m', '', s)
+    import io
+    stream = io.StringIO()
+    color_print(s, color, bold, italic, stream, end='')
+    return stream.getvalue()
 
 
 def human_time(seconds):
@@ -385,27 +417,21 @@ def human_time(seconds):
         A human-friendly representation of the given number of seconds
         that is always exactly 6 characters.
     """
-    units = [
-        ('y', 60 * 60 * 24 * 7 * 52),
-        ('w', 60 * 60 * 24 * 7),
-        ('d', 60 * 60 * 24),
-        ('h', 60 * 60),
-        ('m', 60),
-        ('s', 1),
-    ]
+    minute = 60
+    hour = minute * 60
+    day = hour * 24
+    week = day * 7
 
-    seconds = int(seconds)
-
-    if seconds < 60:
-        return f'   {seconds:2d}s'
-    for i in range(len(units) - 1):
-        unit1, limit1 = units[i]
-        unit2, limit2 = units[i + 1]
-        if seconds >= limit1:
-            return '{:2d}{}{:2d}{}'.format(
-                seconds // limit1, unit1,
-                (seconds % limit1) // limit2, unit2)
-    return '  ~inf'
+    if seconds > week:
+        return '%02dw%02dd' % (seconds // week, (seconds % week) // day)
+    elif seconds > day:
+        return '%02dd%02dh' % (seconds // day, (seconds % day) // hour)
+    elif seconds > hour:
+        return '%02dh%02dm' % (seconds // hour, (seconds % hour) // minute)
+    elif seconds > minute:
+        return '%02dm%02ds' % (seconds // minute, seconds % minute)
+    else:
+        return '   %02ds' % (seconds)
 
 
 def human_file_size(size):
@@ -486,76 +512,52 @@ class ProgressBar:
             item.process()
     """
 
-    def __init__(self, total_or_items, ipython_widget=False, file=None):
+    def __init__(self, total, file=sys.stdout):
         """
         Parameters
         ----------
-        total_or_items : int or sequence
-            If an int, the number of increments in the process being
-            tracked.  If a sequence, the items to iterate over.
+        total : int
+            The number of increments in the process being tracked.
 
-        ipython_widget : bool, optional
-            If `True`, the progress bar will display as an IPython
-            notebook widget.
-
-        file : writable file-like object, optional
+        file : writable file-like object
             The file to write the progress bar to.  Defaults to
-            `sys.stdout`.  If ``file`` is not a tty (as determined by
-            calling its `isatty` member, if any, or special case hacks
-            to detect the IPython console), the progress bar will be
-            completely silent.
+            `sys.stdout`.
+
+        See also
+        --------
+        map_with_progress_bar
+
+        iterate_with_progress_bar
         """
-        if file is None:
-            file = _get_stdout()
-
-        if not ipython_widget and not isatty(file):
-            self.update = self._silent_update
-            self._silent = True
-        else:
-            self._silent = False
-
-        if isiterable(total_or_items):
-            self._items = iter(total_or_items)
-            self._total = len(total_or_items)
-        else:
-            try:
-                self._total = int(total_or_items)
-            except TypeError:
-                raise TypeError("First argument must be int or sequence")
-            else:
-                self._items = iter(range(self._total))
-
+        self._total = total
         self._file = file
         self._start_time = time.time()
-        self._human_total = human_file_size(self._total)
-        self._ipython_widget = ipython_widget
-
-        self._signal_set = False
-        if not ipython_widget:
-            self._should_handle_resize = (
-                _CAN_RESIZE_TERMINAL and self._file.isatty())
-            self._handle_resize()
-            if self._should_handle_resize:
-                signal.signal(signal.SIGWINCH, self._handle_resize)
-                self._signal_set = True
-
+        num_length = len(str(total))
+        terminal_width = 78
+        if sys.platform.startswith('linux'):
+            import subprocess
+            try:
+                x = subprocess.Popen(
+                    ['stty', 'size'],
+                    stdout=subprocess.PIPE).communicate()[0]
+                parts = x.split()
+                if len(parts) == 2:
+                    rows, cols = parts
+                    terminal_width = int(cols)
+            except (OSError, IndexError):
+                pass
+        self._bar_length = terminal_width - 29 - (num_length * 2)
+        self._num_format = '| %%%dd/%%%dd ' % (num_length, num_length)
         self.update(0)
-
-    def _handle_resize(self, signum=None, frame=None):
-        terminal_width = terminal_size(self._file)[1]
-        self._bar_length = terminal_width - 37
 
     def __enter__(self):
         return self
 
     def __exit__(self, exc_type, exc_value, traceback):
-        if not self._silent:
-            if exc_type is None:
-                self.update(self._total)
-            self._file.write('\n')
-            self._file.flush()
-            if self._signal_set:
-                signal.signal(signal.SIGWINCH, signal.SIG_DFL)
+        if exc_type is None:
+            self.update(self._total)
+        self._file.write('\n')
+        self._file.flush()
 
     def __iter__(self):
         return self
@@ -572,255 +574,37 @@ class ProgressBar:
 
     def update(self, value=None):
         """
-        Update progress bar via the console or notebook accordingly.
-        """
-
-        # Update self.value
-        if value is None:
-            value = self._current_value + 1
-        self._current_value = value
-
-        # Choose the appropriate environment
-        if self._ipython_widget:
-            self._update_ipython_widget(value)
-        else:
-            self._update_console(value)
-
-    def _update_console(self, value=None):
-        """
         Update the progress bar to the given value (out of the total
         given to the constructor).
         """
-
         if self._total == 0:
             frac = 1.0
         else:
             frac = float(value) / float(self._total)
-
-        file = self._file
-        write = file.write
-
-        if frac > 1:
-            bar_fill = int(self._bar_length)
-        else:
-            bar_fill = int(float(self._bar_length) * frac)
-        write('\r|')
-        color_print('=' * bar_fill, 'blue', file=file, end='')
+        bar_fill = int(float(self._bar_length) * frac)
+        self._file.write('\r|')
+        color_print('=' * bar_fill, color='blue',
+                    file=self._file, end='')
         if bar_fill < self._bar_length:
-            color_print('>', 'green', file=file, end='')
-            write('-' * (self._bar_length - bar_fill - 1))
-        write('|')
-
+            color_print('>', color='green',
+                        file=self._file, end='')
+            color_print('-' * (self._bar_length - bar_fill - 1),
+                        file=self._file, end='')
         if value >= self._total:
             t = time.time() - self._start_time
-            prefix = '     '
+            prefix = '    '
         elif value <= 0:
             t = None
             prefix = ''
         else:
             t = ((time.time() - self._start_time) * (1.0 - frac)) / frac
-            prefix = ' ETA '
-        write(f' {human_file_size(value):>4s}/{self._human_total:>4s}')
-        write(f' ({frac:>6.2%})')
-        write(prefix)
+            prefix = 'ETA '
+        self._file.write(self._num_format % (value, self._total))
+        self._file.write('(%6s%%) ' % ('%.2f' % (frac * 100.0)))
+        self._file.write(prefix)
         if t is not None:
-            write(human_time(t))
+            self._file.write(human_time(t))
         self._file.flush()
-
-    def _update_ipython_widget(self, value=None):
-        """
-        Update the progress bar to the given value (out of a total
-        given to the constructor).
-
-        This method is for use in the IPython notebook 2+.
-        """
-
-        # Create and display an empty progress bar widget,
-        # if none exists.
-        if not hasattr(self, '_widget'):
-            # Import only if an IPython widget, i.e., widget in iPython NB
-            from IPython import version_info
-            if version_info[0] < 4:
-                from IPython.html import widgets
-                self._widget = widgets.FloatProgressWidget()
-            else:
-                _IPython.get_ipython()
-                from ipywidgets import widgets
-                self._widget = widgets.FloatProgress()
-            from IPython.display import display
-
-            display(self._widget)
-            self._widget.value = 0
-
-        # Calculate percent completion, and update progress bar
-        frac = (value/self._total)
-        self._widget.value = frac * 100
-        self._widget.description = f' ({frac:>6.2%})'
-
-    def _silent_update(self, value=None):
-        pass
-
-    @classmethod
-    def map(cls, function, items, multiprocess=False, file=None, step=100,
-            ipython_widget=False, multiprocessing_start_method=None):
-        """Map function over items while displaying a progress bar with percentage complete.
-
-        The map operation may run in arbitrary order on the items, but the results are
-        returned in sequential order.
-
-        ::
-
-            def work(i):
-                print(i)
-
-            ProgressBar.map(work, range(50))
-
-        Parameters
-        ----------
-        function : function
-            Function to call for each step
-
-        items : sequence
-            Sequence where each element is a tuple of arguments to pass to
-            *function*.
-
-        multiprocess : bool, int, optional
-            If `True`, use the `multiprocessing` module to distribute each task
-            to a different processor core. If a number greater than 1, then use
-            that number of cores.
-
-        ipython_widget : bool, optional
-            If `True`, the progress bar will display as an IPython
-            notebook widget.
-
-        file : writeable file-like object, optional
-            The file to write the progress bar to.  Defaults to
-            `sys.stdout`.  If ``file`` is not a tty (as determined by
-            calling its `isatty` member, if any), the scrollbar will
-            be completely silent.
-
-        step : int, optional
-            Update the progress bar at least every *step* steps (default: 100).
-            If ``multiprocess`` is `True`, this will affect the size
-            of the chunks of ``items`` that are submitted as separate tasks
-            to the process pool.  A large step size may make the job
-            complete faster if ``items`` is very long.
-
-        multiprocessing_start_method : str, optional
-            Useful primarily for testing; if in doubt leave it as the default.
-            When using multiprocessing, certain anomalies occur when starting
-            processes with the "spawn" method (the only option on Windows);
-            other anomalies occur with the "fork" method (the default on
-            Linux).
-        """
-
-        if multiprocess:
-            function = _mapfunc(function)
-            items = list(enumerate(items))
-
-        results = cls.map_unordered(
-            function, items, multiprocess=multiprocess,
-            file=file, step=step,
-            ipython_widget=ipython_widget,
-            multiprocessing_start_method=multiprocessing_start_method)
-
-        if multiprocess:
-            _, results = zip(*sorted(results))
-            results = list(results)
-
-        return results
-
-    @classmethod
-    def map_unordered(cls, function, items, multiprocess=False, file=None,
-                      step=100, ipython_widget=False,
-                      multiprocessing_start_method=None):
-        """Map function over items, reporting the progress.
-
-        Does a `map` operation while displaying a progress bar with
-        percentage complete. The map operation may run on arbitrary order
-        on the items, and the results may be returned in arbitrary order.
-
-        ::
-
-            def work(i):
-                print(i)
-
-            ProgressBar.map(work, range(50))
-
-        Parameters
-        ----------
-        function : function
-            Function to call for each step
-
-        items : sequence
-            Sequence where each element is a tuple of arguments to pass to
-            *function*.
-
-        multiprocess : bool, int, optional
-            If `True`, use the `multiprocessing` module to distribute each task
-            to a different processor core. If a number greater than 1, then use
-            that number of cores.
-
-        ipython_widget : bool, optional
-            If `True`, the progress bar will display as an IPython
-            notebook widget.
-
-        file : writeable file-like object, optional
-            The file to write the progress bar to.  Defaults to
-            `sys.stdout`.  If ``file`` is not a tty (as determined by
-            calling its `isatty` member, if any), the scrollbar will
-            be completely silent.
-
-        step : int, optional
-            Update the progress bar at least every *step* steps (default: 100).
-            If ``multiprocess`` is `True`, this will affect the size
-            of the chunks of ``items`` that are submitted as separate tasks
-            to the process pool.  A large step size may make the job
-            complete faster if ``items`` is very long.
-
-        multiprocessing_start_method : str, optional
-            Useful primarily for testing; if in doubt leave it as the default.
-            When using multiprocessing, certain anomalies occur when starting
-            processes with the "spawn" method (the only option on Windows);
-            other anomalies occur with the "fork" method (the default on
-            Linux).
-        """
-
-        results = []
-
-        if file is None:
-            file = _get_stdout()
-
-        with cls(len(items), ipython_widget=ipython_widget, file=file) as bar:
-            if bar._ipython_widget:
-                chunksize = step
-            else:
-                default_step = max(int(float(len(items)) / bar._bar_length), 1)
-                chunksize = min(default_step, step)
-            if not multiprocess or multiprocess < 1:
-                for i, item in enumerate(items):
-                    results.append(function(item))
-                    if (i % chunksize) == 0:
-                        bar.update(i)
-            else:
-                ctx = multiprocessing.get_context(multiprocessing_start_method)
-                if sys.version_info >= (3, 7):
-                    kwargs = dict(mp_context=ctx)
-                else:
-                    kwargs = {}
-                with ProcessPoolExecutor(
-                        max_workers=(int(multiprocess)
-                                     if multiprocess is not True
-                                     else None),
-                        **kwargs) as p:
-                    for i, f in enumerate(
-                            as_completed(
-                                p.submit(function, item)
-                                for item in items)):
-                        bar.update(i)
-                        results.append(f.result())
-
-        return results
 
 
 class Spinner:
@@ -833,15 +617,14 @@ class Spinner:
             for item in enumerate(items):
                 s.next()
     """
-    _default_unicode_chars = "◓◑◒◐"
-    _default_ascii_chars = "-/|\\"
+    _default_chars = "◓◑◒◐"
 
-    def __init__(self, msg, color='default', file=None, step=1,
-                 chars=None):
+    def __init__(self, s, color='default', bold=False, italic=False,
+                 file=sys.stdout, step=1, chars=None):
         """
         Parameters
         ----------
-        msg : str
+        s : str
             The message to print
 
         color : str, optional
@@ -850,12 +633,14 @@ class Spinner:
             darkgrey, lightred, lightgreen, yellow, lightblue,
             lightmagenta, lightcyan, white.
 
+        bold : bool, optional
+            When `True` use boldface font.
+
+        italic : bool, optional
+            When `True`, use italic font.
+
         file : writeable file-like object, optional
-            The file to write the spinner to.  Defaults to
-            `sys.stdout`.  If ``file`` is not a tty (as determined by
-            calling its `isatty` member, if any, or special case hacks
-            to detect the IPython console), the spinner will be
-            completely silent.
+            Where to write to.  Defaults to `sys.stdout`.
 
         step : int, optional
             Only update the spinner every *step* steps
@@ -863,80 +648,45 @@ class Spinner:
         chars : str, optional
             The character sequence to use for the spinner
         """
-
-        if file is None:
-            file = _get_stdout()
-
-        self._msg = msg
-        self._color = color
+        self._colorized = color_string(s, color, bold, italic)
         self._file = file
         self._step = step
         if chars is None:
-            if conf.unicode_output:
-                chars = self._default_unicode_chars
-            else:
-                chars = self._default_ascii_chars
+            chars = self._default_chars
         self._chars = chars
-
-        self._silent = not isatty(file)
 
     def _iterator(self):
         chars = self._chars
         index = 0
-        file = self._file
-        write = file.write
-        flush = file.flush
-        try_fallback = True
+        write = self._file.write
+        flush = self._file.flush
 
         while True:
             write('\r')
-            color_print(self._msg, self._color, file=file, end='')
+            write(self._colorized)
             write(' ')
-            try:
-                if try_fallback:
-                    write = _write_with_fallback(chars[index], write, file)
-                else:
-                    write(chars[index])
-            except UnicodeError:
-                # If even _write_with_fallback failed for any reason just give
-                # up on trying to use the unicode characters
-                chars = self._default_ascii_chars
-                write(chars[index])
-                try_fallback = False  # No good will come of using this again
+            write(chars[index])
             flush()
             yield
 
             for i in range(self._step):
                 yield
 
-            index = (index + 1) % len(chars)
+            index += 1
+            if index >= len(chars):
+                index = 0
 
     def __enter__(self):
-        if self._silent:
-            return self._silent_iterator()
-        else:
-            return self._iterator()
+        return self._iterator()
 
     def __exit__(self, exc_type, exc_value, traceback):
-        file = self._file
-        write = file.write
-        flush = file.flush
-
-        if not self._silent:
-            write('\r')
-            color_print(self._msg, self._color, file=file, end='')
+        self._file.write('\r')
+        self._file.write(self._colorized)
         if exc_type is None:
-            color_print(' [Done]', 'green', file=file)
+            color_print(' Done', 'green', bold=True, file=self._file)
         else:
-            color_print(' [Failed]', 'red', file=file)
-        flush()
-
-    def _silent_iterator(self):
-        color_print(self._msg, self._color, file=self._file, end='')
+            color_print(' Failed', 'red', bold=True, file=self._file)
         self._file.flush()
-
-        while True:
-            yield
 
 
 class ProgressBarOrSpinner:
@@ -1014,7 +764,7 @@ class ProgressBarOrSpinner:
             self._obj.update(value)
 
 
-def print_code_line(line, col=None, file=None, tabwidth=8, width=70):
+def print_code_line(line, col=None, file=sys.stdout, tabwidth=8, width=70):
     """
     Prints a line of source code, highlighting a particular character
     position in the line.  Useful for displaying the context of error
@@ -1051,20 +801,8 @@ def print_code_line(line, col=None, file=None, tabwidth=8, width=70):
         truncated.  Defaults to 70 (this matches the default in the
         standard library's `textwrap` module).
     """
-
-    if file is None:
-        file = _get_stdout()
-
-    if conf.unicode_output:
-        ellipsis = '…'
-    else:
-        ellipsis = '...'
-
-    write = file.write
-
     if col is not None:
-        if col >= len(line):
-            raise ValueError('col must be less the the line lenght.')
+        assert col < len(line)
         ntabs = line[:col].count('\t')
         col += ntabs * (tabwidth - 1)
 
@@ -1072,24 +810,23 @@ def print_code_line(line, col=None, file=None, tabwidth=8, width=70):
     line = line.replace('\t', ' ' * tabwidth)
 
     if col is not None and col > width:
-        new_col = min(width // 2, len(line) - col)
+        new_col = min(width / 2, len(line) - col)
         offset = col - new_col
-        line = line[offset + len(ellipsis):]
-        width -= len(ellipsis)
+        line = line[offset + 1: ]
         new_col = col
-        col -= offset
-        color_print(ellipsis, 'darkgrey', file=file, end='')
+        width = width - 3
+        file.write('…')
 
     if len(line) > width:
-        write(line[:width - len(ellipsis)])
-        color_print(ellipsis, 'darkgrey', file=file)
+        file.write(line[:width-1])
+        file.write('…\n')
     else:
-        write(line)
-        write('\n')
+        file.write(line)
+        file.write('\n')
 
     if col is not None:
-        write(' ' * col)
-        color_print('^', 'red', file=file)
+        file.write(' ' * col)
+        file.write('^\n')
 
 
 # The following four Getch* classes implement unbuffered character reading from
@@ -1179,3 +916,71 @@ class _GetchMacCarbon:
             #
             (what, msg, when, where, mod) = Carbon.Evt.GetNextEvent(0x0008)[1]
             return chr(msg & 0x000000FF)
+
+
+def map_with_progress_bar(
+        function, items, multiprocess=False, file=sys.stdout):
+    """
+    Does a `map` operation while displaying a progress bar with
+    percentage complete.
+
+    Parameters
+    ----------
+    function : function
+        Function to call for each step
+
+    items : sequence
+        Sequence where each element is a tuple of arguments to pass to
+        *function*.
+
+    multiprocess : bool, optional
+        If `True`, use the `multiprocessing` module to distribute each
+        task to a different processor core.
+
+    file : writeable file-like object
+        The file to write the progress bar to.  Defaults to
+        `sys.stdout`.
+    """
+    with ProgressBar(len(items), file=file) as bar:
+        step_size = max(200, bar._bar_length)
+        steps = max(int(float(len(items)) / step_size), 1)
+        if not multiprocess:
+            for i, item in enumerate(items):
+                function(item)
+                if (i % steps) == 0:
+                    bar.update(i)
+        else:
+            import multiprocessing
+            p = multiprocessing.Pool()
+            for i, _ in enumerate(p.imap_unordered(function, items, steps)):
+                bar.update(i)
+
+
+def iterate_with_progress_bar(items, file=sys.stdout):
+    """
+    Iterate over a sequence while indicating progress with a progress
+    bar in the terminal.
+
+    Use as follows::
+
+        for item in iterate_with_progress_bar(items):
+            pass
+
+    Parameters
+    ----------
+    items : sequence
+        A sequence of items to iterate over
+
+    file : writeable file-like object
+        The file to write the progress bar to.  Defaults to
+        `sys.stdout`.
+
+    Returns
+    -------
+    generator :
+        A generator over `items`
+    """
+    with ProgressBar(len(items), file=file) as bar:
+        for item in items:
+            yield item
+            bar.update()
