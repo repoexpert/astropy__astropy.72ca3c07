@@ -859,31 +859,22 @@ class Quantity(np.ndarray):
         else:
             return value
 
-    # Equality needs to be handled explicitly as ndarray.__eq__ gives
-    # DeprecationWarnings on any error, which is distracting.  On the other
-    # hand, for structured arrays, the ufunc does not work, so we do use
-    # __eq__ and live with the warnings.
+    # Comparison operations
     def __eq__(self, other):
         try:
-            if self.dtype.kind == 'V':
-                return super().__eq__(other)
-            else:
-                return np.equal(self, other)
-        except UnitsError:
+            return np.equal(self, other)
+        except Exception as exc:
+            if isinstance(other, Quantity):
+                raise exc
             return False
-        except TypeError:
-            return NotImplemented
 
     def __ne__(self, other):
         try:
-            if self.dtype.kind == 'V':
-                return super().__ne__(other)
-            else:
-                return np.not_equal(self, other)
-        except UnitsError:
+            return np.not_equal(self, other)
+        except Exception as exc:
+            if isinstance(other, Quantity):
+                raise exc
             return True
-        except TypeError:
-            return NotImplemented
 
     # Unit conversion operator (<<).
     def __lshift__(self, other):
