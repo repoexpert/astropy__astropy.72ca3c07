@@ -617,36 +617,16 @@ class LinearLSQFitter(metaclass=_FitterMeta):
             sum_of_implicit_terms = model_copy.sum_of_implicit_terms(x, y)
 
             if len(model_copy) > 1:
-
-                # Just to be explicit (rather than baking in False == 0):
-                model_axis = model_copy.model_set_axis or 0
-
-                if z.ndim > 2:
-                    # For higher-dimensional z, flatten all the axes except the
-                    # dimension along which models are stacked and transpose so
-                    # the model axis is *last* (I think this resolves Erik's
-                    # pending generalization from 80a6f25a):
-                    rhs = np.rollaxis(z, model_axis, z.ndim)
-                    rhs = rhs.reshape(-1, rhs.shape[-1])
+                if z.ndim == 3:
+                    # z has 3 dimensions it represents multiple models where
+                    # the value of z is one plane per model.  It's then
+                    # flattening each plane and transposing so that the model
+                    # axis is *last*.  That's fine, but this could be
+                    # generalized for other dimensionalities of z.
+                    # TODO: See above comment
+                    rhs = z.reshape((z.shape[0], -1)).T
                 else:
-                    # This "else" seems to handle the corner case where the
-                    # user has already flattened x/y before attempting a 2D fit
-                    # but z has a second axis for the model set. NB. This is
-                    # ~5-10x faster than using rollaxis.
-                    rhs = z.T if model_axis == 0 else z
-
-                if weights is not None:
-                    # Same for weights
-                    if weights.ndim > 2:
-                        # Separate 2D weights for each model:
-                        weights = np.rollaxis(weights, model_axis, weights.ndim)
-                        weights = weights.reshape(-1, weights.shape[-1])
-                    elif weights.ndim == z.ndim:
-                        # Separate, flattened weights for each model:
-                        weights = weights.T if model_axis == 0 else weights
-                    else:
-                        # Common weights for all the models:
-                        weights = weights.flatten()
+                    rhs = z.T
             else:
                 rhs = z.flatten()
                 if weights is not None:
