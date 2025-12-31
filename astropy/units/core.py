@@ -1652,26 +1652,6 @@ class NamedUnit(UnitBase):
             namespace[name] = self
 
 
-def _recreate_irreducible_unit(cls, names, registered):
-    """
-    This is used to reconstruct units when passed around by
-    multiprocessing.
-    """
-    registry = get_current_unit_registry().registry
-    if names[0] in registry:
-        # If in local registry return that object.
-        return registry[names[0]]
-    else:
-        # otherwise, recreate the unit.
-        unit = cls(names)
-        if registered:
-            # If not in local registry but registered in origin registry,
-            # enable unit in local registry.
-            get_current_unit_registry().add_enabled_units([unit])
-
-        return unit
-
-
 class IrreducibleUnit(NamedUnit):
     """
     Irreducible units are the units that all other units are defined
@@ -1680,18 +1660,6 @@ class IrreducibleUnit(NamedUnit):
     Examples are meters, seconds, kilograms, amperes, etc.  There is
     only once instance of such a unit per type.
     """
-
-    def __reduce__(self):
-        # When IrreducibleUnit objects are passed to other processes
-        # over multiprocessing, they need to be recreated to be the
-        # ones already in the subprocesses' namespace, not new
-        # objects, or they will be considered "unconvertible".
-        # Therefore, we have a custom pickler/unpickler that
-        # understands how to recreate the Unit on the other side.
-        registry = get_current_unit_registry().registry
-        return (_recreate_irreducible_unit,
-                (self.__class__, list(self.names), self.name in registry),
-                self.__dict__)
 
     @property
     def represents(self):
