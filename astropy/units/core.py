@@ -533,6 +533,7 @@ class UnitBase:
         Returns an identifier that uniquely identifies the physical
         type of this unit.  It is comprised of the bases and powers of
         this unit, without the scale.  Since it is hashable, it is
+
         useful as a dictionary key.
         """
         unit = self.decompose()
@@ -775,6 +776,20 @@ class UnitBase:
 
     def __neg__(self):
         return self * -1.
+
+    def is_dimensionless(self):
+        """
+        Returns `True` if this unit translates into a scalar quantity
+        without a unit.
+
+        Examples
+        --------
+        >>> ((2 * u.m) / (3 * u.m)).is_dimensionless()
+        True
+        >>> (2 * u.m).is_dimensionless()
+        False
+        """
+        return False
 
     def is_equivalent(self, other, equivalencies=[]):
         """
@@ -2092,10 +2107,7 @@ class CompositeUnit(UnitBase):
         if len(self._bases):
             return super().__repr__()
         else:
-            if self._scale != 1.0:
-                return f'Unit(dimensionless with a scale of {self._scale})'
-            else:
-                return 'Unit(dimensionless)'
+            return 'Unit(dimensionless)'
 
     @property
     def scale(self):
@@ -2183,6 +2195,11 @@ class CompositeUnit(UnitBase):
         if len(bases) == 0:
             self._decomposed_cache = x
         return x
+
+    def is_dimensionless(self):
+        x = self.decompose()
+        return (len(x.powers) == 0)
+    is_dimensionless.__doc__ = UnitBase.is_dimensionless.__doc__
 
     def is_unity(self):
         unit = self.decompose()

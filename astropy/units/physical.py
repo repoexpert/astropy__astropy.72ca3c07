@@ -10,7 +10,6 @@ property.
 """
 
 
-from . import core
 from . import si
 from . import astrophys
 from . import cgs
@@ -67,7 +66,6 @@ def get_physical_type(unit):
 
 
 for unit, name in [
-    (core.Unit(1), 'dimensionless'),
     (si.m, 'length'),
     (si.m ** 2, 'area'),
     (si.m ** 3, 'volume'),
