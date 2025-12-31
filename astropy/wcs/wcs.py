@@ -421,7 +421,7 @@ class WCS(FITSWCSAPIMixin, WCSBase):
                         "object, or a dict-like object")
 
             if isinstance(header, fits.Header):
-                header_string = header.tostring().rstrip()
+                header_string = header.tostring()
             else:
                 header_string = header
 
@@ -438,28 +438,12 @@ class WCS(FITSWCSAPIMixin, WCSBase):
                 raise AssertionError("'fobj' must be either None or an "
                                      "astropy.io.fits.HDUList object.")
 
-            est_naxis = 2
-            try:
-                tmp_header = fits.Header.fromstring(header_string)
-                self._remove_sip_kw(tmp_header)
-                tmp_header_bytes = tmp_header.tostring().rstrip()
-                if isinstance(tmp_header_bytes, str):
-                    tmp_header_bytes = tmp_header_bytes.encode('ascii')
-                tmp_wcsprm = _wcs.Wcsprm(header=tmp_header_bytes, key=key,
-                                         relax=relax, keysel=keysel_flags,
-                                         colsel=colsel, warnings=False,
-                                         hdulist=fobj)
-                if naxis is not None:
-                    try:
-                        tmp_wcsprm = tmp_wcsprm.sub(naxis)
-                    except ValueError:
-                        pass
-                    est_naxis = tmp_wcsprm.naxis if tmp_wcsprm.naxis else 2
-
-            except _wcs.NoWcsKeywordsFoundError:
-                pass
-
-            self.naxis = est_naxis
+            if naxis is None:
+                self.naxis = header.get('NAXIS', 2)
+            else:
+                self.naxis = naxis
+            if self.naxis == 0:
+                self.naxis = 2
 
             header = fits.Header.fromstring(header_string)
 
