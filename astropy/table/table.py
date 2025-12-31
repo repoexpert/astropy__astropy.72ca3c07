@@ -946,7 +946,7 @@ class Table:
             # new cols (copy=False) but deepcopy the meta.
             data = [col.filled(fill_value) if hasattr(col, 'filled') else col
                     for col in self.itercols()]
-            return self.__class__(data, meta=deepcopy(self.meta), copy=False)
+            return Table(data, meta=deepcopy(self.meta), copy=False)
         else:
             # Return copy of the original object.
             return self.copy()
@@ -1392,7 +1392,7 @@ class Table:
     def _new_from_slice(self, slice_):
         """Create a new table as a referenced slice from self."""
 
-        table = self.__class__(masked=self.masked)
+        table = Table(masked=self.masked)
         if self.meta:
             table.meta = self.meta.copy()  # Shallow copy for slice
         table.primary_key = self.primary_key
@@ -1861,7 +1861,7 @@ class Table:
         elif (isinstance(item, np.ndarray) and item.shape == () and item.dtype.kind == 'i'):
             return self.Row(self, item.item())
         elif self._is_list_or_tuple_of_str(item):
-            out = self.__class__([self[x] for x in item],
+            out = Table([self[x] for x in item],
                                  copy_indices=self._copy_indices)
             out._groups = groups.TableGroups(out, indices=self.groups._indices,
                                              keys=self.groups._keys)
