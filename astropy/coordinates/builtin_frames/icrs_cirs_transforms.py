@@ -67,8 +67,10 @@ def cirs_to_icrs(cirs_coo, icrs_frame):
     # set up the astrometry context for ICRS<->cirs and then convert to
     # astrometric coordinate direction
     astrom = erfa_astrom.get().apco(cirs_coo)
-    srepr = cirs_coo.represent_as(SphericalRepresentation)
-    i_ra, i_dec = aticq(srepr.without_differentials(), astrom)
+    srepr = cirs_coo.represent_as(UnitSphericalRepresentation)
+    cirs_ra = srepr.lon.to_value(u.radian)
+    cirs_dec = srepr.lat.to_value(u.radian)
+    i_ra, i_dec = aticq(cirs_ra, cirs_dec, astrom)
 
     if cirs_coo.data.get_name() == 'unitspherical' or cirs_coo.data.to_cartesian().x.unit == u.one:
         # if no distance, just use the coordinate direction to yield the
@@ -84,7 +86,7 @@ def cirs_to_icrs(cirs_coo, icrs_frame):
         # include the offset back to the SSB
         intermedrep = SphericalRepresentation(lat=u.Quantity(i_dec, u.radian, copy=False),
                                               lon=u.Quantity(i_ra, u.radian, copy=False),
-                                              distance=srepr.distance,
+                                              distance=cirs_coo.distance,
                                               copy=False)
 
         astrom_eb = CartesianRepresentation(astrom['eb'], unit=u.au,
@@ -150,8 +152,10 @@ def gcrs_to_icrs(gcrs_coo, icrs_frame):
     # coordinate direction
     astrom = erfa_astrom.get().apcs(gcrs_coo)
 
-    srepr = gcrs_coo.represent_as(SphericalRepresentation)
-    i_ra, i_dec = aticq(srepr.without_differentials(), astrom)
+    srepr = gcrs_coo.represent_as(UnitSphericalRepresentation)
+    gcrs_ra = srepr.lon.to_value(u.radian)
+    gcrs_dec = srepr.lat.to_value(u.radian)
+    i_ra, i_dec = aticq(gcrs_ra, gcrs_dec, astrom)
 
     if gcrs_coo.data.get_name() == 'unitspherical' or gcrs_coo.data.to_cartesian().x.unit == u.one:
         # if no distance, just use the coordinate direction to yield the
@@ -167,7 +171,7 @@ def gcrs_to_icrs(gcrs_coo, icrs_frame):
         # include the offset back to the SSB
         intermedrep = SphericalRepresentation(lat=u.Quantity(i_dec, u.radian, copy=False),
                                               lon=u.Quantity(i_ra, u.radian, copy=False),
-                                              distance=srepr.distance,
+                                              distance=gcrs_coo.distance,
                                               copy=False)
 
         astrom_eb = CartesianRepresentation(astrom['eb'], unit=u.au,
@@ -200,8 +204,10 @@ def gcrs_to_hcrs(gcrs_coo, hcrs_frame):
     # set up the astrometry context for ICRS<->GCRS and then convert to ICRS
     # coordinate direction
     astrom = erfa_astrom.get().apcs(gcrs_coo)
-    srepr = gcrs_coo.represent_as(SphericalRepresentation)
-    i_ra, i_dec = aticq(srepr.without_differentials(), astrom)
+    srepr = gcrs_coo.represent_as(UnitSphericalRepresentation)
+    gcrs_ra = srepr.lon.to_value(u.radian)
+    gcrs_dec = srepr.lat.to_value(u.radian)
+    i_ra, i_dec = aticq(gcrs_ra, gcrs_dec, astrom)
 
     # convert to Quantity objects
     i_ra = u.Quantity(i_ra, u.radian, copy=False)
@@ -218,7 +224,7 @@ def gcrs_to_hcrs(gcrs_coo, hcrs_frame):
         # Note that the distance in intermedrep is *not* a real distance as it
         # does not include the offset back to the Heliocentre
         intermedrep = SphericalRepresentation(lat=i_dec, lon=i_ra,
-                                              distance=srepr.distance,
+                                              distance=gcrs_coo.distance,
                                               copy=False)
 
         # astrom['eh'] and astrom['em'] contain Sun to observer unit vector,
