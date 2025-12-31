@@ -18,7 +18,6 @@ import os
 import re
 import warnings
 import sys
-from fractions import Fraction
 import unicodedata
 
 from . import core, utils
@@ -151,7 +150,7 @@ class Generic(Base):
 
         def t_SIGN(t):
             r'[+-](?=\d)'
-            t.value = int(t.value + '1')
+            t.value = float(t.value + '1')
             return t
 
         # This needs to be a function so we can force it to happen
@@ -371,7 +370,7 @@ class Generic(Base):
             '''
             frac : sign UINT division sign UINT
             '''
-            p[0] = Fraction(p[1] * p[2], p[4] * p[5])
+            p[0] = (p[1] * p[2]) / (p[4] * p[5])
 
         def p_sign(p):
             '''
@@ -381,7 +380,7 @@ class Generic(Base):
             if len(p) == 2:
                 p[0] = p[1]
             else:
-                p[0] = 1
+                p[0] = 1.0
 
         def p_product(p):
             '''
@@ -583,7 +582,7 @@ class Generic(Base):
                 out.append(cls._get_unit_name(base))
             else:
                 power = utils.format_power(power)
-                if '/' in power or '.' in power:
+                if '/' in power:
                     out.append(f'{cls._get_unit_name(base)}({power})')
                 else:
                     out.append(f'{cls._get_unit_name(base)}{power}')
