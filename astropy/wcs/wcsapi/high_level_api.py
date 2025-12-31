@@ -64,12 +64,8 @@ class BaseHighLevelWCS(metaclass=abc.ABCMeta):
         Convert pixel coordinates to world coordinates (represented by
         high-level objects).
 
-        If a single high-level object is used to represent the world coordinates
-        (i.e., if ``len(wcs.world_axis_object_classes) == 1``), it is returned
-        as-is (not in a tuple/list), otherwise a tuple of high-level objects is
-        returned. See
-        `~astropy.wcs.wcsapi.BaseLowLevelWCS.pixel_to_world_values` for pixel
-        indexing and ordering conventions.
+        See `~astropy.wcs.wcsapi.BaseLowLevelWCS.pixel_to_world_values` for pixel indexing and
+        ordering conventions.
         """
 
     def array_index_to_world(self, *index_arrays):
@@ -77,12 +73,8 @@ class BaseHighLevelWCS(metaclass=abc.ABCMeta):
         Convert array indices to world coordinates (represented by Astropy
         objects).
 
-        If a single high-level object is used to represent the world coordinates
-        (i.e., if ``len(wcs.world_axis_object_classes) == 1``), it is returned
-        as-is (not in a tuple/list), otherwise a tuple of high-level objects is
-        returned. See
-        `~astropy.wcs.wcsapi.BaseLowLevelWCS.array_index_to_world_values` for
-        pixel indexing and ordering conventions.
+        See `~astropy.wcs.wcsapi.BaseLowLevelWCS.array_index_to_world_values` for pixel indexing and
+        ordering conventions.
         """
         return self.pixel_to_world(*index_arrays[::-1])
 
@@ -92,11 +84,8 @@ class BaseHighLevelWCS(metaclass=abc.ABCMeta):
         Convert world coordinates (represented by Astropy objects) to pixel
         coordinates.
 
-        If `~astropy.wcs.wcsapi.BaseLowLevelWCS.pixel_n_dim` is ``1``, this
-        method returns a single scalar or array, otherwise a tuple of scalars or
-        arrays is returned. See
-        `~astropy.wcs.wcsapi.BaseLowLevelWCS.world_to_pixel_values` for pixel
-        indexing and ordering conventions.
+        See `~astropy.wcs.wcsapi.BaseLowLevelWCS.world_to_pixel_values` for pixel indexing and
+        ordering conventions.
         """
 
     def world_to_array_index(self, *world_objects):
@@ -104,17 +93,11 @@ class BaseHighLevelWCS(metaclass=abc.ABCMeta):
         Convert world coordinates (represented by Astropy objects) to array
         indices.
 
-        If `~astropy.wcs.wcsapi.BaseLowLevelWCS.pixel_n_dim` is ``1``, this
-        method returns a single scalar or array, otherwise a tuple of scalars or
-        arrays is returned. See
-        `~astropy.wcs.wcsapi.BaseLowLevelWCS.world_to_array_index_values` for
-        pixel indexing and ordering conventions. The indices should be returned
-        as rounded integers.
+        See `~astropy.wcs.wcsapi.BaseLowLevelWCS.world_to_array_index_values` for pixel indexing
+        and ordering conventions. The indices should be returned as rounded
+        integers.
         """
-        if self.pixel_n_dim == 1:
-            return _toindex(self.world_to_pixel(*world_objects))
-        else:
-            return tuple(_toindex(self.world_to_pixel(*world_objects)[::-1]).tolist())
+        return tuple(np.round(self.world_to_pixel(*world_objects)[::-1]).astype(int).tolist())
 
 
 class HighLevelWCSMixin(BaseHighLevelWCS):
@@ -237,9 +220,6 @@ class HighLevelWCSMixin(BaseHighLevelWCS):
 
         # Compute the world coordinate values
         world = self.low_level_wcs.pixel_to_world_values(*pixel_arrays)
-
-        if self.world_n_dim == 1:
-            world = (world,)
 
         # Cache the classes and components since this may be expensive
         components = self.low_level_wcs.world_axis_object_components

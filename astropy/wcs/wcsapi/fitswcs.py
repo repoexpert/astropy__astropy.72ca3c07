@@ -318,12 +318,10 @@ class FITSWCSAPIMixin(BaseLowLevelWCS, HighLevelWCSMixin):
         return matrix
 
     def pixel_to_world_values(self, *pixel_arrays):
-        world = self.all_pix2world(*pixel_arrays, 0)
-        return world[0] if self.world_n_dim == 1 else tuple(world)
+        return self.all_pix2world(*pixel_arrays, 0)
 
     def world_to_pixel_values(self, *world_arrays):
-        pixel = self.all_world2pix(*world_arrays, 0)
-        return pixel[0] if self.pixel_n_dim == 1 else tuple(pixel)
+        return self.all_world2pix(*world_arrays, 0)
 
     @property
     def world_axis_object_components(self):
