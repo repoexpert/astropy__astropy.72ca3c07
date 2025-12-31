@@ -64,7 +64,7 @@ MJD_ZERO = 2400000.5
 
 INTERPOLATE_ERROR = """\
 interpolating from IERS_Auto using predictive values that are more
-than {0} days old.
+than {} days old.
 
 Normally you should not see this error because this class
 automatically downloads the latest IERS-A table.  Perhaps you are
@@ -700,7 +700,7 @@ class IERS_Auto(IERS_A):
         auto_max_age = _none_to_float(conf.auto_max_age)
         if (max_input_mjd > predictive_mjd and
                 self.time_now.mjd - predictive_mjd > auto_max_age):
-            raise ValueError(INTERPOLATE_ERROR.format(auto_max_age))
+            raise ValueError(INTERPOLATE_ERROR)
 
     def _refresh_table_as_needed(self, mjd):
         """Potentially update the IERS table in place depending on the requested
