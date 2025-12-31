@@ -1093,8 +1093,7 @@ def _download_file_from_source(source_url, show_progress=True, timeout=None,
         else:
             dlmsg = f"Downloading {remote_url} from {source_url}"
         with ProgressBarOrSpinner(size, dlmsg, file=progress_stream) as p:
-            with NamedTemporaryFile(prefix=f"astropy-download-{os.getpid()}-",
-                                    delete=False) as f:
+            with NamedTemporaryFile(delete=False) as f:
                 try:
                     bytes_read = 0
                     block = remote.read(conf.download_block_size)
@@ -1103,22 +1102,9 @@ def _download_file_from_source(source_url, show_progress=True, timeout=None,
                         bytes_read += len(block)
                         p.update(bytes_read)
                         block = remote.read(conf.download_block_size)
-                        if size is not None and bytes_read > size:
-                            raise urllib.error.URLError(
-                                f"File was supposed to be {size} bytes but "
-                                f"server provides more, at least {bytes_read} "
-                                f"bytes. Download failed.")
-                    if size is not None and bytes_read < size:
-                        raise urllib.error.ContentTooShortError(
-                            f"File was supposed to be {size} bytes but we "
-                            f"only got {bytes_read} bytes. Download failed.",
-                            content=None)
                 except BaseException:
                     if os.path.exists(f.name):
-                        try:
-                            os.remove(f.name)
-                        except OSError:
-                            pass
+                        os.remove(f.name)
                     raise
     return f.name
 
