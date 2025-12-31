@@ -545,9 +545,7 @@ class Generic(Base):
             s = cls._regex_deg.sub(cls._convert_deg, s)
 
         result = cls._do_parse(s, debug=debug)
-        # Check for excess solidi, but exclude fractional exponents (accepted)
-        n_slashes = s.count('/')
-        if n_slashes > 1 and (n_slashes - len(re.findall(r'\(\d+/\d+\)', s))) > 1:
+        if s.count('/') > 1:
             warnings.warn(
                 "'{}' contains multiple slashes, which is "
                 "discouraged by the FITS standard".format(s),
