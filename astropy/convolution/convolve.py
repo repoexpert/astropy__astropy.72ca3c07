@@ -12,7 +12,6 @@ from numpy.ctypeslib import ndpointer, load_library
 from .core import Kernel, Kernel1D, Kernel2D, MAX_NORMALIZATION
 from astropy.utils.exceptions import AstropyUserWarning
 from astropy.utils.console import human_file_size
-from astropy import units as u
 from astropy.nddata import support_nddata
 from astropy.modeling.core import CompoundModel
 from astropy.modeling.core import SPECIAL_OPERATORS
@@ -135,7 +134,7 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
                 Set values outside the array to the nearest ``array``
                 value.
     fill_value : float, optional
-        The value to use outside the array when using ``boundary='fill'``
+        The value to use outside the array when using boundary='fill'
     normalize_kernel : bool, optional
         Whether to normalize the kernel to have a sum of one.
     nan_treatment : {'interpolate', 'fill'}
@@ -380,11 +379,10 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
 
 
 @support_nddata(data='array')
-def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
-                 nan_treatment='interpolate', normalize_kernel=True,
-                 normalization_zero_tol=1e-8,
-                 preserve_nan=False, mask=None, crop=True, return_fft=False,
-                 fft_pad=None, psf_pad=None, min_wt=0.0, allow_huge=False,
+def convolve_fft(array, kernel, boundary='fill', fill_value=0, crop=True,
+                 return_fft=False, fft_pad=True, psf_pad=False,
+                 interpolate_nan=False, quiet=False, ignore_edge_zeros=False,
+                 min_wt=0.0, normalize_kernel=False, allow_huge=False,
                  fftn=np.fft.fftn, ifftn=np.fft.ifftn,
                  complex_dtype=complex):
     """
@@ -459,23 +457,17 @@ def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
         If ``mask`` is not `None` *and* ``array`` is a masked array, a pixel is
         masked of it is masked in either ``mask`` *or* ``array.mask``.
     crop : bool, optional
-        Default on.  Return an image of the size of the larger of the input
-        image and the kernel.
-        If the image and kernel are asymmetric in opposite directions, will
-        return the largest image in both directions.
-        For example, if an input image has shape [100,3] but a kernel with shape
-        [6,6] is used, the output will be [100,6].
+        Default on.  Return an image of the size of the largest input image.
+        If the images are asymmetric in opposite directions, will return the
+        largest image in both directions.
     return_fft : bool, optional
         Return the ``fft(image)*fft(kernel)`` instead of the convolution (which is
         ``ifft(fft(image)*fft(kernel))``).  Useful for making PSDs.
     fft_pad : bool, optional
-        Default on.  Zero-pad image to the nearest 2^n.  With
-        ``boundary='wrap'``, this will be disabled.
+        Default on.  Zero-pad image to the nearest 2^n
     psf_pad : bool, optional
-        Zero-pad image to be at least the sum of the image sizes to avoid
-        edge-wrapping when smoothing.  This is enabled by default with
-        ``boundary='fill'``, but it can be overridden with a boolean option.
-        ``boundary='wrap'`` and ``psf_pad=True`` are not compatible.
+        Default off.  Zero-pad image to be at least the sum of the image sizes
+        (in order to avoid edge-wrapping when smoothing)
     min_wt : float, optional
         If ignoring ``NaN`` / zeros, force all grid points with a weight less than
         this value to ``NaN`` (the weight of a grid point with *no* ignored
@@ -513,12 +505,6 @@ def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
         ``array`` convolved with ``kernel``.  If ``return_fft`` is set, returns
         ``fft(array) * fft(kernel)``.  If crop is not set, returns the
         image, but with the fft-padded size instead of the input size
-
-    Notes
-    -----
-        With ``psf_pad=True`` and a large PSF, the resulting data can become
-        very large and consume a lot of memory.  See Issue
-        https://github.com/astropy/astropy/pull/4366 for further detail.
 
     Examples
     --------
@@ -591,19 +577,19 @@ def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
     kernshape = kernel.shape
 
     array_size_B = (np.product(arrayshape, dtype=np.int64) *
-                    np.dtype(complex_dtype).itemsize)*u.byte
-    if array_size_B > 1*u.GB and not allow_huge:
+                    np.dtype(complex_dtype).itemsize)
+    if array_size_B > 1024**3 and not allow_huge:
         raise ValueError("Size Error: Arrays will be {}.  Use "
                          "allow_huge=True to override this exception."
-                         .format(human_file_size(array_size_B.to_value(u.byte))))
+                         .format(human_file_size(array_size_B)))
 
     # NaN and inf catching
-    nanmaskarray = np.isnan(array) | np.isinf(array)
+    nanmaskarray = np.isnan(array) + np.isinf(array)
     if nan_treatment == 'fill':
         array[nanmaskarray] = fill_value
     else:
         array[nanmaskarray] = 0
-    nanmaskkernel = np.isnan(kernel) | np.isinf(kernel)
+    nanmaskkernel = np.isnan(kernel) + np.isinf(kernel)
     kernel[nanmaskkernel] = 0
 
     if normalize_kernel is True:
@@ -638,28 +624,12 @@ def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
                       "equivalent to the convolve boundary='fill'.  There is "
                       "no FFT equivalent to convolve's "
                       "zero-if-kernel-leaves-boundary", AstropyUserWarning)
-        if psf_pad is None:
-            psf_pad = True
-        if fft_pad is None:
-            fft_pad = True
+        psf_pad = True
     elif boundary == 'fill':
         # create a boundary region at least as large as the kernel
-        if psf_pad is False:
-            warnings.warn("psf_pad was set to {}, which overrides the "
-                          "boundary='fill' setting.".format(psf_pad),
-                          AstropyUserWarning)
-        else:
-            psf_pad = True
-        if fft_pad is None:
-            # default is 'True' according to the docstring
-            fft_pad = True
+        psf_pad = True
     elif boundary == 'wrap':
-        if psf_pad:
-            raise ValueError("With boundary='wrap', psf_pad cannot be enabled.")
         psf_pad = False
-        if fft_pad:
-            raise ValueError("With boundary='wrap', fft_pad cannot be enabled.")
-        fft_pad = False
         fill_value = 0  # force zero; it should not be used
     elif boundary == 'extend':
         raise NotImplementedError("The 'extend' option is not implemented "
@@ -684,14 +654,6 @@ def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
         else:
             newshape = np.array([np.max([imsh, kernsh])
                                  for imsh, kernsh in zip(arrayshape, kernshape)])
-
-    # perform a second check after padding
-    array_size_C = (np.product(newshape, dtype=np.int64) *
-                    np.dtype(complex_dtype).itemsize)*u.byte
-    if array_size_C > 1*u.GB and not allow_huge:
-        raise ValueError("Size Error: Arrays will be {}.  Use "
-                         "allow_huge=True to override this exception."
-                         .format(human_file_size(array_size_C)))
 
     # For future reference, this can be used to predict "almost exactly"
     # how much *additional* memory will be used.
