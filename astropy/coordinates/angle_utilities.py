@@ -624,9 +624,7 @@ def sexagesimal_to_string(values, precision=None, pad=False, sep=(':',),
         raise ValueError(
             "fields must be 1, 2, or 3")
 
-    if not sep:  # empty string, False, or None, etc.
-        sep = ('', '', '')
-    elif len(sep) == 1:
+    if len(sep) == 1:
         if fields == 3:
             sep = sep + (sep[0], '')
         elif fields == 2:
