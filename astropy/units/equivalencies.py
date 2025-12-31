@@ -24,7 +24,7 @@ __all__ = ['parallax', 'spectral', 'spectral_density', 'doppler_radio',
            'doppler_optical', 'doppler_relativistic', 'mass_energy',
            'brightness_temperature', 'thermodynamic_temperature',
            'beam_angular_area', 'dimensionless_angles', 'logarithmic',
-           'temperature', 'temperature_energy', 'molar_mass_amu',
+           'temperature', 'temperature_energy',
            'pixel_scale', 'plate_scale', 'with_H0']
 
 
@@ -506,15 +506,6 @@ def doppler_relativistic(rest):
             (si.AA, si.km/si.s, to_vel_wav, from_vel_wav),
             (si.eV, si.km/si.s, to_vel_en, from_vel_en),
             ], "doppler_relativistic", {'rest': rest})
-
-
-def molar_mass_amu():
-    """
-    Returns the equivalence between amu and molar mass.
-    """
-    return Equivalency([
-        (si.g/si.mol, misc.u)
-    ], "molar_mass_amu")
 
 
 def mass_energy():
