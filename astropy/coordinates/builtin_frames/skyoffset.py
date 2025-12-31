@@ -181,6 +181,10 @@ class SkyOffsetFrame(BaseCoordinateFrame):
                              'data.')
         if self.has_data:
             self._set_skyoffset_data_lon_wrap_angle(self.data)
+        if (self.origin is not None and getattr(self.origin.data, 'differentials', None) or
+           (self.has_data and getattr(self.data, 'differentials', None))):
+            raise NotImplementedError('SkyOffsetFrame currently does not '
+                                      'support velocities.')
 
     @staticmethod
     def _set_skyoffset_data_lon_wrap_angle(data):
