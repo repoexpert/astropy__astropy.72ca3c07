@@ -10,7 +10,7 @@ import inspect
 import numpy as np
 
 from astropy.utils.decorators import wraps
-from .core import (Unit, UnitBase, UnitsError, add_enabled_equivalencies,
+from .core import (Unit, UnitsError, add_enabled_equivalencies,
                    dimensionless_unscaled)
 from .physical import _unit_physical_mapping
 
@@ -238,7 +238,7 @@ class QuantityInput:
                 #    non unit related annotations to pass through
                 if is_annotation:
                     valid_targets = [t for t in valid_targets
-                                     if isinstance(t, (str, UnitBase))]
+                                     if isinstance(t, (str, Unit))]
 
                 # Now we loop over the allowed units/physical types and validate
                 #   the value of the argument:
