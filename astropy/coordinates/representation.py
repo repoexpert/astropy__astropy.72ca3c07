@@ -8,7 +8,7 @@ import abc
 import functools
 import operator
 import inspect
-import warnings
+from collections import OrderedDict
 
 import numpy as np
 import astropy.units as u
@@ -595,10 +595,14 @@ class BaseRepresentation(BaseRepresentationOrDifferential):
     that want to define a smarter transformation path can overload the
     ``represent_as`` method. If one wants to use an associated differential
     class, one should also define ``unit_vectors`` and ``scale_factors``
-    methods (see those methods for details).
+    methods (see those methods for details). Finally, classes can also define a
+    ``recommended_units`` dictionary, which maps component names to the units
+    they are best presented to users in (this is used only in representations
+    of coordinates, and may be overridden by frame classes).
     """
 
     info = RepresentationInfo()
+    recommended_units = {}  # subclasses can override
 
     def __init_subclass__(cls, **kwargs):
         # Register representation name (except for BaseRepresentation)
@@ -1511,8 +1515,9 @@ class UnitSphericalRepresentation(BaseRepresentation):
         be references, though possibly broadcast to ensure matching shapes.
     """
 
-    attr_classes = {'lon': Longitude,
-                    'lat': Latitude}
+    attr_classes = OrderedDict([('lon', Longitude),
+                                ('lat', Latitude)])
+    recommended_units = {'lon': u.deg, 'lat': u.deg}
 
     @classproperty
     def _dimensional_representation(cls):
@@ -1797,9 +1802,10 @@ class SphericalRepresentation(BaseRepresentation):
         be references, though possibly broadcast to ensure matching shapes.
     """
 
-    attr_classes = {'lon': Longitude,
-                    'lat': Latitude,
-                    'distance': u.Quantity}
+    attr_classes = OrderedDict([('lon', Longitude),
+                                ('lat', Latitude),
+                                ('distance', u.Quantity)])
+    recommended_units = {'lon': u.deg, 'lat': u.deg}
     _unit_representation = UnitSphericalRepresentation
 
     def __init__(self, lon, lat=None, distance=None, differentials=None,
@@ -1962,9 +1968,10 @@ class PhysicsSphericalRepresentation(BaseRepresentation):
         be references, though possibly broadcast to ensure matching shapes.
     """
 
-    attr_classes = {'phi': Angle,
-                    'theta': Angle,
-                    'r': u.Quantity}
+    attr_classes = OrderedDict([('phi', Angle),
+                                ('theta', Angle),
+                                ('r', u.Quantity)])
+    recommended_units = {'phi': u.deg, 'theta': u.deg}
 
     def __init__(self, phi, theta=None, r=None, differentials=None, copy=True):
         super().__init__(phi, theta, r, copy=copy, differentials=differentials)
@@ -2118,9 +2125,10 @@ class CylindricalRepresentation(BaseRepresentation):
         be references, though possibly broadcast to ensure matching shapes.
     """
 
-    attr_classes = {'rho': u.Quantity,
-                    'phi': Angle,
-                    'z': u.Quantity}
+    attr_classes = OrderedDict([('rho', u.Quantity),
+                                ('phi', Angle),
+                                ('z', u.Quantity)])
+    recommended_units = {'phi': u.deg}
 
     def __init__(self, rho, phi=None, z=None, differentials=None, copy=True):
         super().__init__(rho, phi, z, copy=copy, differentials=differentials)
@@ -2215,6 +2223,7 @@ class BaseDifferential(BaseRepresentationOrDifferential):
     and all classes set to `~astropy.units.Quantity`, plus properties to access
     those, and a default ``__init__`` for initialization.
     """
+    recommended_units = {}  # subclasses can override
 
     def __init_subclass__(cls, **kwargs):
         """Set default ``attr_classes`` and component getters on a Differential.
