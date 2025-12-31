@@ -52,7 +52,7 @@ __all__ = ['FitnessFunc', 'Events', 'RegularEvents', 'PointMeasures',
 
 def bayesian_blocks(t, x=None, sigma=None,
                     fitness='events', **kwargs):
-    r"""Compute optimal segmentation of data with Scargle's Bayesian Blocks
+    """Compute optimal segmentation of data with Scargle's Bayesian Blocks
 
     This is a flexible implementation of the Bayesian Blocks algorithm
     described in Scargle 2012 [1]_.
@@ -69,24 +69,18 @@ def bayesian_blocks(t, x=None, sigma=None,
         the fitness function to use for the model.
         If a string, the following options are supported:
 
-        - 'events' : binned or unbinned event data.  Arguments are ``gamma``,
-          which gives the slope of the prior on the number of bins, or
-          ``ncp_prior``, which is :math:`-\ln({\tt gamma})`.
-        - 'regular_events' : non-overlapping events measured at multiples of a
-          fundamental tick rate, ``dt``, which must be specified as an
-          additional argument.  Extra arguments are ``p0``, which gives the
-          false alarm probability to compute the prior, or ``gamma``, which
-          gives the slope of the prior on the number of bins, or ``ncp_prior``,
-          which is :math:`-\ln({\tt gamma})`.
-        - 'measures' : fitness for a measured sequence with Gaussian errors.
-          Extra arguments are ``p0``, which gives the false alarm probability
-          to compute the prior, or ``gamma``, which gives the slope of the
-          prior on the number of bins, or ``ncp_prior``, which is
-          :math:`-\ln({\tt gamma})`.
-
-        In all three cases, if more than one of ``p0``, ``gamma``, and
-        ``ncp_prior`` is chosen, ``ncp_prior`` takes precedence over ``gamma``
-        which takes precedence over ``p0``.
+        - 'events' : binned or unbinned event data
+            extra arguments are ``p0``, which gives the false alarm probability
+            to compute the prior, or ``gamma`` which gives the slope of the
+            prior on the number of bins.
+        - 'regular_events' : non-overlapping events measured at multiples
+            of a fundamental tick rate, ``dt``, which must be specified as an
+            additional argument.  The prior can be specified through ``gamma``,
+            which gives the slope of the prior on the number of bins.
+        - 'measures' : fitness for a measured sequence with Gaussian errors
+            The prior can be specified using ``gamma``, which gives the slope
+            of the prior on the number of bins.  If ``gamma`` is not specified,
+            then a simulation-derived prior will be used.
 
         Alternatively, the fitness parameter can be an instance of
         :class:`FitnessFunc` or a subclass thereof.
@@ -178,13 +172,19 @@ class FitnessFunc:
       Enable specific checks of the input data (``t``, ``x``, ``sigma``)
       to be performed prior to the fit.
 
-    ``compute_ncp_prior(self, N)``: If ``ncp_prior`` is not defined explicitly,
-      this function is called in order to define it before fitting. This may be
-      calculated from ``gamma``, ``p0``, or whatever method you choose.
+    ``prior(self, N, Ntot)``:
+      Specify the form of the Bayesian prior on the number of bins ``N`` given
+      the total number of points ``Ntot``. By default it will call
+      the ``gamma_prior()`` method if ``gamma`` is specified, and otherwise
+      call the ``p0_prior()`` method.
 
-    ``p0_prior(self, N)``:
+    ``p0_prior(self, N, Ntot)``:
       Specify the form of the prior given the false-alarm probability ``p0``
       (See [1]_ for details).
+
+    ``gamma_prior(self, N, Ntot)``:
+      Specify the form of the prior given the slope ``gamma`` of the prior
+      on the number of bins (See [1]_ for details).
 
     For examples of implemented fitness functions, see :class:`Events`,
     :class:`RegularEvents`, and :class:`PointMeasures`.
@@ -194,10 +194,9 @@ class FitnessFunc:
     .. [1] Scargle, J et al. (2012)
        https://ui.adsabs.harvard.edu/abs/2013ApJ...764..167S
     """
-    def __init__(self, p0=0.05, gamma=None, ncp_prior=None):
+    def __init__(self, p0=0.05, gamma=None):
         self.p0 = p0
         self.gamma = gamma
-        self.ncp_prior = ncp_prior
 
     def validate_input(self, t, x=None, sigma=None):
         """Validate inputs to the model.
@@ -268,7 +267,17 @@ class FitnessFunc:
     def fitness(self, **kwargs):
         raise NotImplementedError()
 
-    def p0_prior(self, N):
+    def prior(self, N, Ntot):
+        """
+        Compute the prior on the number of blocks ``N``,
+        given the maximum possible blocks ``Ntot``.
+        """
+        if self.gamma is None:
+            return self.p0_prior(N, Ntot)
+        else:
+            return self.gamma_prior(N, Ntot)
+
+    def p0_prior(self, N, Ntot):
         """
         Empirical prior, parametrized by the false alarm probability ``p0``
         See  eq. 21 in Scargle (2012)
@@ -279,25 +288,23 @@ class FitnessFunc:
         """
         return 4 - np.log(73.53 * self.p0 * (N ** -0.478))
 
+    def gamma_prior(self, N, Ntot):
+        """
+        Basic prior, parametrized by slope gamma.
+        See eq. 3 in Scargle (2012)
+        """
+        if self.gamma == 1:
+            return 0
+        else:
+            return (np.log(1 - self.gamma)
+                    - np.log(1 - self.gamma ** (Ntot + 1))
+                    + N * np.log(self.gamma))
+
     # the fitness_args property will return the list of arguments accepted by
     # the method fitness().  This allows more efficient computation below.
     @property
     def _fitness_args(self):
         return signature(self.fitness).parameters.keys()
-
-    def compute_ncp_prior(self, N):
-        """
-        If ``ncp_prior`` is not explicitly defined, compute it from ``gamma``
-        or ``p0``.
-        """
-
-        if self.gamma is not None:
-            return -np.log(self.gamma)
-        elif self.p0 is not None:
-            return self.p0_prior(N)
-        else:
-            raise ValueError("``ncp_prior`` cannot be computed as neither "
-                             "``gamma`` nor ``p0`` is defined.")
 
     def fit(self, t, x=None, sigma=None):
         """Fit the Bayesian Blocks model given the specified fitness function.
@@ -337,12 +344,6 @@ class FitnessFunc:
         best = np.zeros(N, dtype=float)
         last = np.zeros(N, dtype=int)
 
-        # Compute ncp_prior if not defined
-        if self.ncp_prior is None:
-            ncp_prior = self.compute_ncp_prior(N)
-        else:
-            ncp_prior = self.ncp_prior
-
         # ----------------------------------------------------------------
         # Start with first data cell; add one cell at each iteration
         # ----------------------------------------------------------------
@@ -373,7 +374,7 @@ class FitnessFunc:
             # evaluate fitness function
             fit_vec = self.fitness(**kwds)
 
-            A_R = fit_vec - ncp_prior
+            A_R = fit_vec - self.prior(R + 1, N)
             A_R[1:] += best[:R]
 
             i_max = np.argmax(A_R)
@@ -400,28 +401,16 @@ class FitnessFunc:
 
 
 class Events(FitnessFunc):
-    r"""Bayesian blocks fitness for binned or unbinned events
+    """Bayesian blocks fitness for binned or unbinned events
 
     Parameters
     ----------
-    p0 : float, optional
-        False alarm probability, used to compute the prior on
-        :math:`N_{\rm blocks}` (see eq. 21 of Scargle 2012). For the Events
-        type data, ``p0`` does not seem to be an accurate representation of the
-        actual false alarm probability. If you are using this fitness function
-        for a triggering type condition, it is recommended that you run
-        statistical trials on signal-free noise to determine an appropriate
-        value of ``gamma`` or ``ncp_prior`` to use for a desired false alarm
-        rate.
-    gamma : float, optional
+    p0 : float (optional)
+        False alarm probability, used to compute the prior on N
+        (see eq. 21 of Scargle 2012).  Default prior is for p0 = 0.
+    gamma : float (optional)
         If specified, then use this gamma to compute the general prior form,
-        :math:`p \sim {\tt gamma}^{N_{\rm blocks}}`.  If gamma is specified, p0
-        is ignored.
-    ncp_prior : float, optional
-        If specified, use the value of ``ncp_prior`` to compute the prior as
-        above, using the definition :math:`{\tt ncp\_prior} = -\ln({\tt
-        gamma})`.
-        If ``ncp_prior`` is specified, ``gamma`` and ``p0`` is ignored.
+        p ~ gamma^N.  If gamma is specified, p0 is ignored.
     """
 
     def fitness(self, N_k, T_k):
@@ -436,7 +425,7 @@ class Events(FitnessFunc):
 
 
 class RegularEvents(FitnessFunc):
-    r"""Bayesian blocks fitness for regular events
+    """Bayesian blocks fitness for regular events
 
     This is for data which has a fundamental "tick" length, so that all
     measured values are multiples of this tick length.  In each tick, there
@@ -446,19 +435,17 @@ class RegularEvents(FitnessFunc):
     ----------
     dt : float
         tick rate for data
-    p0 : float, optional
-        False alarm probability, used to compute the prior on :math:`N_{\rm
-        blocks}` (see eq. 21 of Scargle 2012). If gamma is specified, p0 is
-        ignored.
-    ncp_prior : float, optional
-        If specified, use the value of ``ncp_prior`` to compute the prior as
-        above, using the definition :math:`{\tt ncp\_prior} = -\ln({\tt
-        gamma})`.  If ``ncp_prior`` is specified, ``gamma`` and ``p0`` are
-        ignored.
+    p0 : float (optional)
+        False alarm probability, used to compute the prior on N
+        (see eq. 21 of Scargle 2012).  Default prior is for p0 = 0.
+    gamma : float (optional)
+        If specified, then use this gamma to compute the general prior form,
+        p ~ gamma^N.  If gamma is specified, p0 is ignored.
     """
-    def __init__(self, dt, p0=0.05, gamma=None, ncp_prior=None):
+    def __init__(self, dt, p0=0.05, gamma=None):
         self.dt = dt
-        super().__init__(p0, gamma, ncp_prior)
+        self.p0 = p0
+        self.gamma = gamma
 
     def validate_input(self, t, x, sigma):
         t, x, sigma = super().validate_input(t, x, sigma)
@@ -484,22 +471,25 @@ class RegularEvents(FitnessFunc):
 
 
 class PointMeasures(FitnessFunc):
-    r"""Bayesian blocks fitness for point measures
+    """Bayesian blocks fitness for point measures
 
     Parameters
     ----------
-    p0 : float, optional
-        False alarm probability, used to compute the prior on :math:`N_{\rm
-        blocks}` (see eq. 21 of Scargle 2012). If gamma is specified, p0 is
-        ignored.
-    ncp_prior : float, optional
-        If specified, use the value of ``ncp_prior`` to compute the prior as
-        above, using the definition :math:`{\tt ncp\_prior} = -\ln({\tt
-        gamma})`.  If ``ncp_prior`` is specified, ``gamma`` and ``p0`` are
-        ignored.
+    p0 : float (optional)
+        False alarm probability, used to compute the prior on N
+        (see eq. 21 of Scargle 2012).  Default prior is for p0 = 0.
+    gamma : float (optional)
+        If specified, then use this gamma to compute the general prior form,
+        p ~ gamma^N.  If gamma is specified, p0 is ignored.
+
+    Notes
+    -----
+    if neither p0 nor gamma is specified, the prior will be computed using
+    the empirical form given in section 3.3 of Scargle (2012).
     """
-    def __init__(self, p0=0.05, gamma=None, ncp_prior=None):
-        super().__init__(p0, gamma, ncp_prior)
+    def __init__(self, p0=None, gamma=None):
+        self.p0 = p0
+        self.gamma = gamma
 
     def fitness(self, a_k, b_k):
         # eq. 41 from Scargle 2012
@@ -509,3 +499,12 @@ class PointMeasures(FitnessFunc):
         if x is None:
             raise ValueError("x must be specified for point measures")
         return super().validate_input(t, x, sigma)
+
+    def prior(self, N, Ntot):
+        if self.gamma is not None:
+            return self.gamma_prior(N, Ntot)
+        elif self.p0 is not None:
+            return self.p0_prior(N, Ntot)
+        else:
+            # eq. at end of sec 3.3 in Scargle 2012
+            return 1.32 + 0.577 * np.log10(N)
