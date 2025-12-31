@@ -1278,23 +1278,22 @@ reduce these to 2 dimensions using the naxis kwarg.
             if any([x.size == 0 for x in axes]):
                 return axes
 
-            try:
-                axes = np.broadcast_arrays(*axes)
-            except ValueError:
-                raise ValueError(
-                    "Coordinate arrays are not broadcastable to each other")
+            size = axes[0].size
+            for axis in axes[1:]:
+                if axis.size != size:
+                    raise ValueError(
+                        "coordinate arrays are not the same size")
 
-            xy = np.hstack([x.reshape((x.size, 1)) for x in axes])
+            axes = [x.reshape((size, 1)) for x in axes]
+            xy = np.hstack(axes)
 
             if ra_dec_order and sky == 'input':
                 xy = self._denormalize_sky(xy)
             output = func(xy, origin)
             if ra_dec_order and sky == 'output':
                 output = self._normalize_sky(output)
-                return (output[:, 0].reshape(axes[0].shape),
-                        output[:, 1].reshape(axes[0].shape))
-            return [output[:, i].reshape(axes[0].shape)
-                    for i in range(output.shape[1])]
+                return output[:, 0], output[:, 1]
+            return [output[:, i] for i in range(output.shape[1])]
 
         def _return_single_array(xy, origin):
             if xy.shape[-1] != self.naxis:
