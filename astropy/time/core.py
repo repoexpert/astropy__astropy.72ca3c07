@@ -42,6 +42,8 @@ LOCAL_SCALES = ('local',)
 TIME_TYPES = dict((scale, scales) for scales in (STANDARD_TIME_SCALES, LOCAL_SCALES)
                   for scale in scales)
 TIME_SCALES = STANDARD_TIME_SCALES + LOCAL_SCALES
+TIME_DELTA_SCALES = ('tai',)
+
 MULTI_HOPS = {('tai', 'tcb'): ('tt', 'tdb'),
               ('tai', 'tcg'): ('tt',),
               ('tai', 'ut1'): ('utc',),
@@ -58,31 +60,6 @@ MULTI_HOPS = {('tai', 'tcb'): ('tt', 'tdb'),
               ('tt', 'ut1'): ('tai', 'utc'),
               ('tt', 'utc'): ('tai',),
               }
-GEOCENTRIC_SCALES = ('tai', 'tt', 'tcg')
-BARYCENTRIC_SCALES = ('tcb', 'tdb')
-ROTATIONAL_SCALES = ('ut1',)
-TIME_DELTA_TYPES = dict((scale, scales)
-                        for scales in (GEOCENTRIC_SCALES, BARYCENTRIC_SCALES,
-                                       ROTATIONAL_SCALES, LOCAL_SCALES) for scale in scales)
-TIME_DELTA_SCALES = GEOCENTRIC_SCALES + BARYCENTRIC_SCALES + ROTATIONAL_SCALES + LOCAL_SCALES
-# For time scale changes, we need L_G and L_B, which are stored in erfam.h as
-#   /* L_G = 1 - d(TT)/d(TCG) */
-#   define ERFA_ELG (6.969290134e-10)
-#   /* L_B = 1 - d(TDB)/d(TCB), and TDB (s) at TAI 1977/1/1.0 */
-#   define ERFA_ELB (1.550519768e-8)
-# These are exposed in erfa as erfa.ELG and erfa.ELB.
-# Implied: d(TT)/d(TCG) = 1-L_G
-# and      d(TCG)/d(TT) = 1/(1-L_G) = 1 + (1-(1-L_G))/(1-L_G) = 1 + L_G/(1-L_G)
-# scale offsets as second = first + first * scale_offset[(first,second)]
-SCALE_OFFSETS = {('tt', 'tai'): None,
-                 ('tai', 'tt'): None,
-                 ('tcg', 'tt'): -erfa.ELG,
-                 ('tt', 'tcg'): erfa.ELG / (1. - erfa.ELG),
-                 ('tcg', 'tai'): -erfa.ELG,
-                 ('tai', 'tcg'): erfa.ELG / (1. - erfa.ELG),
-                 ('tcb', 'tdb'): -erfa.ELB,
-                 ('tdb', 'tcb'): erfa.ELB / (1. - erfa.ELB)}
-
 # triple-level dictionary, yay!
 SIDEREAL_TIME_MODELS = {
     'mean': {
@@ -1308,7 +1285,7 @@ class TimeBase(ShapedLikeNDArray):
         """
         Get dynamic attributes to output format or do timescale conversion.
         """
-        if attr in self.SCALES and self.scale is not None:
+        if attr in self.SCALES:
             cache = self.cache['scale']
             if attr not in cache:
                 if attr == self.scale:
@@ -1324,16 +1301,6 @@ class TimeBase(ShapedLikeNDArray):
 
         elif attr in self.FORMATS:
             return self.to_value(attr, subfmt=None)
-
-        elif attr in TIME_SCALES:  # allowed ones done above (self.SCALES)
-            if self.scale is None:
-                raise ScaleValueError("Cannot convert TimeDelta with "
-                                      "undefined scale to any defined scale.")
-            else:
-                raise ScaleValueError("Cannot convert {} with scale "
-                                      "'{}' to scale '{}'"
-                                      .format(self.__class__.__name__,
-                                              self.scale, attr))
 
         else:
             # Should raise AttributeError
@@ -2182,22 +2149,23 @@ class TimeDelta(TimeBase):
         return self
 
     def __init__(self, val, val2=None, format=None, scale=None, copy=False):
-        if isinstance(val, TimeDelta):
-            if scale is not None:
-                self._set_scale(scale)
-        else:
+        # Note: scale is not used but is needed because of the inheritance
+        # from Time.
+        if not isinstance(val, self.__class__):
             if format is None:
-                format = 'datetime' if isinstance(val, timedelta) else 'jd'
+                try:
+                    val = val.to(u.day)
+                except (AttributeError, u.UnitConversionError):
+                    # E.g., for a timedelta object.
+                    pass
+                else:
+                    if val2 is not None:
+                        raise ValueError("val2 should not be given when val is "
+                                         "a Quantity for {0}"
+                                         .format(self.__class__.__name__))
+                format = 'jd'
 
-            self._init_from_vals(val, val2, format, scale, copy)
-
-            if scale is not None:
-                self.SCALES = TIME_DELTA_TYPES[scale]
-
-    def replicate(self, *args, **kwargs):
-        out = super().replicate(*args, **kwargs)
-        out.SCALES = self.SCALES
-        return out
+            self._init_from_vals(val, val2, format, 'tai', copy)
 
     def to_datetime(self):
         """
@@ -2205,31 +2173,6 @@ class TimeDelta(TimeBase):
         """
         tm = self.replicate(format='datetime')
         return tm._shaped_like_input(tm._time.value)
-
-    def _set_scale(self, scale):
-        """
-        This is the key routine that actually does time scale conversions.
-        This is not public and not connected to the read-only scale property.
-        """
-
-        if scale == self.scale:
-            return
-        if scale not in self.SCALES:
-            raise ValueError("Scale {!r} is not in the allowed scales {}"
-                             .format(scale, sorted(self.SCALES)))
-
-        # For TimeDelta, there can only be a change in scale factor,
-        # which is written as time2 - time1 = scale_offset * time1
-        scale_offset = SCALE_OFFSETS[(self.scale, scale)]
-        if scale_offset is None:
-            self._time.scale = scale
-        else:
-            jd1, jd2 = self._time.jd1, self._time.jd2
-            offset1, offset2 = day_frac(jd1, jd2, factor=scale_offset)
-            self._time = self.FORMATS[self.format](
-                jd1 + offset1, jd2 + offset2, scale,
-                self.precision, self.in_subfmt,
-                self.out_subfmt, from_jd=True)
 
     def _add_sub(self, other, op):
         """Perform common elements of addition / subtraction for two delta times"""
@@ -2260,27 +2203,6 @@ class TimeDelta(TimeBase):
         out._time.jd1, out._time.jd2 = day_frac(jd1, jd2)
 
         return out
-
-    def __add__(self, other):
-        # If other is a Time then use Time.__add__ to do the calculation.
-        if isinstance(other, Time):
-            return other.__add__(self)
-
-        return self._add_sub(other, operator.add)
-
-    def __sub__(self, other):
-        # TimeDelta - Time is an error
-        if isinstance(other, Time):
-            raise OperandTypeError(self, other, '-')
-
-        return self._add_sub(other, operator.sub)
-
-    def __radd__(self, other):
-        return self.__add__(other)
-
-    def __rsub__(self, other):
-        out = self.__sub__(other)
-        return -out
 
     def __neg__(self):
         """Negation of a `TimeDelta` object."""
@@ -2324,7 +2246,7 @@ class TimeDelta(TimeBase):
                 return NotImplemented
 
         jd1, jd2 = day_frac(self.jd1, self.jd2, factor=other.value)
-        out = TimeDelta(jd1, jd2, format='jd', scale=self.scale)
+        out = TimeDelta(jd1, jd2, format='jd')
 
         if self.format != 'jd':
             out = out.replicate(format=self.format)
@@ -2357,7 +2279,7 @@ class TimeDelta(TimeBase):
                 return NotImplemented
 
         jd1, jd2 = day_frac(self.jd1, self.jd2, divisor=other.value)
-        out = TimeDelta(jd1, jd2, format='jd', scale=self.scale)
+        out = TimeDelta(jd1, jd2, format='jd')
 
         if self.format != 'jd':
             out = out.replicate(format=self.format)
