@@ -81,9 +81,6 @@ class Index:
         from .table import Table, Column
         from astropy.time import Time
 
-        if columns is not None:
-            columns = list(columns)
-
         if engine is not None and not isinstance(engine, type):
             # create from data
             self.engine = engine.__class__
@@ -699,6 +696,7 @@ class _IndexModeContext:
             In 'freeze' mode, indices are not modified whenever columns are
             modified; at the exit of the context, indices refresh themselves
             based on column values. This mode is intended for scenarios in
+
             which one intends to make many additions or modifications on an
             indexed column.
             In 'copy_on_getitem' mode, indices are copied when taking column
