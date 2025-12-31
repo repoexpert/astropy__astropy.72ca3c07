@@ -843,7 +843,9 @@ def median_absolute_deviation(data, axis=None, func=None, ignore_nan=False):
 
     # broadcast the median array before subtraction
     if axis is not None:
-        data_median = _expand_dims(data_median, axis=axis)  # NUMPY_LT_1_18
+        shape = list(data_median.shape)
+        shape.append(1)
+        data_median = data_median.reshape(shape)
 
     result = func(np.abs(data - data_median), axis=axis, overwrite_input=True)
 
