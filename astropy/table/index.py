@@ -185,7 +185,7 @@ class Index:
         key = [None] * len(self.columns)
         for i, col in enumerate(columns):
             try:
-                key[self.col_position(col.info.name)] = vals[i]
+                key[i] = vals[self.col_position(col.info.name)]
             except ValueError:  # not a member of index
                 continue
         num_rows = len(self.columns[0])
