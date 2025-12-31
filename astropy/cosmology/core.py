@@ -144,7 +144,7 @@ class FLRW(Cosmology, metaclass=ABCMeta):
     """
 
     def __init__(self, H0, Om0, Ode0, Tcmb0=0, Neff=3.04,
-                 m_nu=u.Quantity(0.0, u.eV), Ob0=None, name=None):
+                 m_nu=u.Quantity(0.0, u.eV), Ob0=None, name='FLRW'):
 
         # all densities are in units of the critical density
         self._Om0 = float(Om0)
@@ -292,20 +292,12 @@ class FLRW(Cosmology, metaclass=ABCMeta):
         self._inv_efunc_scalar = self.inv_efunc
         self._inv_efunc_scalar_args = ()
 
-    def _namelead(self):
-        """ Helper function for constructing __repr__"""
-        if self.name is None:
-            return f"{self.__class__.__name__}("
-        else:
-            return f"{self.__class__.__name__}(name=\"{self.name}\", "
-
     def __repr__(self):
-        retstr = "{0}H0={1:.3g}, Om0={2:.3g}, Ode0={3:.3g}, "\
-                 "Tcmb0={4:.4g}, Neff={5:.3g}, m_nu={6}, "\
-                 "Ob0={7:s})"
-        return retstr.format(self._namelead(), self._H0, self._Om0, self._Ode0,
-                             self._Tcmb0, self._Neff, self.m_nu,
-                             _float_or_none(self._Ob0))
+        retstr = "%s(name=\"%s\", H0=%r, Om0=%.3g, Ode0=%.3g, "\
+                 "Tcmb0=%r, Neff=%.3g, m_nu=%r)"
+        retstr %= (self.__class__.__name__, self.name, self._H0, self._Om0,
+                   self._Ode0, self._Tcmb0, self._Neff, self.m_nu)
+        return retstr
 
     # Set up a set of properties for H0, Om0, Ode0, Ok0, etc. for user access.
     # Note that we don't let these be set (so, obj.Om0 = value fails)
@@ -1634,8 +1626,7 @@ class LambdaCDM(FLRW):
     """
 
     def __init__(self, H0, Om0, Ode0, Tcmb0=0, Neff=3.04,
-                 m_nu=u.Quantity(0.0, u.eV), Ob0=None, name=None):
-
+                 m_nu=u.Quantity(0.0, u.eV), Ob0=None, name='LambdaCDM'):
         FLRW.__init__(self, H0, Om0, Ode0, Tcmb0, Neff, m_nu, name=name,
                       Ob0=Ob0)
 
@@ -2158,8 +2149,7 @@ class FlatLambdaCDM(LambdaCDM):
     """
 
     def __init__(self, H0, Om0, Tcmb0=0, Neff=3.04,
-                 m_nu=u.Quantity(0.0, u.eV), Ob0=None, name=None):
-
+                 m_nu=u.Quantity(0.0, u.eV), Ob0=None, name='FlatLambdaCDM'):
         LambdaCDM.__init__(self, H0, Om0, 0.0, Tcmb0, Neff, m_nu, name=name,
                            Ob0=Ob0)
         # Do some twiddling after the fact to get flatness
@@ -2246,13 +2236,6 @@ class FlatLambdaCDM(LambdaCDM):
         zp1 = 1.0 + z
         return (zp1 ** 3 * (Or * zp1 + Om0) + Ode0)**(-0.5)
 
-    def __repr__(self):
-        retstr = "{0}H0={1:.3g}, Om0={2:.3g}, Tcmb0={3:.4g}, "\
-                 "Neff={4:.3g}, m_nu={5}, Ob0={6:s})"
-        return retstr.format(self._namelead(), self._H0, self._Om0,
-                             self._Tcmb0, self._Neff, self.m_nu,
-                             _float_or_none(self._Ob0))
-
 
 class wCDM(FLRW):
     """FLRW cosmology with a constant dark energy equation of state
@@ -2315,8 +2298,7 @@ class wCDM(FLRW):
     """
 
     def __init__(self, H0, Om0, Ode0, w0=-1., Tcmb0=0,
-                 Neff=3.04, m_nu=u.Quantity(0.0, u.eV), Ob0=None, name=None):
-
+                 Neff=3.04, m_nu=u.Quantity(0.0, u.eV), Ob0=None, name='wCDM'):
         FLRW.__init__(self, H0, Om0, Ode0, Tcmb0, Neff, m_nu, name=name,
                       Ob0=Ob0)
         self._w0 = float(w0)
@@ -2338,6 +2320,14 @@ class wCDM(FLRW):
                                            self._Ogamma0, self._neff_per_nu,
                                            self._nmasslessnu,
                                            self._nu_y_list, self._w0)
+
+    def __repr__(self):
+        retstr = "%s(name=\"%s\", H0=%r, Om0=%.3g, Ode0=%.3g, w0=%.3g, "\
+                 "Tcmb0=%r, Neff=%.3g, m_nu=%r)"
+        retstr %= (self.__class__.__name__, self.name, self._H0,
+                   self._Om0, self._Ode0, self._w0, self._Tcmb0,
+                   self._Neff, self.m_nu)
+        return retstr
 
     @property
     def w0(self):
@@ -2455,13 +2445,6 @@ class wCDM(FLRW):
         return (zp1 ** 2 * ((Or * zp1 + Om0) * zp1 + Ok0) +
                 Ode0 * zp1 ** (3. * (1. + w0)))**(-0.5)
 
-    def __repr__(self):
-        retstr = "{0}H0={1:.3g}, Om0={2:.3g}, Ode0={3:.3g}, w0={4:.3g}, "\
-                 "Tcmb0={5:.4g}, Neff={6:.3g}, m_nu={7}, Ob0={8:s})"
-        return retstr.format(self._namelead(), self._H0, self._Om0,
-                             self._Ode0, self._w0, self._Tcmb0, self._Neff,
-                             self.m_nu, _float_or_none(self._Ob0))
-
 
 class FlatwCDM(wCDM):
     """FLRW cosmology with a constant dark energy equation of state
@@ -2520,8 +2503,7 @@ class FlatwCDM(wCDM):
     """
 
     def __init__(self, H0, Om0, w0=-1., Tcmb0=0,
-                 Neff=3.04, m_nu=u.Quantity(0.0, u.eV), Ob0=None, name=None):
-
+                 Neff=3.04, m_nu=u.Quantity(0.0, u.eV), Ob0=None, name='FlatwCDM'):
         wCDM.__init__(self, H0, Om0, 0.0, w0, Tcmb0, Neff, m_nu,
                       name=name, Ob0=Ob0)
         # Do some twiddling after the fact to get flatness
@@ -2545,6 +2527,13 @@ class FlatwCDM(wCDM):
                                            self._Ogamma0, self._neff_per_nu,
                                            self._nmasslessnu,
                                            self._nu_y_list, self._w0)
+
+    def __repr__(self):
+        retstr = "%s(name=\"%s\", H0=%r, Om0=%.3g, Ode0=%.3g, w0=%.3g, "\
+                 "Tcmb0=%r, Neff=%.3g, m_nu=%r)"
+        retstr %= (self.__class__.__name__, self.name, self._H0, self._Om0,
+                   self._Ode0, self._w0, self._Tcmb0, self._Neff, self.m_nu)
+        return retstr
 
     def efunc(self, z):
         """ Function used to calculate H(z), the Hubble parameter.
@@ -2605,13 +2594,6 @@ class FlatwCDM(wCDM):
 
         return (zp1 ** 3 * (Or * zp1 + Om0) +
                 Ode0 * zp1 ** (3. * (1. + w0)))**(-0.5)
-
-    def __repr__(self):
-        retstr = "{0}H0={1:.3g}, Om0={2:.3g}, w0={3:.3g}, Tcmb0={4:.4g}, "\
-                 "Neff={5:.3g}, m_nu={6}, Ob0={7:s})"
-        return retstr.format(self._namelead(), self._H0, self._Om0, self._w0,
-                             self._Tcmb0, self._Neff, self.m_nu,
-                             _float_or_none(self._Ob0))
 
 
 class w0waCDM(FLRW):
@@ -2679,8 +2661,7 @@ class w0waCDM(FLRW):
     """
 
     def __init__(self, H0, Om0, Ode0, w0=-1., wa=0., Tcmb0=0,
-                 Neff=3.04, m_nu=u.Quantity(0.0, u.eV), Ob0=None, name=None):
-
+                 Neff=3.04, m_nu=u.Quantity(0.0, u.eV), Ob0=None, name='w0waCDM'):
         FLRW.__init__(self, H0, Om0, Ode0, Tcmb0, Neff, m_nu, name=name,
                       Ob0=Ob0)
         self._w0 = float(w0)
@@ -2704,6 +2685,14 @@ class w0waCDM(FLRW):
                                            self._nmasslessnu,
                                            self._nu_y_list, self._w0,
                                            self._wa)
+
+    def __repr__(self):
+        retstr = "%s(name=\"%s\", H0=%r, Om0=%.3g, Ode0=%.3g, w0=%.3g, "\
+                 "wa=%.3g, Tcmb0=%r, Neff=%.3g, m_nu=%r)"
+        retstr %= (self.__class__.__name__, self.name, self._H0,
+                   self._Om0, self._Ode0, self._w0, self._wa, self._Tcmb0,
+                   self._Neff, self.m_nu)
+        return retstr
 
     @property
     def w0(self):
@@ -2772,15 +2761,6 @@ class w0waCDM(FLRW):
         return zp1 ** (3 * (1 + self._w0 + self._wa)) * \
             np.exp(-3 * self._wa * z / zp1)
 
-    def __repr__(self):
-        retstr = "{0}H0={1:.3g}, Om0={2:.3g}, "\
-                 "Ode0={3:.3g}, w0={4:.3g}, wa={5:.3g}, Tcmb0={6:.4g}, "\
-                 "Neff={7:.3g}, m_nu={8}, Ob0={9:s})"
-        return retstr.format(self._namelead(), self._H0, self._Om0,
-                             self._Ode0, self._w0, self._wa,
-                             self._Tcmb0, self._Neff, self.m_nu,
-                             _float_or_none(self._Ob0))
-
 
 class Flatw0waCDM(w0waCDM):
     """FLRW cosmology with a CPL dark energy equation of state and no
@@ -2845,8 +2825,7 @@ class Flatw0waCDM(w0waCDM):
     """
 
     def __init__(self, H0, Om0, w0=-1., wa=0., Tcmb0=0,
-                 Neff=3.04, m_nu=u.Quantity(0.0, u.eV), Ob0=None, name=None):
-
+                 Neff=3.04, m_nu=u.Quantity(0.0, u.eV), Ob0=None, name='Flatw0waCDM'):
         w0waCDM.__init__(self, H0, Om0, 0.0, w0=w0, wa=wa, Tcmb0=Tcmb0,
                          Neff=Neff, m_nu=m_nu, name=name, Ob0=Ob0)
         # Do some twiddling after the fact to get flatness
@@ -2873,12 +2852,12 @@ class Flatw0waCDM(w0waCDM):
                                            self._wa)
 
     def __repr__(self):
-        retstr = "{0}H0={1:.3g}, Om0={2:.3g}, "\
-                 "w0={3:.3g}, Tcmb0={4:.4g}, Neff={5:.3g}, m_nu={6}, "\
-                 "Ob0={7:s})"
-        return retstr.format(self._namelead(), self._H0, self._Om0, self._w0,
-                             self._Tcmb0, self._Neff, self.m_nu,
-                             _float_or_none(self._Ob0))
+        retstr = "%s(name=\"%s\", H0=%r, Om0=%.3g, Ode0=%.3g, w0=%.3g, "\
+                 "wa=%.3g, Tcmb0=%r, Neff=%.3g, m_nu=%r)"
+        retstr %= (self.__class__.__name__, self.name, self._H0, self._Om0,
+                   self._Ode0, self._w0, self._wa, self._Tcmb0, self._Neff,
+                   self.m_nu)
+        return retstr
 
 
 class wpwaCDM(FLRW):
@@ -2954,8 +2933,7 @@ class wpwaCDM(FLRW):
 
     def __init__(self, H0, Om0, Ode0, wp=-1., wa=0., zp=0,
                  Tcmb0=0, Neff=3.04, m_nu=u.Quantity(0.0, u.eV),
-                 Ob0=None, name=None):
-
+                 Ob0=None, name='wpwaCDM'):
         FLRW.__init__(self, H0, Om0, Ode0, Tcmb0, Neff, m_nu, name=name,
                       Ob0=Ob0)
         self._wp = float(wp)
@@ -2981,6 +2959,14 @@ class wpwaCDM(FLRW):
                                            self._nmasslessnu,
                                            self._nu_y_list, self._wp,
                                            apiv, self._wa)
+
+    def __repr__(self):
+        retstr = "%s(name=\"%s\", H0=%r, Om0=%.3g, Ode0=%.3g, wp=%.3g, "\
+                 "wa=%.3g, zp=%.3g, Tcmb0=%r, Neff=%.3g, m_nu=%r)"
+        retstr %= (self.__class__.__name__, self.name, self._H0, self._Om0,
+                   self._Ode0, self._wp, self._wa, self._zp, self._Tcmb0,
+                   self._Neff, self.m_nu)
+        return retstr
 
     @property
     def wp(self):
@@ -3059,15 +3045,6 @@ class wpwaCDM(FLRW):
         return zp1 ** (3. * (1. + self._wp + apiv * self._wa)) * \
             np.exp(-3. * self._wa * z / zp1)
 
-    def __repr__(self):
-        retstr = "{0}H0={1:.3g}, Om0={2:.3g}, Ode0={3:.3g}, wp={4:.3g}, "\
-                 "wa={5:.3g}, zp={6:.3g}, Tcmb0={7:.4g}, Neff={8:.3g}, "\
-                 "m_nu={9}, Ob0={10:s})"
-        return retstr.format(self._namelead(), self._H0, self._Om0,
-                             self._Ode0, self._wp, self._wa, self._zp,
-                             self._Tcmb0, self._Neff, self.m_nu,
-                             _float_or_none(self._Ob0))
-
 
 class w0wzCDM(FLRW):
     """FLRW cosmology with a variable dark energy equation of state
@@ -3137,8 +3114,7 @@ class w0wzCDM(FLRW):
 
     def __init__(self, H0, Om0, Ode0, w0=-1., wz=0., Tcmb0=0,
                  Neff=3.04, m_nu=u.Quantity(0.0, u.eV), Ob0=None,
-                 name=None):
-
+                 name='w0wzCDM'):
         FLRW.__init__(self, H0, Om0, Ode0, Tcmb0, Neff, m_nu, name=name,
                       Ob0=Ob0)
         self._w0 = float(w0)
@@ -3162,6 +3138,14 @@ class w0wzCDM(FLRW):
                                            self._nmasslessnu,
                                            self._nu_y_list, self._w0,
                                            self._wz)
+
+    def __repr__(self):
+        retstr = "%s(name=\"%s\", H0=%r, Om0=%.3g, Ode0=%.3g, w0=%.3g, "\
+                 "wz=%.3g, Tcmb0=%r, Neff=%.3g, m_nu=%r)"
+        retstr %= (self.__class__.__name__, self.name, self._H0, self._Om0,
+                   self._Ode0, self._w0, self._wz, self._Tcmb0, self._Neff,
+                   self.m_nu)
+        return retstr
 
     @property
     def w0(self):
@@ -3229,14 +3213,6 @@ class w0wzCDM(FLRW):
         zp1 = 1. + z
         return zp1 ** (3. * (1. + self._w0 - self._wz)) *\
             np.exp(-3. * self._wz * z)
-
-    def __repr__(self):
-        retstr = "{0}H0={1:.3g}, Om0={2:.3g}, "\
-                 "Ode0={3:.3g}, w0={4:.3g}, wz={5:.3g} Tcmb0={6:.4g}, "\
-                 "Neff={7:.3g}, m_nu={8}, Ob0={9:s})"
-        return retstr.format(self._namelead(), self._H0, self._Om0,
-                             self._Ode0, self._w0, self._wz, self._Tcmb0,
-                             self._Neff, self.m_nu, _float_or_none(self._Ob0))
 
 
 def _float_or_none(x, digits=3):
