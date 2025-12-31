@@ -709,7 +709,7 @@ reduce these to 2 dimensions using the naxis kwarg.
                         format(key, val),
                         FITSFixedWarning)
 
-    def calc_footprint(self, header=None, undistort=True, axes=None, center=True):
+    def calcFootprint(self, header=None, undistort=True, axes=None):
         """
         Calculates the footprint of the image on the sky.
 
@@ -719,10 +719,7 @@ reduce these to 2 dimensions using the naxis kwarg.
 
         Parameters
         ----------
-        header : `~astropy.io.fits.Header` object, optional
-            Used to get ``NAXIS1`` and ``NAXIS2``
-            header and axes are mutually exclusive, alternative ways
-            to provide the same information.
+        header : astropy.io.fits header object, optional
 
         undistort : bool, optional
             If `True`, take SIP and distortion lookup table into
@@ -734,13 +731,9 @@ reduce these to 2 dimensions using the naxis kwarg.
             keywords from the header that was used to create this
             `WCS` object.
 
-        center : bool, optional
-            If `True` use the center of the pixel, otherwise use the corner.
-
         Returns
         -------
         coord : (4, 2) array of (*x*, *y*) coordinates.
-            The order is clockwise starting with the bottom left corner.
         """
         if axes is not None:
             naxis1, naxis2 = axes
@@ -758,21 +751,18 @@ reduce these to 2 dimensions using the naxis kwarg.
                 naxis1 = header.get('NAXIS1', None)
                 naxis2 = header.get('NAXIS2', None)
 
+        corners = np.zeros(shape=(4, 2), dtype=np.float64)
         if naxis1 is None or naxis2 is None:
-            raise ValueError(
-                    "Image size could not be determined.")
+            return None
 
-        if center:
-            corners = np.array([[1, 1],
-                                [1, naxis2],
-                                [naxis1, naxis2],
-                                [naxis1, 1]], dtype=np.float64)
-        else:
-            corners = np.array([[0.5, 0.5],
-                                [0.5, naxis2 + 0.5],
-                                [naxis1 + 0.5, naxis2 + 0.5],
-                                [naxis1 + 0.5, 0.5]], dtype=np.float64)
-
+        corners[0, 0] = 1.
+        corners[0, 1] = 1.
+        corners[1, 0] = 1.
+        corners[1, 1] = naxis2
+        corners[2, 0] = naxis1
+        corners[2, 1] = naxis2
+        corners[3, 0] = naxis1
+        corners[3, 1] = 1.
         if undistort:
             return self.all_pix2world(corners, 1)
         else:
@@ -2809,7 +2799,7 @@ reduce these to 2 dimensions using the naxis kwarg.
             f.write(comments)
             f.write(f'{coordsys}\n')
             f.write('polygon(')
-            ftpr = self.calc_footprint()
+            ftpr = self.calcFootprint()
             if ftpr is not None:
                 ftpr.tofile(f, sep=',')
                 f.write(f') # color={color}, width={width:d} \n')
