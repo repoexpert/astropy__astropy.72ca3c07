@@ -942,7 +942,7 @@ class Quantity(np.ndarray):
     def __mul__(self, other):
         """ Multiplication between `Quantity` objects and other objects."""
 
-        if isinstance(other, (UnitBase, str)):
+        if isinstance(other, UnitBase):
             try:
                 return self._new_view(self.copy(), other * self.unit)
             except UnitsError:  # let other try to deal with it
@@ -969,7 +969,7 @@ class Quantity(np.ndarray):
     def __truediv__(self, other):
         """ Division between `Quantity` objects and other objects."""
 
-        if isinstance(other, (UnitBase, str)):
+        if isinstance(other, UnitBase):
             try:
                 return self._new_view(self.copy(), self.unit / other)
             except UnitsError:  # let other try to deal with it
@@ -989,7 +989,7 @@ class Quantity(np.ndarray):
     def __rtruediv__(self, other):
         """ Right Division between `Quantity` objects and other objects."""
 
-        if isinstance(other, (UnitBase, str)):
+        if isinstance(other, UnitBase):
             return self._new_view(1. / self.value, other / self.unit)
 
         return super().__rtruediv__(other)
