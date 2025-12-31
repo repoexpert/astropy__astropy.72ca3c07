@@ -318,6 +318,7 @@ class RotateNative2Celestial(_SkyRotation):
 
     def __init__(self, lon, lat, lon_pole, **kwargs):
         super().__init__(lon, lat, lon_pole, **kwargs)
+        self.has_inverse = True
         self.inputs = ('phi_N', 'theta_N')
         self.outputs = ('alpha_C', 'delta_C')
 
@@ -389,6 +390,7 @@ class RotateCelestial2Native(_SkyRotation):
 
     def __init__(self, lon, lat, lon_pole, **kwargs):
         super().__init__(lon, lat, lon_pole, **kwargs)
+        self.has_inverse = True
 
         # Inputs are angles on the celestial sphere
         self.inputs = ('alpha_C', 'delta_C')

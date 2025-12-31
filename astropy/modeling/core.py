@@ -698,6 +698,7 @@ class Model(metaclass=_ModelMeta):
         if meta is not None:
             self.meta = meta
         self._name = name
+        self.has_inverse = False
         # add parameters to instance level by walking MRO list
         mro = self.__class__.__mro__
         for cls in mro:
@@ -1128,8 +1129,7 @@ class Model(metaclass=_ModelMeta):
             if result is not NotImplemented:
                 return result
 
-        raise NotImplementedError("No analytical or user-supplied inverse transform "
-                                  "has been implemented for this model.")
+        raise NotImplementedError("Subclasses should implement this")
 
     @inverse.setter
     def inverse(self, value):
@@ -2729,7 +2729,7 @@ class CompoundModel(Model):
 
         if op == "|":
             if isinstance(leftval, tuple):
-                return self.right.evaluate(*itertools.chain(leftval, right_params))
+                return self.right.evaluate(leftval, *right_params)
             else:
                 return self.right.evaluate(leftval, *right_params)
         else:
@@ -2833,7 +2833,7 @@ class CompoundModel(Model):
 
             elif op == '|':
                 if isinstance(leftval, tuple):
-                    return self.right(*leftval, **kw)
+                    return self.right(leftval, **kw)
                 else:
                     return self.right(leftval, **kw)
 
@@ -3068,7 +3068,7 @@ class CompoundModel(Model):
     @property
     def inverse(self):
         if self.op == '|':
-            return self.right.inverse | self.left.inverse
+            raise NotImplementedError("Subclasses should implement this")
         elif self.op == '&':
             return self.left.inverse & self.right.inverse
         else:
