@@ -1818,7 +1818,7 @@ class Time(TimeBase):
             if self.location is None:
                 raise ValueError('No longitude is given but the location for '
                                  'the Time object is not set.')
-            longitude = self.location.lon
+            longitude = self.location.longitude
         elif longitude == 'greenwich':
             longitude = Longitude(0., u.degree,
                                   wrap_angle=180. * u.degree)
@@ -1978,7 +1978,7 @@ class Time(TimeBase):
             else:
                 location = self.location
                 # Geodetic params needed for d_tdb_tt()
-                lon = location.lon
+                lon = location.longitude
                 rxy = np.hypot(location.x, location.y)
                 z = location.z
                 self._delta_tdb_tt = erfa.dtdb(
