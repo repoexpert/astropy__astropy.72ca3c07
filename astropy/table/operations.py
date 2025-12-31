@@ -1164,7 +1164,8 @@ def _join(left, right, keys=None, join_type='inner',
                                           .format(col_cls.__name__))
 
             out[out_name] = col_cls.info.new_like(cols, n_out, metadata_conflicts, out_name)
-            out[out_name][:] = np.where(right_mask,
+            if issubclass(col_cls, Column):
+                out[out_name][:] = np.where(right_mask,
                                         left[left_name].take(left_out),
                                         right[right_name].take(right_out))
             continue
