@@ -462,14 +462,22 @@ class Parameter(OrderedDescriptor):
         """
         Boolean indicating if the parameter is kept fixed during fitting.
         """
+        if self._model:
+            return self._model.fixed.get(self._name, self._fixed)
         return self._fixed
 
     @fixed.setter
     def fixed(self, value):
         """ Fix a parameter. """
-        if not isinstance(value, bool):
-            raise ValueError("Value must be boolean")
-        self._fixed = value
+        if self._model:
+            assert isinstance(value, bool), "Fixed can be True or False"
+            fixed = self._model._constraints.setdefault('fixed', {})
+            fixed[self._name] = value
+            self._model._fit_parameters, self._model._fit_param_indices, \
+                = self._model._model_to_fit_params()
+        else:
+            raise AttributeError("can't set attribute 'fixed' on Parameter "
+                                 "definition")
 
     @property
     def tied(self):
@@ -478,45 +486,59 @@ class Parameter(OrderedDescriptor):
 
         A callable which provides the relationship of the two parameters.
         """
-
+        if self._model:
+            return self._model.tied.get(self._name, self._tied)
         return self._tied
 
     @tied.setter
     def tied(self, value):
         """Tie a parameter"""
-
-        if not callable(value) and value not in (False, None):
-            raise TypeError("Tied must be a callable or set to False or None")
-        self._tied = value
+        if self._model:
+            if not callable(value) and value not in (False, None):
+                raise TypeError(
+                    "Tied must be a callable")
+            tied = self._model._constraints.setdefault('tied', {})
+            tied[self._name] = value
+            self._model._fit_parameters, self._model._fit_param_indices, \
+                = self._model._model_to_fit_params()
+        else:
+            raise AttributeError("can't set attribute 'tied' on Parameter "
+                                 "definition")
 
     @property
     def bounds(self):
         """The minimum and maximum values of a parameter as a tuple"""
-
+        if self._model:
+            return self._model.bounds.get(self._name, self._bounds)
         return self._bounds
 
     @bounds.setter
     def bounds(self, value):
         """Set the minimum and maximum values of a parameter from a tuple"""
+        if self._model:
+            _min, _max = value
+            if _min is not None:
+                if not isinstance(_min, (numbers.Number, Quantity)):
+                    raise TypeError("Min value must be a number or a Quantity")
+                if isinstance(_min, Quantity):
+                    _min = float(_min.value)
+                else:
+                    _min = float(_min)
 
-        _min, _max = value
-        if _min is not None:
-            if not isinstance(_min, (numbers.Number, Quantity)):
-                raise TypeError("Min value must be a number or a Quantity")
-            if isinstance(_min, Quantity):
-                _min = float(_min.value)
-            else:
-                _min = float(_min)
+            if _max is not None:
+                if not isinstance(_max, (numbers.Number, Quantity)):
+                    raise TypeError("Max value must be a number")
+                if isinstance(_max, Quantity):
+                    _max = float(_max.value)
+                else:
+                    _max = float(_max)
 
-        if _max is not None:
-            if not isinstance(_max, (numbers.Number, Quantity)):
-                raise TypeError("Max value must be a number")
-            if isinstance(_max, Quantity):
-                _max = float(_max.value)
-            else:
-                _max = float(_max)
-
-        self._bounds = (_min, _max)
+            bounds = self._model._constraints.setdefault('bounds', {})
+            bounds[self._name] = (_min, _max)
+            self._model._model_to_fit_params()
+        else:
+            raise AttributeError("can't set attribute 'bounds' on Parameter "
+                                 "definition")
 
     @property
     def min(self):
@@ -548,7 +570,7 @@ class Parameter(OrderedDescriptor):
         Used as a decorator to set the validator method for a `Parameter`.
         The validator method validates any value set for that parameter.
         It takes two arguments--``self``, which refers to the `Model`
-        instance (remember, this is a method defined on a `Model`), and
+        instance (remember, this is a method on a `Model`), and
         the value being set for this parameter.  The validator method's
         return value is ignored, but it may raise an exception if the value
         set on the parameter is invalid (typically an `InputParameterError`

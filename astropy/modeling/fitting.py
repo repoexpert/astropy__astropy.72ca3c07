@@ -535,7 +535,7 @@ class LinearLSQFitter(metaclass=_FitterMeta):
         _validate_constraints(self.supported_constraints, model)
 
         model_copy = model.copy()
-        _, fitparam_indices = _model_to_fit_params(model_copy)
+        _, fitparam_indices = model_copy._model_to_fit_params()
 
         if model_copy.n_inputs == 2 and z is None:
             raise ValueError("Expected x, y and z for a 2 dimensional model.")
@@ -1152,7 +1152,7 @@ class LevMarLSQFitter(metaclass=_FitterMeta):
             dfunc = None
         else:
             dfunc = self._wrap_deriv
-        init_values, _ = _model_to_fit_params(model_copy)
+        init_values, _ = model_copy._model_to_fit_params()
         fitparams, cov_x, dinfo, mess, ierr = optimize.leastsq(
             self.objective_function, init_values, args=farg, Dfun=dfunc,
             col_deriv=model_copy.col_fit_deriv, maxfev=maxiter, epsfcn=epsilon,
@@ -1304,7 +1304,7 @@ class SLSQPLSQFitter(Fitter):
         model_copy = _validate_model(model, self._opt_method.supported_constraints)
         farg = _convert_input(x, y, z)
         farg = (model_copy, weights, ) + farg
-        init_values, _ = _model_to_fit_params(model_copy)
+        init_values, _ = model_copy._model_to_fit_params()
         fitparams, self.fit_info = self._opt_method(
             self.objective_function, init_values, farg, **kwargs)
         _fitter_to_model_params(model_copy, fitparams)
@@ -1370,7 +1370,7 @@ class SimplexLSQFitter(Fitter):
         farg = _convert_input(x, y, z)
         farg = (model_copy, weights, ) + farg
 
-        init_values, _ = _model_to_fit_params(model_copy)
+        init_values, _ = model_copy._model_to_fit_params()
 
         fitparams, self.fit_info = self._opt_method(
             self.objective_function, init_values, farg, **kwargs)
@@ -1590,7 +1590,7 @@ def _fitter_to_model_params(model, fps):
     constrained parameters.
     """
 
-    _, fit_param_indices = _model_to_fit_params(model)
+    _, fit_param_indices = model._model_to_fit_params()
 
     has_tied = any(model.tied.values())
     has_fixed = any(model.fixed.values())
@@ -1645,29 +1645,6 @@ def _fitter_to_model_params(model, fps):
                 # need to be updated after each iteration.
                 parameters[slice_] = value
                 model._array_to_parameters()
-
-
-def _model_to_fit_params(model):
-    """
-    Convert a model instance's parameter array to an array that can be used
-    with a fitter that doesn't natively support fixed or tied parameters.
-    In particular, it removes fixed/tied parameters from the parameter
-    array.
-    These may be a subset of the model parameters, if some of them are held
-    constant or tied.
-    """
-
-    fitparam_indices = list(range(len(model.param_names)))
-    if any(model.fixed.values()) or any(model.tied.values()):
-        params = list(model.parameters)
-        param_metrics = model._param_metrics
-        for idx, name in list(enumerate(model.param_names))[::-1]:
-            if model.fixed[name] or model.tied[name]:
-                slice_ = param_metrics[name]['slice']
-                del params[slice_]
-                del fitparam_indices[idx]
-        return (np.array(params), fitparam_indices)
-    return (model.parameters, fitparam_indices)
 
 
 def _validate_constraints(supported_constraints, model):
