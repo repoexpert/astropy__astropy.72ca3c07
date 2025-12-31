@@ -466,7 +466,7 @@ def table_to_hdu(table, character_as_bytes=False):
         if unsupported_cols:
             unsupported_names = [col.info.name for col in unsupported_cols]
             raise ValueError(f'cannot write table with mixin column(s) '
-                             f'{unsupported_names}')
+                             f'{unsupported_names} to FITS')
 
         time_cols = table.columns.isinstance(Time)
         if time_cols:
@@ -584,14 +584,14 @@ def table_to_hdu(table, character_as_bytes=False):
                 except ValueError:
                     warnings.warn(
                         f"Attribute `{key}` of type {type(value)} cannot be "
-                        f"added to FITS Header - skipping", AstropyUserWarning)
+                        f"written to FITS files - skipping", AstropyUserWarning)
         else:
             try:
                 table_hdu.header[key] = value
             except ValueError:
                 warnings.warn(
                     f"Attribute `{key}` of type {type(value)} cannot be "
-                    f"added to FITS Header - skipping", AstropyUserWarning)
+                    f"written to FITS files - skipping", AstropyUserWarning)
     return table_hdu
 
 
