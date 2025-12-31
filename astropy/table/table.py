@@ -1884,56 +1884,12 @@ class Table:
             raise ValueError(f'Illegal type {type(item)} for table item access')
 
     def __setitem__(self, item, value):
-        # If the item is a string then it must be the name of a column.
-        # If that column doesn't already exist then create it now.
-        if isinstance(item, str) and item not in self.colnames:
-            self.add_column(value, name=item, copy=True)
-
-        else:
-            n_cols = len(self.columns)
-
-            if isinstance(item, str):
-                # Set an existing column by first trying to replace, and if
-                # this fails do an in-place update.  See definition of mask
-                # property for discussion of the _setitem_inplace attribute.
-                if (not getattr(self, '_setitem_inplace', False)
-                        and not conf.replace_inplace):
-                    try:
-                        self._replace_column_warnings(item, value)
-                        return
-                    except Exception:
-                        pass
-                self.columns[item][:] = value
-
-            elif isinstance(item, (int, np.integer)):
-                self._set_row(idx=item, colnames=self.colnames, vals=value)
-
-            elif (isinstance(item, slice)
-                  or isinstance(item, np.ndarray)
-                  or isinstance(item, list)
-                  or (isinstance(item, tuple)  # output from np.where
-                      and all(isinstance(x, np.ndarray) for x in item))):
-
-                if isinstance(value, Table):
-                    vals = (col for col in value.columns.values())
-
-                elif isinstance(value, np.ndarray) and value.dtype.names:
-                    vals = (value[name] for name in value.dtype.names)
-
-                elif np.isscalar(value):
-                    vals = itertools.repeat(value, n_cols)
-
-                else:  # Assume this is an iterable that will work
-                    if len(value) != n_cols:
-                        raise ValueError('Right side value needs {} elements (one for each column)'
-                                         .format(n_cols))
-                    vals = value
-
-                for col, val in zip(self.columns.values(), vals):
-                    col[item] = val
-
-            else:
-                raise ValueError(f'Illegal type {type(item)} for table item access')
+        try:
+            self._data[item] = value
+        except (ValueError, KeyError, TypeError):
+            raise KeyError("Column {0} does not exist".format(item))
+        except:
+            raise
 
     def __delitem__(self, item):
         if isinstance(item, str):
