@@ -5,7 +5,6 @@ from collections import UserList
 
 # THIRD-PARTY
 import numpy as np
-import warnings
 
 # LOCAL
 from astropy.constants import si as _si
@@ -23,7 +22,7 @@ from .core import UnitsError, Unit
 __all__ = ['parallax', 'spectral', 'spectral_density', 'doppler_radio',
            'doppler_optical', 'doppler_relativistic', 'mass_energy',
            'brightness_temperature', 'thermodynamic_temperature',
-           'beam_angular_area', 'dimensionless_angles', 'logarithmic',
+           'dimensionless_angles', 'logarithmic',
            'temperature', 'temperature_energy', 'molar_mass_amu',
            'pixel_scale', 'plate_scale', 'with_H0']
 
@@ -536,9 +535,9 @@ def mass_energy():
     ], "mass_energy")
 
 
-def brightness_temperature(frequency, beam_area=None):
+def brightness_temperature(beam_area, disp):
     r"""
-    Defines the conversion between Jy/sr and "brightness temperature",
+    Defines the conversion between Jy/beam and "brightness temperature",
     :math:`T_B`, in Kelvins.  The brightness temperature is a unit very
     commonly used in radio astronomy.  See, e.g., "Tools of Radio Astronomy"
     (Wilson 2009) eqn 8.16 and eqn 8.19 (these pages are available on `google
@@ -547,21 +546,16 @@ def brightness_temperature(frequency, beam_area=None):
 
     :math:`T_B \equiv S_\nu / \left(2 k \nu^2 / c^2 \right)`
 
-    If the input is in Jy/beam or Jy (assuming it came from a single beam), the
-    beam area is essential for this computation: the brightness temperature is
-    inversely proportional to the beam area.
+    However, the beam area is essential for this computation: the brightness
+    temperature is inversely proportional to the beam area
 
     Parameters
     ----------
-    frequency : `~astropy.units.Quantity` with spectral units
-        The observed ``spectral`` equivalent `~astropy.units.Unit` (e.g.,
-        frequency or wavelength).  The variable is named 'frequency' because it
-        is more commonly used in radio astronomy.
-        BACKWARD COMPATIBILITY NOTE: previous versions of the brightness
-        temperature equivalency used the keyword ``disp``, which is no longer
-        supported.
-    beam_area : angular area equivalent
+    beam_area : Beam Area equivalent
         Beam area in angular units, i.e. steradian equivalent
+    disp : `~astropy.units.Quantity` with spectral units
+        The observed `spectral` equivalent `~astropy.units.Unit` (e.g.,
+        frequency or wavelength)
 
     Examples
     --------
@@ -572,9 +566,11 @@ def brightness_temperature(frequency, beam_area=None):
         >>> beam_sigma = 50*u.arcsec
         >>> beam_area = 2*np.pi*(beam_sigma)**2
         >>> freq = 5*u.GHz
-        >>> equiv = u.brightness_temperature(freq)
-        >>> (1*u.Jy/beam_area).to(u.K, equivalencies=equiv)  # doctest: +FLOAT_CMP
-        <Quantity 3.526295144567176 K>
+        >>> equiv = u.brightness_temperature(beam_area, freq)
+        >>> u.Jy.to(u.K, equivalencies=equiv)  # doctest: +FLOAT_CMP
+        3.526294429423223
+        >>> (1*u.Jy).to(u.K, equivalencies=equiv)  # doctest: +FLOAT_CMP
+        <Quantity 3.526294429423223 K>
 
     VLA synthetic beam::
 
@@ -583,71 +579,22 @@ def brightness_temperature(frequency, beam_area=None):
         >>> fwhm_to_sigma = 1./(8*np.log(2))**0.5
         >>> beam_area = 2.*np.pi*(bmaj*bmin*fwhm_to_sigma**2)
         >>> freq = 5*u.GHz
-        >>> equiv = u.brightness_temperature(freq)
-        >>> (u.Jy/beam_area).to(u.K, equivalencies=equiv)  # doctest: +FLOAT_CMP
-        <Quantity 217.2658703625732 K>
-
-    Any generic surface brightness:
-
-        >>> surf_brightness = 1e6*u.MJy/u.sr
-        >>> surf_brightness.to(u.K, equivalencies=u.brightness_temperature(500*u.GHz)) # doctest: +FLOAT_CMP
-        <Quantity 130.1931904778803 K>
+        >>> equiv = u.brightness_temperature(beam_area, freq)
+        >>> u.Jy.to(u.K, equivalencies=equiv)  # doctest: +FLOAT_CMP
+        217.2658703625732
     """
-    if frequency.unit.is_equivalent(si.sr):
-        if not beam_area.unit.is_equivalent(si.Hz):
-            raise ValueError("The inputs to `brightness_temperature` are "
-                             "frequency and angular area.")
-        warnings.warn("The inputs to `brightness_temperature` have changed. "
-                      "Frequency is now the first input, and angular area "
-                      "is the second, optional input.",
-                      AstropyDeprecationWarning)
-        frequency, beam_area = beam_area, frequency
+    beam = beam_area.to_value(si.sr)
+    nu = disp.to(si.GHz, spectral())
 
-    nu = frequency.to(si.GHz, spectral())
+    def convert_Jy_to_K(x_jybm):
+        factor = (2 * _si.k_B * si.K * nu**2 / _si.c**2).to_value(astrophys.Jy)
+        return (x_jybm / beam / factor)
 
-    if beam_area is not None:
-        beam = beam_area.to_value(si.sr)
+    def convert_K_to_Jy(x_K):
+        factor = (astrophys.Jy / (2 * _si.k_B * nu**2 / _si.c**2)).to_value(si.K)
+        return (x_K * beam / factor)
 
-        def convert_Jy_to_K(x_jybm):
-            factor = (2 * _si.k_B * si.K * nu**2 / _si.c**2).to(astrophys.Jy).value
-            return (x_jybm / beam / factor)
-
-        def convert_K_to_Jy(x_K):
-            factor = (astrophys.Jy / (2 * _si.k_B * nu**2 / _si.c**2)).to(si.K).value
-            return (x_K * beam / factor)
-
-        return Equivalency([(astrophys.Jy, si.K, convert_Jy_to_K, convert_K_to_Jy),
-                            (astrophys.Jy/astrophys.beam, si.K, convert_Jy_to_K, convert_K_to_Jy),],
-                           "brightness_temperature", {'frequency': frequency, 'beam_area': beam_area})
-    else:
-        def convert_JySr_to_K(x_jysr):
-            factor = (2 * _si.k_B * si.K * nu**2 / _si.c**2).to(astrophys.Jy).value
-            return (x_jysr / factor)
-
-        def convert_K_to_JySr(x_K):
-            factor = (astrophys.Jy / (2 * _si.k_B * nu**2 / _si.c**2)).to(si.K).value
-            return (x_K / factor) # multiplied by 1x for 1 steradian
-
-        return Equivalency([(astrophys.Jy/si.sr, si.K, convert_JySr_to_K, convert_K_to_JySr)],
-                           "brightness_temperature", {'frequency': frequency, 'beam_area': beam_area})
-
-
-def beam_angular_area(beam_area):
-    """
-    Convert between the ``beam`` unit, which is commonly used to express the area
-    of a radio telescope resolution element, and an area on the sky.
-    This equivalency also supports direct conversion between ``Jy/beam`` and
-    ``Jy/steradian`` units, since that is a common operation.
-
-    Parameters
-    ----------
-    beam_area : angular area equivalent
-        The area of the beam in angular area units (e.g., steradians)
-    """
-    return Equivalency([(astrophys.beam, Unit(beam_area)),
-                        (astrophys.beam**-1, Unit(beam_area)**-1),
-                        (astrophys.Jy/astrophys.beam, astrophys.Jy/Unit(beam_area)),],
-                       "beam_angular_area", {'beam_area': beam_area})
+    return [(astrophys.Jy, si.K, convert_Jy_to_K, convert_K_to_Jy)]
 
 
 def thermodynamic_temperature(frequency, T_cmb=None):
