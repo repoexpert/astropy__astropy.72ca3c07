@@ -13,7 +13,6 @@ import re
 import os
 import sys
 import copy
-import time
 import warnings
 import contextlib
 import collections
@@ -375,8 +374,8 @@ def read(table, guess=None, **kwargs):
             dat = reader.read(table)
             _read_trace.append({'kwargs': copy.deepcopy(new_kwargs),
                                 'Reader': reader.__class__,
-                                'status': 'Success with specified Reader class '
-                                          '(no guessing)'})
+                                'status': 'Success with slow reader which has no fast '
+                                          'reader analog (no guessing)'})
 
     return dat
 
@@ -428,27 +427,8 @@ def _guess(table, read_kwargs, format, fast_reader):
     # Filter the full guess list so that each entry is consistent with user kwarg inputs.
     # This also removes any duplicates from the list.
     filtered_guess_kwargs = []
-    fast_reader = read_kwargs.get('fast_reader')
 
     for guess_kwargs in full_list_guess:
-        # If user specified slow reader then skip all fast readers
-        if (fast_reader['enable'] is False
-                and guess_kwargs['Reader'] in core.FAST_CLASSES.values()):
-            _read_trace.append({'kwargs': copy.deepcopy(guess_kwargs),
-                                'Reader': guess_kwargs['Reader'].__class__,
-                                'status': 'Disabled: reader only available in fast version',
-                                'dt': f'{0.0:.3f} ms'})
-            continue
-
-        # If user required a fast reader then skip all non-fast readers
-        if (fast_reader['enable'] == 'force'
-                and guess_kwargs['Reader'] not in core.FAST_CLASSES.values()):
-            _read_trace.append({'kwargs': copy.deepcopy(guess_kwargs),
-                                'Reader': guess_kwargs['Reader'].__class__,
-                                'status': 'Disabled: no fast version of reader available',
-                                'dt': f'{0.0:.3f} ms'})
-            continue
-
         guess_kwargs_ok = True  # guess_kwargs are consistent with user_kwargs?
         for key, val in read_kwargs.items():
             # Do guess_kwargs.update(read_kwargs) except that if guess_args has
@@ -487,7 +467,6 @@ def _guess(table, read_kwargs, format, fast_reader):
     # Try to read the table using those args, and if an exception occurs then
     # keep track of the failed guess and move on.
     for guess_kwargs in filtered_guess_kwargs:
-        t0 = time.time()
         try:
             # If guessing will try all Readers then use strict req'ts on column names
             if 'Reader' not in read_kwargs:
@@ -499,14 +478,12 @@ def _guess(table, read_kwargs, format, fast_reader):
             dat = reader.read(table)
             _read_trace.append({'kwargs': copy.deepcopy(guess_kwargs),
                                 'Reader': reader.__class__,
-                                'status': 'Success (guessing)',
-                                'dt': f'{(time.time() - t0) * 1000:.3f} ms'})
+                                'status': 'Success (guessing)'})
             return dat
 
         except guess_exception_classes as err:
             _read_trace.append({'kwargs': copy.deepcopy(guess_kwargs),
-                                'status': f'{err.__class__.__name__}: {str(err)}',
-                                'dt': f'{(time.time() - t0) * 1000:.3f} ms'})
+                                'status': f'{err.__class__.__name__}: {str(err)}'})
             failed_kwargs.append(guess_kwargs)
     else:
         # Failed all guesses, try the original read_kwargs without column requirements
@@ -597,8 +574,7 @@ def _get_guess_kwargs_list(read_kwargs):
 
     # Cycle through the basic-style readers using all combinations of delimiter
     # and quotechar.
-    for Reader in (fastbasic.FastCommentedHeader, basic.CommentedHeader,
-                   fastbasic.FastBasic, basic.Basic,
+    for Reader in (basic.CommentedHeader, fastbasic.FastBasic, basic.Basic,
                    fastbasic.FastNoHeader, basic.NoHeader):
         for delimiter in ("|", ",", " ", r"\s"):
             for quotechar in ('"', "'"):

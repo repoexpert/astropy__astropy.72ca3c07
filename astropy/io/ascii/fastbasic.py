@@ -26,13 +26,6 @@ class FastBasic(metaclass=core.MetaBaseReader):
     strict_names = False
 
     def __init__(self, default_kwargs={}, **user_kwargs):
-        # Make sure user does not set header_start to None for a reader
-        # that expects a non-None value (i.e. a number >= 0).  This mimics
-        # what happens in the Basic reader.
-        if (default_kwargs.get('header_start', 0) is not None
-                and user_kwargs.get('header_start', 0) is None):
-            raise ValueError('header_start cannot be set to None for this Reader')
-
         # Set up kwargs and copy any user kwargs.  Use deepcopy user kwargs
         # since they may contain a dict item which would end up as a ref to the
         # original and get munged later (e.g. in cparser.pyx validation of
@@ -93,8 +86,6 @@ class FastBasic(metaclass=core.MetaBaseReader):
         elif 'data_Splitter' in self.kwargs or 'header_Splitter' in self.kwargs:
             raise core.ParameterError("The C reader does not use a Splitter class")
 
-        self.strict_names = self.kwargs.pop('strict_names', False)
-
         # Process fast_reader kwarg, which may or may not exist (though ui.py will always
         # pass this as a dict with at least 'enable' set).
         fast_reader = self.kwargs.get('fast_reader', True)
@@ -143,21 +134,19 @@ class FastBasic(metaclass=core.MetaBaseReader):
         return Table(data, names=names, meta=meta)
 
     def check_header(self):
-        names = self.engine.get_header_names() or self.engine.get_names()
         if self.strict_names:
             # Impose strict requirements on column names (normally used in guessing)
             bads = [" ", ",", "|", "\t", "'", '"']
-            for name in names:
-                if (core._is_number(name)
+            for name in self.engine.get_names():
+                if (_is_number(name)
                     or len(name) == 0
                     or name[0] in bads
                         or name[-1] in bads):
-                    raise ValueError('Column name {!r} does not meet strict name requirements'
+                    raise ValueError('Column name {0!r} does not meet strict name requirements'
                                      .format(name))
         # When guessing require at least two columns
-        if self.guessing and len(names) <= 1:
-            raise ValueError('Table format guessing requires at least two columns, got {}'
-                             .format(names))
+        if self.guessing and len(self.engine.get_names()) <= 1:
+            raise ValueError
 
     def write(self, table, output):
         """
@@ -285,9 +274,6 @@ class FastCommentedHeader(FastBasic):
                 commented_lines.append(line[1:])
                 if len(commented_lines) == self.header_start + 1:
                     break
-
-        if len(commented_lines) <= self.header_start:
-            raise cparser.CParserError('not enough commented lines')
 
         self.engine.setup_tokenizer([commented_lines[self.header_start]])
         self.engine.header_start = 0
