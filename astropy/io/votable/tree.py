@@ -1973,7 +1973,7 @@ class ParamRef(SimpleElement, _UtypeProperty, _UcdProperty):
 
     def get_ref(self):
         """
-        Lookup the :class:`Param` instance that this :class:``PARAMref``
+        Lookup the :class:`Param` instance that this class:``PARAMref``
         references.
         """
         for param in self._table._votable.iter_fields_and_params():
@@ -2832,14 +2832,6 @@ class Table(Element, _IDProperty, _NameProperty, _UcdProperty,
         return array
 
     def to_xml(self, w, **kwargs):
-        specified_format = kwargs.get('tabledata_format')
-        if specified_format is not None:
-            format = specified_format
-        else:
-            format = self.format
-        if format == 'fits':
-            format = 'tabledata'
-
         with w.tag(
             'TABLE',
             attrib=w.object_attrs(
@@ -2865,11 +2857,14 @@ class Table(Element, _IDProperty, _NameProperty, _UcdProperty,
 
             if len(self.array):
                 with w.tag('DATA'):
-                    if format == 'tabledata':
+                    if self.format == 'fits':
+                        self.format = 'tabledata'
+
+                    if self.format == 'tabledata':
                         self._write_tabledata(w, **kwargs)
-                    elif format == 'binary':
+                    elif self.format == 'binary':
                         self._write_binary(1, w, **kwargs)
-                    elif format == 'binary2':
+                    elif self.format == 'binary2':
                         self._write_binary(2, w, **kwargs)
 
             if kwargs['version_1_2_or_later']:
@@ -3592,7 +3587,7 @@ class VOTableFile(Element, _IDProperty, _DescriptionProperty):
 
         return self
 
-    def to_xml(self, fd, compressed=False, tabledata_format=None,
+    def to_xml(self, fd, compressed=False,
                _debug_python_based_parser=False, _astropy_version=None):
         """
         Write to an XML file.

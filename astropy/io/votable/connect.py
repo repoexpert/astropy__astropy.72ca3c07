@@ -121,8 +121,7 @@ def read_table_votable(input, table_id=None, use_names_over_ids=False, verify=No
     return table.to_table(use_names_over_ids=use_names_over_ids)
 
 
-def write_table_votable(input, output, table_id=None, overwrite=False,
-                        tabledata_format=None):
+def write_table_votable(input, output, table_id=None, overwrite=False):
     """
     Write a Table object to an VO table file
 
@@ -130,29 +129,14 @@ def write_table_votable(input, output, table_id=None, overwrite=False,
     ----------
     input : Table
         The table to write out.
-
     output : str
         The filename to write the table to.
-
-    table_id : str, optional
+    table_id : str
         The table ID to use. If this is not specified, the 'ID' keyword in the
         ``meta`` object of the table will be used.
-
-    overwrite : bool, optional
+    overwrite : bool
         Whether to overwrite any existing file without warning.
-
-    tabledata_format : str, optional
-        The format of table data to write.  Must be one of ``tabledata``
-        (text representation), ``binary`` or ``binary2``.  Default is
-        ``tabledata``.  See :ref:`votable-serialization`.
     """
-
-    # Only those columns which are instances of BaseColumn or Quantity can be written
-    unsupported_cols = input.columns.not_isinstance((BaseColumn, Quantity))
-    if unsupported_cols:
-        unsupported_names = [col.info.name for col in unsupported_cols]
-        raise ValueError('cannot write table with mixin column(s) {} to VOTable'
-                         .format(unsupported_names))
 
     # Check if output file already exists
     if isinstance(output, str) and os.path.exists(output):
@@ -165,7 +149,7 @@ def write_table_votable(input, output, table_id=None, overwrite=False,
     table_file = from_table(input, table_id=table_id)
 
     # Write out file
-    table_file.to_xml(output, tabledata_format=tabledata_format)
+    table_file.to_xml(output)
 
 
 io_registry.register_reader('votable', Table, read_table_votable)
