@@ -28,7 +28,7 @@ MAX_NORMALIZATION = 100
 __all__ = ['Kernel', 'Kernel1D', 'Kernel2D', 'kernel_arithmetics']
 
 
-class Kernel:
+class Kernel(object):
     """
     Convolution kernel base class.
 
@@ -170,15 +170,6 @@ class Kernel:
         Array representation of the kernel.
         """
         return self._array
-
-    def __array_wrap__(self, array, context=None):
-        """
-        Wrapper for multiplication with numpy arrays.
-        """
-        if type(context[0]) == np.ufunc:
-            return NotImplemented
-        else:
-            return array
 
 
 class Kernel1D(Kernel):
@@ -359,12 +350,12 @@ def kernel_arithmetics(kernel, value, operation):
 
     # kernel and number
     elif ((isinstance(kernel, Kernel1D) or isinstance(kernel, Kernel2D))
-        and np.isscalar(value)):
+        and isinstance(value, (int, float))):
         if operation == "mul":
             new_kernel = copy.copy(kernel)
             new_kernel._array *= value
         else:
             raise Exception("Kernel operation not supported.")
     else:
-        raise Exception("Kernel operation not supported.")
+        raise Exception("Operations between 1D and 2D kernels are not supported.")
     return new_kernel
