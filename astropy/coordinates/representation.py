@@ -858,11 +858,8 @@ class BaseRepresentation(BaseRepresentationOrDifferential):
                                  "must be a class, not a string. For "
                                  "strings, use frame objects")
 
-            if other_class is not self.__class__:
-                # The default is to convert via cartesian coordinates
-                new_rep = other_class.from_cartesian(self.to_cartesian())
-            else:
-                new_rep = self
+            # The default is to convert via cartesian coordinates
+            new_rep = other_class.from_cartesian(self.to_cartesian())
 
             new_rep._differentials = self._re_represent_differentials(
                 new_rep, differential_class)
@@ -1808,16 +1805,7 @@ class SphericalRepresentation(BaseRepresentation):
                          differentials=differentials)
         if (not isinstance(self._distance, Distance)
                 and self._distance.unit.physical_type == 'length'):
-            try:
-                self._distance = Distance(self._distance, copy=False)
-            except ValueError as e:
-                if e.args[0].startswith('Distance must be >= 0'):
-                    raise ValueError("Distance must be >= 0. To allow negative "
-                                     "distance values, you must explicitly pass"
-                                     " in a `Distance` object with the the "
-                                     "argument 'allow_negative=True'.")
-                else:
-                    raise
+            self._distance = self._distance.view(Distance)
 
     @property
     def _compatible_differentials(self):

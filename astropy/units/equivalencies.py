@@ -10,7 +10,6 @@ import warnings
 # LOCAL
 from astropy.constants import si as _si
 from astropy.utils.exceptions import AstropyDeprecationWarning
-from astropy.utils.misc import isiterable
 from . import si
 from . import cgs
 from . import astrophys
@@ -84,22 +83,8 @@ def parallax():
     between parallax angle and distance.
     """
 
-    def parallax_converter(x):
-        x = np.asanyarray(x)
-        d = 1 / x
-
-        if isiterable(d):
-            d[d < 0] = np.nan
-            return d
-
-        else:
-            if d < 0:
-                return np.array(np.nan)
-            else:
-                return d
-
     return Equivalency([
-        (si.arcsecond, astrophys.parsec, parallax_converter)
+        (si.arcsecond, astrophys.parsec, lambda x: 1. / x)
     ], "parallax")
 
 
