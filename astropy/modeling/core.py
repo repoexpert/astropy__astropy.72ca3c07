@@ -3877,11 +3877,6 @@ def _prepare_inputs_single_model(model, params, inputs, **kwargs):
                 "inputs that are all the same size and shape.")
         # Extend the broadcasts list to include shapes for all outputs
         extra_outputs = model.n_outputs - model.n_inputs
-        if not broadcasts:
-            # If there were no inputs then the broadcasts list is empty
-            # just add a None since there is no broadcasting of outputs and
-            # inputs necessary (see _prepare_outputs_single_model)
-            broadcasts.append(None)
         broadcasts.extend([broadcasts[0]] * extra_outputs)
 
     return inputs, (broadcasts,)
@@ -3964,9 +3959,6 @@ def _prepare_inputs_model_set(model, params, inputs, n_models, model_set_axis_in
                                         pivot + 1)
         pivots.append(pivot)
         reshaped.append(new_input)
-
-    if model.n_inputs < model.n_outputs:
-        pivots.extend([model_set_axis_input] * (model.n_outputs - model.n_inputs))
 
     return reshaped, (pivots,)
 
