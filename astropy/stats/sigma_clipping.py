@@ -98,8 +98,6 @@ class SigmaClip:
         data < cenfunc(data [,axis=int]) - (sigma_lower * stdfunc(data [,axis=int]))
         data > cenfunc(data [,axis=int]) + (sigma_upper * stdfunc(data [,axis=int]))
 
-    Invalid data values (i.e., NaN or inf) are automatically clipped.
-
     For a functional interface to sigma clipping, see
     :func:`sigma_clip`.
 
@@ -299,14 +297,6 @@ class SigmaClip:
         if isinstance(filtered_data, np.ma.MaskedArray):
             filtered_data = filtered_data.data[~filtered_data.mask]
 
-        # remove invalid values
-        good_mask = np.isfinite(filtered_data)
-        if np.any(~good_mask):
-            filtered_data = filtered_data[good_mask]
-            warnings.warn('Input data contains invalid values (NaNs or '
-                          'infs), which were automatically clipped.',
-                          AstropyUserWarning)
-
         nchanged = 1
         iteration = 0
         while nchanged != 0 and (iteration < self.maxiters):
@@ -345,14 +335,6 @@ class SigmaClip:
 
         # float array type is needed to insert nans into the array
         filtered_data = data.astype(float)    # also makes a copy
-
-        # remove invalid values
-        bad_mask = ~np.isfinite(filtered_data)
-        if np.any(bad_mask):
-            filtered_data[bad_mask] = np.nan
-            warnings.warn('Input data contains invalid values (NaNs or '
-                          'infs), which were automatically clipped.',
-                          AstropyUserWarning)
 
         # remove masked values and convert to plain ndarray
         if isinstance(filtered_data, np.ma.MaskedArray):
@@ -533,8 +515,6 @@ def sigma_clip(data, sigma=3, sigma_lower=None, sigma_upper=None, maxiters=5,
 
         data < cenfunc(data [,axis=int]) - (sigma_lower * stdfunc(data [,axis=int]))
         data > cenfunc(data [,axis=int]) + (sigma_upper * stdfunc(data [,axis=int]))
-
-    Invalid data values (i.e., NaN or inf) are automatically clipped.
 
     For an object-oriented interface to sigma clipping, see
     :class:`SigmaClip`.
