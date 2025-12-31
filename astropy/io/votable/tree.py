@@ -1538,10 +1538,6 @@ class Field(SimpleElement, _IDProperty, _NameProperty, _XtypeProperty,
         if (isinstance(self.converter, converters.FloatingPoint) and
                 self.converter.output_format != '{!r:>}'):
             column.format = self.converter.output_format
-        elif isinstance(self.converter, converters.Char):
-            column.info.meta['_votable_string_dtype'] = 'char'
-        elif isinstance(self.converter, converters.UnicodeChar):
-            column.info.meta['_votable_string_dtype'] = 'unicodeChar'
 
     @classmethod
     def from_table_column(cls, votable, column):
@@ -1973,7 +1969,7 @@ class ParamRef(SimpleElement, _UtypeProperty, _UcdProperty):
 
     def get_ref(self):
         """
-        Lookup the :class:`Param` instance that this :class:``PARAMref``
+        Lookup the :class:`Param` instance that this class:``PARAMref``
         references.
         """
         for param in self._table._votable.iter_fields_and_params():
