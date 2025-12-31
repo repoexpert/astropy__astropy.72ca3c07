@@ -290,12 +290,11 @@ class Gaussian2D(Fittable2DModel):
             cov_matrix = np.array(cov_matrix)
 
             if cov_matrix.shape != (2, 2):
+                # TODO: Maybe it should be possible for the covariance matrix
+                # to be some (x, y, ..., z, 2, 2) array to be broadcast with
+                # other paramters of shape (x, y, ..., z)
+                # But that's maybe a special case to work out if/when needed
                 raise ValueError("Covariance matrix must be 2x2")
-
-            eig_vals, eig_vecs = np.linalg.eig(cov_matrix)
-            x_stddev, y_stddev = np.sqrt(eig_vals)
-            y_vec = eig_vecs[:, 0]
-            theta = np.arctan2(y_vec[1], y_vec[0])
 
         # Ensure stddev makes sense if its bounds are not explicitly set.
         # stddev must be non-zero and positive.
