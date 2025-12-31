@@ -30,59 +30,33 @@ class Conf(_config.ConfigNamespace):
 conf = Conf()
 
 
-EXTERN_JS_DIR = abspath(join(dirname(extern.__file__), 'jquery', 'data', 'js'))
-EXTERN_CSS_DIR = abspath(join(dirname(extern.__file__), 'jquery', 'data', 'css'))
-
-_SORTING_SCRIPT_PART_1 = """
-var astropy_sort_num = function(a, b) {{
-    var a_num = parseFloat(a);
-    var b_num = parseFloat(b);
-
-    if (isNaN(a_num) && isNaN(b_num))
-        return ((a < b) ? -1 : ((a > b) ? 1 : 0));
-    else if (!isNaN(a_num) && !isNaN(b_num))
-        return ((a_num < b_num) ? -1 : ((a_num > b_num) ? 1 : 0));
-    else
-        return isNaN(a_num) ? -1 : 1;
-}}
-"""
-
-_SORTING_SCRIPT_PART_2 = """
-jQuery.extend( jQuery.fn.dataTableExt.oSort, {{
-    "optionalnum-asc": astropy_sort_num,
-    "optionalnum-desc": function (a,b) {{ return -astropy_sort_num(a, b); }}
-}});
-"""
+EXTERN_JS_DIR = abspath(join(dirname(extern.__file__), 'js'))
+EXTERN_CSS_DIR = abspath(join(dirname(extern.__file__), 'css'))
 
 IPYNB_JS_SCRIPT = """
 <script>
-%(sorting_script1)s
 require.config({{paths: {{
     datatables: '{datatables_url}'
 }}}});
 require(["datatables"], function(){{
     console.log("$('#{tid}').dataTable()");
-    %(sorting_script2)s
     $('#{tid}').dataTable({{
-        order: [],
-        pageLength: {display_length},
-        lengthMenu: {display_length_menu},
-        pagingType: "full_numbers",
-        columnDefs: [{{targets: {sort_columns}, type: "optionalnum"}}]
+        "order": [],
+        "iDisplayLength": {display_length},
+        "aLengthMenu": {display_length_menu},
+        "pagingType": "full_numbers"
     }});
 }});
 </script>
-""" % dict(sorting_script1=_SORTING_SCRIPT_PART_1,
-           sorting_script2=_SORTING_SCRIPT_PART_2)
+"""
 
-HTML_JS_SCRIPT = _SORTING_SCRIPT_PART_1 + _SORTING_SCRIPT_PART_2 + """
+HTML_JS_SCRIPT = """
 $(document).ready(function() {{
     $('#{tid}').dataTable({{
-        order: [],
-        pageLength: {display_length},
-        lengthMenu: {display_length_menu},
-        pagingType: "full_numbers",
-        columnDefs: [{{targets: {sort_columns}, type: "optionalnum"}}]
+        "order": [],
+        "iDisplayLength": {display_length},
+        "aLengthMenu": {display_length_menu},
+        "pagingType": "full_numbers"
     }});
 }} );
 """
@@ -153,47 +127,44 @@ class JSViewer:
         else:
             return conf.datatables_url[:-3]
 
-    def ipynb(self, table_id, css=None, sort_columns='[]'):
-        html = f'<style>{css if css is not None else DEFAULT_CSS_NB}</style>'
+    def ipynb(self, table_id, css=None):
+        html = '<style>{0}</style>'.format(css if css is not None
+                                           else DEFAULT_CSS_NB)
         html += IPYNB_JS_SCRIPT.format(
             display_length=self.display_length,
             display_length_menu=self.display_length_menu,
             datatables_url=self._jstable_file(),
-            tid=table_id, sort_columns=sort_columns)
+            tid=table_id)
         return html
 
-    def html_js(self, table_id='table0', sort_columns='[]'):
+    def html_js(self, table_id='table0'):
         return HTML_JS_SCRIPT.format(
             display_length=self.display_length,
             display_length_menu=self.display_length_menu,
-            tid=table_id, sort_columns=sort_columns).strip()
+            tid=table_id).strip()
 
 
 def write_table_jsviewer(table, filename, table_id=None, max_lines=5000,
                          table_class="display compact", jskwargs=None,
-                         css=DEFAULT_CSS, htmldict=None):
+                         css=DEFAULT_CSS):
     if table_id is None:
-        table_id = f'table{id(table)}'
+        table_id = 'table{0}'.format(id(table))
 
     jskwargs = jskwargs or {}
     jsv = JSViewer(**jskwargs)
 
-    sortable_columns = [i for i, col in enumerate(table.columns.values())
-                        if col.info.dtype.kind in 'iufc']
-    html_options = {
+    htmldict = {
         'table_id': table_id,
         'table_class': table_class,
         'css': css,
         'cssfiles': jsv.css_urls,
         'jsfiles': jsv.jquery_urls,
-        'js': jsv.html_js(table_id=table_id, sort_columns=sortable_columns)
+        'js':  jsv.html_js(table_id=table_id)
     }
-    if htmldict:
-        html_options.update(htmldict)
 
     if max_lines < len(table):
         table = table[:max_lines]
-    table.write(filename, format='html', htmldict=html_options)
+    table.write(filename, format='html', htmldict=htmldict)
 
 
 io_registry.register_writer('jsviewer', Table, write_table_jsviewer)

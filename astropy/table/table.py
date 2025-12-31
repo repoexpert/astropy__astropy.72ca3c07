@@ -1678,10 +1678,7 @@ class Table:
                                          max_lines=-1, show_dtype=False,
                                          tableclass=table_class)
 
-        columns = display_table.columns.values()
-        sortable_columns = [i for i, col in enumerate(columns)
-                            if col.info.dtype.kind in 'iufc']
-        html += jsv.ipynb(tableid, css=css, sort_columns=sortable_columns)
+        html += jsv.ipynb(tableid, css=css)
         return HTML(html)
 
     def show_in_browser(self, max_lines=5000, jsviewer=False,
