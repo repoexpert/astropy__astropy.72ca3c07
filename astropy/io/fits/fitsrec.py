@@ -180,8 +180,6 @@ class FITS_rec(np.recarray):
 
         super().__setstate__(state)
 
-        self._col_weakrefs = weakref.WeakSet()
-
         for attr, value in zip(meta, column_state):
             setattr(self, attr, value)
 
@@ -225,7 +223,6 @@ class FITS_rec(np.recarray):
             self._converted = obj._converted
             self._heapoffset = obj._heapoffset
             self._heapsize = obj._heapsize
-            self._col_weakrefs = obj._col_weakrefs
             self._coldefs = obj._coldefs
             self._nfields = obj._nfields
             self._gap = obj._gap
@@ -241,16 +238,7 @@ class FITS_rec(np.recarray):
 
             self._gap = getattr(obj, '_gap', 0)
             self._uint = getattr(obj, '_uint', False)
-            self._col_weakrefs = weakref.WeakSet()
             self._coldefs = ColDefs(self)
-
-            # Work around chicken-egg problem.  Column.array relies on the
-            # _coldefs attribute to set up ref back to parent FITS_rec; however
-            # in the above line the self._coldefs has not been assigned yet so
-            # this fails.  This patches that up...
-            for col in self._coldefs:
-                del col.array
-                col._parent_fits_rec = weakref.ref(self)
         else:
             self._init()
 
@@ -261,7 +249,6 @@ class FITS_rec(np.recarray):
         self._converted = {}
         self._heapoffset = 0
         self._heapsize = 0
-        self._col_weakrefs = weakref.WeakSet()
         self._coldefs = None
         self._gap = 0
         self._uint = False
@@ -594,53 +581,6 @@ class FITS_rec(np.recarray):
         """A user-visible accessor for the coldefs."""
 
         return self._coldefs
-
-    @property
-    def _coldefs(self):
-        # This used to be a normal internal attribute, but it was changed to a
-        # property as a quick and transparent way to work around the reference
-        # leak bug fixed in https://github.com/astropy/astropy/pull/4539
-        #
-        # See the long comment in the Column.array property for more details
-        # on this.  But in short, FITS_rec now has a ._col_weakrefs attribute
-        # which is a WeakSet of weakrefs to each Column in _coldefs.
-        #
-        # So whenever ._coldefs is set we also add each Column in the ColDefs
-        # to the weakrefs set.  This is an easy way to find out if a Column has
-        # any references to it external to the FITS_rec (i.e. a user assigned a
-        # column to a variable).  If the column is still in _col_weakrefs then
-        # there are other references to it external to this FITS_rec.  We use
-        # that information in __del__ to save off copies of the array data
-        # for those columns to their Column.array property before our memory
-        # is freed.
-        return self.__dict__.get('_coldefs')
-
-    @_coldefs.setter
-    def _coldefs(self, cols):
-        self.__dict__['_coldefs'] = cols
-        if isinstance(cols, ColDefs):
-            for col in cols.columns:
-                self._col_weakrefs.add(col)
-
-    @_coldefs.deleter
-    def _coldefs(self):
-        try:
-            del self.__dict__['_coldefs']
-        except KeyError as exc:
-            raise AttributeError(exc.args[0])
-
-    def __del__(self):
-        try:
-            del self._coldefs
-            if self.dtype.fields is not None:
-                for col in self._col_weakrefs:
-
-                    if col.array is not None:
-                        col.array = col.array.copy()
-
-        # See issues #4690 and #4912
-        except (AttributeError, TypeError):  # pragma: no cover
-            pass
 
     @property
     def names(self):
@@ -1081,6 +1021,7 @@ class FITS_rec(np.recarray):
         pointers in P/Q columns as they are verbatim--it only makes sense to do
         this if there is already data on the heap and it can be guaranteed that
         that data has not been modified, and there is not new data to add to
+
         the heap.  Currently this is only used as an optimization for
         CompImageHDU that does its own handling of the heap.
         """
