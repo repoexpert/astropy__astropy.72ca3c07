@@ -539,11 +539,7 @@ class _BaseHDU(metaclass=_BaseHDUMeta):
 
         if (self._has_data and self._standard and
                 _is_pseudo_unsigned(self.data.dtype)):
-            # CompImageHDUs need TFIELDS immediately after GCOUNT,
-            # so BSCALE has to go after TFIELDS if it exists.
-            if 'TFIELDS' in self._header:
-                self._header.set('BSCALE', 1, after='TFIELDS')
-            elif 'GCOUNT' in self._header:
+            if 'GCOUNT' in self._header:
                 self._header.set('BSCALE', 1, after='GCOUNT')
             else:
                 self._header.set('BSCALE', 1)
