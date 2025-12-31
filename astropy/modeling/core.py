@@ -987,6 +987,7 @@ class Model(metaclass=_ModelMeta):
         """
         The index of the model set axis--that is the axis of a parameter array
         that pertains to which model a parameter value pertains to--as
+
         specified when the model was initialized.
 
         See the documentation on :ref:`modeling-model-sets`
@@ -1536,7 +1537,7 @@ class Model(metaclass=_ModelMeta):
                 out = np.zeros(coords[0].shape)
 
         if out is not None:
-            out = np.asanyarray(out)
+            out = np.asanyarray(out, dtype=float)
             if out.ndim != ndim:
                 raise ValueError('the array and model must have the same '
                                  'number of dimensions.')
@@ -3397,7 +3398,7 @@ class CompoundModel(Model):
                 out = np.zeros(coords[0].shape)
 
         if out is not None:
-            out = np.asanyarray(out)
+            out = np.asanyarray(out, dtype=float)
             if out.ndim != ndim:
                 raise ValueError('the array and model must have the same '
                                  'number of dimensions.')
