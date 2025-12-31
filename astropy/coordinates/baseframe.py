@@ -458,8 +458,7 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
                 if repr_kwargs.get('distance', True) is None:
                     del repr_kwargs['distance']
 
-                if (issubclass(representation_cls,
-                               r.SphericalRepresentation)
+                if (representation_cls == r.SphericalRepresentation
                         and 'distance' not in repr_kwargs):
                     representation_cls = representation_cls._unit_representation
 
@@ -1391,10 +1390,10 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
             return ''
 
         if self.representation_type:
-            if (hasattr(self.representation_type, '_unit_representation')
+            if (self.representation_type == r.SphericalRepresentation
                     and isinstance(self.data,
-                                   self.representation_type._unit_representation)):
-                rep_cls = self.data.__class__
+                                   r.UnitSphericalRepresentation)):
+                rep_cls = r.UnitSphericalRepresentation
             else:
                 rep_cls = self.representation_type
 
