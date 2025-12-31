@@ -161,7 +161,7 @@ class Gaussian1D(Fittable1DModel):
         """
         Gaussian1D model function.
         """
-        return amplitude * np.exp(- 0.5 * (x - mean) ** 2 / stddev ** 2)
+        return amplitude * np.exp(- (x - mean) ** 2 / stddev ** 2)
 
     @staticmethod
     def fit_deriv(x, amplitude, mean, stddev):
@@ -169,9 +169,9 @@ class Gaussian1D(Fittable1DModel):
         Gaussian1D model function derivatives.
         """
 
-        d_amplitude = np.exp(-0.5 / stddev ** 2 * (x - mean) ** 2)
-        d_mean = amplitude * d_amplitude * (x - mean) / stddev ** 2
-        d_stddev = amplitude * d_amplitude * (x - mean) ** 2 / stddev ** 3
+        d_amplitude = np.exp(-(x - mean) ** 2 / stddev ** 2)
+        d_mean = 2 * amplitude * d_amplitude * (x - mean) / stddev ** 2
+        d_stddev = 2 * amplitude * d_amplitude * (x - mean) ** 2 / stddev ** 3
         return [d_amplitude, d_mean, d_stddev]
 
     @property
@@ -368,9 +368,9 @@ class Gaussian2D(Fittable2DModel):
         ystd2 = y_stddev ** 2
         xdiff = x - x_mean
         ydiff = y - y_mean
-        a = 0.5 * ((cost2 / xstd2) + (sint2 / ystd2))
-        b = 0.5 * ((sin2t / xstd2) - (sin2t / ystd2))
-        c = 0.5 * ((sint2 / xstd2) + (cost2 / ystd2))
+        a = ((cost2 / xstd2) + (sint2 / ystd2))
+        b = ((sin2t / xstd2) - (sin2t / ystd2))
+        c = ((sint2 / xstd2) + (cost2 / ystd2))
         return amplitude * np.exp(-((a * xdiff ** 2) + (b * xdiff * ydiff) +
                                     (c * ydiff ** 2)))
 
