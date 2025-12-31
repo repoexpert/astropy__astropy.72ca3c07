@@ -494,7 +494,6 @@ class BaseColumn(_ColumnGetitemShim, np.ndarray):
         # Set the Column attributes
         for name, val in attrs.items():
             setattr(self, name, val)
-        self._parent_table = None
 
     def __reduce__(self):
         """
