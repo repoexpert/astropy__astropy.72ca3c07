@@ -114,7 +114,7 @@ class BaseHighLevelWCS(metaclass=abc.ABCMeta):
         if self.pixel_n_dim == 1:
             return _toindex(self.world_to_pixel(*world_objects))
         else:
-            return tuple(_toindex(self.world_to_pixel(*world_objects)[::-1]).tolist())
+            return np.round(self.world_to_pixel(*world_objects)[::-1]).astype(int)
 
 
 class HighLevelWCSMixin(BaseHighLevelWCS):
