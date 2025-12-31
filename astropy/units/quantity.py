@@ -1326,9 +1326,9 @@ class Quantity(np.ndarray):
     def item(self, *args):
         return self._new_view(super().item(*args))
 
-    def tolist(self):
+    def list(self):
         raise NotImplementedError("cannot make a list of Quantities.  Get "
-                                  "list of values with q.value.tolist()")
+                                  "list of values with q.value.list()")
 
     def _to_own_unit(self, value, check_precision=True):
         try:
