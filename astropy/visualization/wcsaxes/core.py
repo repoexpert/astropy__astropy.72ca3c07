@@ -586,7 +586,7 @@ class WCSAxes(Axes):
                                             transform_world2pixel.frame_in) +
                         transform_world2pixel)
 
-        elif isinstance(frame, str) and frame == 'pixel':
+        elif frame == 'pixel':
 
             return Affine2D()
 
@@ -596,7 +596,7 @@ class WCSAxes(Axes):
 
         else:
 
-            if isinstance(frame, str) and frame == 'world':
+            if frame == 'world':
 
                 return self._transform_pixel2world
 
