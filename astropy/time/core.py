@@ -493,7 +493,7 @@ class TimeBase(ShapedLikeNDArray):
         self._format = format
 
     def __repr__(self):
-        return ("<{} object: scale='{}' format='{}' value={}>"
+        return ("<{} object: scale='{}' format='{}' vals={}>"
                 .format(self.__class__.__name__, self.scale, self.format,
                         getattr(self, self.format)))
 
@@ -795,7 +795,7 @@ class TimeBase(ShapedLikeNDArray):
         return cache[key]
 
     @property
-    def value(self):
+    def val(self):
         """Time value(s) in current format"""
         return self.to_value(self.format, None)
 
@@ -2457,7 +2457,7 @@ class TimeDelta(TimeBase):
         See also
         --------
         to : Convert to a `~astropy.units.Quantity` instance in a given unit.
-        value : The time value in the current format.
+        val : The time value in the current format.
 
         """
         if not (args or kwargs):
