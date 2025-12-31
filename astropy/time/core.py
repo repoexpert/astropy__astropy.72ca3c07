@@ -10,8 +10,7 @@ astronomy.
 import os
 import copy
 import operator
-from datetime import datetime, date, timedelta
-from time import strftime
+from datetime import datetime, timedelta
 from warnings import warn
 
 import numpy as np
@@ -1598,93 +1597,6 @@ class Time(TimeBase):
         return cls(val=dtnow, format='datetime', scale='utc')
 
     info = TimeInfo()
-
-    @classmethod
-    def strptime(cls, time_string, format_string, **kwargs):
-        """
-        Parse a string to a Time according to a format specification.
-        See `time.strptime` documentation for format specification.
-
-        >>> Time.strptime('2012-Jun-30 23:59:60', '%Y-%b-%d %H:%M:%S')
-        <Time object: scale='utc' format='isot' value=2012-06-30T23:59:60.000>
-
-        Parameters
-        ----------
-        time_string : str, sequence, or ndarray
-            Objects containing time data of type string
-        format_string : str
-            String specifying format of time_string.
-        kwargs : dict
-            Any keyword arguments for ``Time``.  If the ``format`` keyword
-            argument is present, this will be used as the Time format.
-
-        Returns
-        -------
-        time_obj : `~astropy.time.Time`
-            A new `~astropy.time.Time` object corresponding to the input
-            ``time_string``.
-
-        """
-        time_array = np.asarray(time_string)
-
-        if time_array.dtype.kind not in ('U', 'S'):
-            err = "Expected type is string, a bytes-like object or a sequence"\
-                  " of these. Got dtype '{}'".format(time_array.dtype.kind)
-            raise TypeError(err)
-
-        to_string = (str if time_array.dtype.kind == 'U' else
-                     lambda x: str(x.item(), encoding='ascii'))
-        iterator = np.nditer([time_array, None],
-                             op_dtypes=[time_array.dtype, 'U30'])
-
-        for time, formatted in iterator:
-            tt, fraction = _strptime._strptime(to_string(time), format_string)
-            time_tuple = tt[:6] + (fraction,)
-            formatted[...] = '{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:06}'\
-                .format(*time_tuple)
-
-        format = kwargs.pop('format', None)
-        out = cls(*iterator.operands[1:], format='isot', **kwargs)
-        if format is not None:
-            out.format = format
-
-        return out
-
-    def strftime(self, format_spec):
-        """
-        Convert Time to a string or a numpy.array of strings according to a
-        format specification.
-        See `time.strftime` documentation for format specification.
-
-        Parameters
-        ----------
-        format_spec : str
-            Format definition of return string.
-
-        Returns
-        -------
-        formatted : str or numpy.array
-            String or numpy.array of strings formatted according to the given
-            format string.
-
-        """
-        formatted_strings = []
-        for sk in self.replicate('iso')._time.str_kwargs():
-            date_tuple = date(sk['year'], sk['mon'], sk['day']).timetuple()
-            datetime_tuple = (sk['year'], sk['mon'], sk['day'],
-                              sk['hour'], sk['min'], sk['sec'],
-                              date_tuple[6], date_tuple[7], -1)
-            fmtd_str = format_spec
-            if '%f' in fmtd_str:
-                fmtd_str = fmtd_str.replace('%f', '{frac:0{precision}}'.format(
-                    frac=sk['fracsec'], precision=self.precision))
-            fmtd_str = strftime(fmtd_str, datetime_tuple)
-            formatted_strings.append(fmtd_str)
-
-        if self.isscalar:
-            return formatted_strings[0]
-        else:
-            return np.array(formatted_strings).reshape(self.shape)
 
     def light_travel_time(self, skycoord, kind='barycentric', location=None, ephemeris=None):
         """Light travel time correction to the barycentre or heliocentre.
