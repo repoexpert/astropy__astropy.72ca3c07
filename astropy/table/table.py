@@ -1684,11 +1684,17 @@ class Table:
         html += jsv.ipynb(tableid, css=css, sort_columns=sortable_columns)
         return HTML(html)
 
-    def show_in_browser(self, max_lines=5000, jsviewer=False,
-                        browser='default', jskwargs={'use_local_files': True},
-                        tableid=None, table_class="display compact",
-                        css=None, show_row_index='idx'):
-        """Render the table in HTML and show it in a web browser.
+    def show_in_browser(self,
+                        css="table,th,td,tr,tbody {border: 1px solid black; border-collapse: collapse;}",
+                        max_lines=5000,
+                        jsviewer=False,
+                        jskwargs={},
+                        tableid=None,
+                        browser='default'):
+        """
+        Render the table in HTML and show it in a web browser.  In order to
+        make a persistent html file, i.e. one that survives refresh, the
+        returned file object must be kept in memory.
 
         Parameters
         ----------
@@ -1704,64 +1710,47 @@ class Table:
         browser : str
             Any legal browser name, e.g. ``'firefox'``, ``'chrome'``,
             ``'safari'`` (for mac, you may need to use ``'open -a
-            "/Applications/Google Chrome.app" {}'`` for Chrome).  If
+            "/Applications/Google Chrome.app" %s'`` for Chrome).  If
             ``'default'``, will use the system default browser.
-        jskwargs : dict
-            Passed to the `astropy.table.JSViewer` init. Defaults to
-            ``{'use_local_files': True}`` which means that the JavaScript
-            libraries will be served from local copies.
-        tableid : str or `None`
-            An html ID tag for the table.  Default is ``table{id}``, where id
-            is the unique integer id of the table object, id(self).
-        table_class : str or `None`
-            A string with a list of HTML classes used to style the table.
-            Default is "display compact", and other possible values can be
-            found in https://www.datatables.net/manual/styling/classes
-        css : str
-            A valid CSS string declaring the formatting for the table. Defaults
-            to ``astropy.table.jsviewer.DEFAULT_CSS``.
-        show_row_index : str or False
-            If this does not evaluate to False, a column with the given name
-            will be added to the version of the table that gets displayed.
-            This new column shows the index of the row in the table itself,
-            even when the displayed table is re-sorted by another column. Note
-            that if a column with this name already exists, this option will be
-            ignored. Defaults to "idx".
-        """
 
-        import os
+        Returns
+        -------
+        file :
+            A `~tempfile.NamedTemporaryFile` object pointing to the
+            html file on disk.
+        """
         import webbrowser
         import tempfile
-        from .jsviewer import DEFAULT_CSS
-        from urllib.parse import urljoin
-        from urllib.request import pathname2url
+        from .jsviewer import JSViewer
 
-        if css is None:
-            css = DEFAULT_CSS
+        tmp = tempfile.NamedTemporaryFile(suffix='.html')
 
-        # We can't use NamedTemporaryFile here because it gets deleted as
-        # soon as it gets garbage collected.
-        tmpdir = tempfile.mkdtemp()
-        path = os.path.join(tmpdir, 'table.html')
+        if tableid is None:
+            tableid = 'table{id}'.format(id=id(self))
+        linelist = self.pformat(html=True, max_width=np.inf,
+                                max_lines=max_lines, tableid=tableid)
 
-        with open(path, 'w') as tmp:
-            if jsviewer:
-                if show_row_index:
-                    display_table = self._make_index_row_display_table(show_row_index)
-                else:
-                    display_table = self
-                display_table.write(tmp, format='jsviewer', css=css,
-                                    max_lines=max_lines, jskwargs=jskwargs,
-                                    table_id=tableid, table_class=table_class)
-            else:
-                self.write(tmp, format='html')
+        if jsviewer:
+            jsv = JSViewer(**jskwargs)
+            js = jsv.command_line(tableid=tableid)
+        else:
+            js = []
+
+        css = ["<style>{0}</style>".format(css)]
+        html = "\n".join(['<!DOCTYPE html>','<html>'] + css + js + linelist + ['</html>'])
 
         try:
-            br = webbrowser.get(None if browser == 'default' else browser)
-        except webbrowser.Error:
-            log.error(f"Browser '{browser}' not found.")
+            tmp.write(html)
+        except TypeError:
+            tmp.write(html.encode('utf8'))
+        tmp.flush()
+
+        if browser == 'default':
+            webbrowser.open("file://" + tmp.name)
         else:
-            br.open(urljoin('file:', pathname2url(path)))
+            webbrowser.get(browser).open("file://" + tmp.name)
+
+        return tmp
 
     @format_doc(_pformat_docs, id="{id}")
     def pformat(self, max_lines=None, max_width=None, show_name=True,

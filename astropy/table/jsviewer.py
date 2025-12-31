@@ -1,12 +1,15 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
+# TODO: need to download some images used by the jquery-ui css file:
+# images/ui-icons_888888_256x240.png
 
-from os.path import abspath, dirname, join
+import os
+import glob
 
 from .table import Table
 
-from astropy.io import registry as io_registry
-from astropy import config as _config
-from astropy import extern
+from ..io import registry as io_registry
+from .. import config as _config
+from .. import extern
 
 
 class Conf(_config.ConfigNamespace):
@@ -15,76 +18,78 @@ class Conf(_config.ConfigNamespace):
     """
 
     jquery_url = _config.ConfigItem(
-        'https://code.jquery.com/jquery-3.1.1.min.js',
+        '',
         'The URL to the jquery library.')
 
     datatables_url = _config.ConfigItem(
-        'https://cdn.datatables.net/1.10.12/js/jquery.dataTables.min.js',
+        '',
         'The URL to the jquery datatables library.')
-
-    css_urls = _config.ConfigItem(
-        ['https://cdn.datatables.net/1.10.12/css/jquery.dataTables.css'],
-        'The URLs to the css file(s) to include.', cfgtype='list')
 
 
 conf = Conf()
 
 
-EXTERN_JS_DIR = abspath(join(dirname(extern.__file__), 'jquery', 'data', 'js'))
-EXTERN_CSS_DIR = abspath(join(dirname(extern.__file__), 'jquery', 'data', 'css'))
+# The location of the data files for this module, relative to the astropy root
+# directory
+_JS_PATH = os.path.join(
+    'astropy', 'table', 'jsviewer', 'data')
 
-_SORTING_SCRIPT_PART_1 = """
-var astropy_sort_num = function(a, b) {{
-    var a_num = parseFloat(a);
-    var b_num = parseFloat(b);
+# The following line is replaced by the `Conf` object above, but is kept
+# for now for backward-compatibility.
+DATA_FILES = os.path.join(os.path.dirname(extern.__file__), '..', _JS_PATH)
 
-    if (isNaN(a_num) && isNaN(b_num))
-        return ((a < b) ? -1 : ((a > b) ? 1 : 0));
-    else if (!isNaN(a_num) && !isNaN(b_num))
-        return ((a_num < b_num) ? -1 : ((a_num > b_num) ? 1 : 0));
-    else
-        return isNaN(a_num) ? -1 : 1;
-}}
-"""
 
-_SORTING_SCRIPT_PART_2 = """
-jQuery.extend( jQuery.fn.dataTableExt.oSort, {{
-    "optionalnum-asc": astropy_sort_num,
-    "optionalnum-desc": function (a,b) {{ return -astropy_sort_num(a, b); }}
-}});
-"""
+data_path = os.path.join(os.path.abspath(os.path.dirname(__file__)), 'data')
 
-IPYNB_JS_SCRIPT = """
+
+ipynb_js_script = """
 <script>
-%(sorting_script1)s
-require.config({{paths: {{
-    datatables: '{datatables_url}'
-}}}});
-require(["datatables"], function(){{
-    console.log("$('#{tid}').dataTable()");
-    %(sorting_script2)s
-    $('#{tid}').dataTable({{
-        order: [],
-        pageLength: {display_length},
-        lengthMenu: {display_length_menu},
-        pagingType: "full_numbers",
-        columnDefs: [{{targets: {sort_columns}, type: "optionalnum"}}]
-    }});
-}});
-</script>
-""" % dict(sorting_script1=_SORTING_SCRIPT_PART_1,
-           sorting_script2=_SORTING_SCRIPT_PART_2)
+    function html_repr_full() {{
+        var kernel = IPython.notebook.kernel;
+        var button = $("#MakeTableBrowseable{tid}");
+        var tablename = button.parents()[4].getElementsByClassName("input_area")[0].innerText;
+        tablename = tablename.replace(/\s+/g, '');
+        var command = "print ''.join(" + tablename + ".pformat(html=True, max_lines=1000, max_width=1000, tableid={tid}))";
+        console.log(command);
+        var result = kernel.execute(command, {{'output': callback}}, {{silent:false}});
+        console.log(result);
+    }}
 
-HTML_JS_SCRIPT = _SORTING_SCRIPT_PART_1 + _SORTING_SCRIPT_PART_2 + """
-$(document).ready(function() {{
-    $('#{tid}').dataTable({{
-        order: [],
-        pageLength: {display_length},
-        lengthMenu: {display_length_menu},
-        pagingType: "full_numbers",
-        columnDefs: [{{targets: {sort_columns}, type: "optionalnum"}}]
-    }});
-}} );
+    function callback(out_type, out_data) {{
+        var button = $("#MakeTableBrowseable{tid}");
+        var cell = button.parents()[4];
+        var output_area = cell.getElementsByClassName("output_area")[0];
+        output_area.innerHTML = out_data.text;
+        var J = document.createElement('script');
+        J.src = 'http://cdn.datatables.net/1.10.2/js/jquery.dataTables.min.js';
+        document.body.appendChild(J);
+        var css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = '{data_path}/jquery-ui.css';
+        css.type = 'text/css';
+        document.body.appendChild(css);
+        $('#{tid}').dataTable({{
+         "iDisplayLength": {display_length},
+         "aLengthMenu": {display_length_menu},
+         "bJQueryUI": true,
+         "sPaginationType": "full_numbers"
+        }});
+    }}
+</script>
+"""
+
+
+commandline_js_script = """
+<script>
+    $(document).ready(function() {{
+        $('#{tid}').dataTable({{
+         "iDisplayLength": {display_length},
+         "aLengthMenu": {display_length_menu},
+         "bJQueryUI": true,
+         "sPaginationType": "full_numbers"
+        }});
+    }} );
+</script>
 """
 
 
@@ -122,8 +127,10 @@ class JSViewer:
 
     """
 
-    def __init__(self, use_local_files=False, display_length=50):
-        self._use_local_files = use_local_files
+    def __init__(self,
+                 css_files=['jquery-ui.css', 'demo_page.css', 'demo_table.css'],
+                 display_length=50):
+        self.css_urls = ["file://" + os.path.join(data_path, c) for c in css_files]
         self.display_length_menu = [[10, 25, 50, 100, 500, 1000, -1],
                                     [10, 25, 50, 100, 500, 1000, "All"]]
         self.display_length = display_length
@@ -131,69 +138,66 @@ class JSViewer:
             if display_length not in L:
                 L.insert(0, display_length)
 
-    @property
-    def jquery_urls(self):
-        if self._use_local_files:
-            return ['file://' + join(EXTERN_JS_DIR, 'jquery-3.1.1.min.js'),
-                    'file://' + join(EXTERN_JS_DIR, 'jquery.dataTables.min.js')]
-        else:
-            return [conf.jquery_url, conf.datatables_url]
-
-    @property
-    def css_urls(self):
-        if self._use_local_files:
-            return ['file://' + join(EXTERN_CSS_DIR,
-                                     'jquery.dataTables.css')]
-        else:
-            return conf.css_urls
+    def _jquery_file(self):
+        jquery_url = conf.jquery_url
+        if not jquery_url:
+            jquery_url = 'file://' + os.path.abspath(
+                os.path.join(
+                    os.path.dirname(extern.__file__), 'js', 'jquery-1.11.0.js'))
+        return '<script src="{0}"></script>'.format(jquery_url)
 
     def _jstable_file(self):
-        if self._use_local_files:
-            return 'file://' + join(EXTERN_JS_DIR, 'jquery.dataTables.min')
-        else:
-            return conf.datatables_url[:-3]
+        # downloaded from http://datatables.net/download/build/
+        # with just the minified js and css
+        datatable_url = conf.datatables_url
+        if not datatable_url:
+            datatable_url = 'file://' + os.path.abspath(
+                os.path.join(
+                    os.path.dirname(extern.__file__), 'js', 'jquery.dataTables.js'))
+        return '<script src="{0}"></script>'.format(datatable_url)
 
-    def ipynb(self, table_id, css=None, sort_columns='[]'):
-        html = f'<style>{css if css is not None else DEFAULT_CSS_NB}</style>'
-        html += IPYNB_JS_SCRIPT.format(
+    def _css_files(self):
+        return [
+            '<link rel="stylesheet" href="{css}" type="text/css">'.format(css=css)
+            for css in self.css_urls]
+
+    def ipynb(self, tableid):
+        js = self._css_files()
+        js.append(self._jstable_file())
+        js.append(ipynb_js_script.format(
             display_length=self.display_length,
             display_length_menu=self.display_length_menu,
-            datatables_url=self._jstable_file(),
-            tid=table_id, sort_columns=sort_columns)
-        return html
+            tid=tableid,
+            data_path="file://"+data_path))
+        return js
 
-    def html_js(self, table_id='table0', sort_columns='[]'):
-        return HTML_JS_SCRIPT.format(
+    def command_line(self, tableid='table0'):
+        js = self._css_files()
+        js.append(self._jquery_file())
+        js.append(self._jstable_file())
+
+        js.append(commandline_js_script.format(
             display_length=self.display_length,
             display_length_menu=self.display_length_menu,
-            tid=table_id, sort_columns=sort_columns).strip()
+            tid=tableid))
+        return js
 
 
-def write_table_jsviewer(table, filename, table_id=None, max_lines=5000,
-                         table_class="display compact", jskwargs=None,
-                         css=DEFAULT_CSS, htmldict=None):
+def write_table_jsviewer(table, filename, table_id=None,
+                         css="table,th,td,tr,tbody {border: 1px solid black; border-collapse: collapse;}",
+                         max_lines=5000,
+                         jskwargs={}):
+
     if table_id is None:
-        table_id = f'table{id(table)}'
+        table_id = 'table{id}'.format(id=id(table))
 
-    jskwargs = jskwargs or {}
     jsv = JSViewer(**jskwargs)
 
-    sortable_columns = [i for i, col in enumerate(table.columns.values())
-                        if col.info.dtype.kind in 'iufc']
-    html_options = {
-        'table_id': table_id,
-        'table_class': table_class,
-        'css': css,
-        'cssfiles': jsv.css_urls,
-        'jsfiles': jsv.jquery_urls,
-        'js': jsv.html_js(table_id=table_id, sort_columns=sortable_columns)
-    }
-    if htmldict:
-        html_options.update(htmldict)
+    htmldict = {}
+    htmldict['table_id'] = table_id
+    htmldict['css'] = css
+    htmldict['js'] = '\n'.join(jsv.command_line(tableid=table_id))
 
-    if max_lines < len(table):
-        table = table[:max_lines]
-    table.write(filename, format='html', htmldict=html_options)
-
+    table.write(filename, format='html', htmldict=htmldict)
 
 io_registry.register_writer('jsviewer', Table, write_table_jsviewer)

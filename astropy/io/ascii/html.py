@@ -301,12 +301,6 @@ class HTML(core.BaseReader):
             might work correctly for unusual input if a different parser
             fails.
 
-        * jsfiles : list of js files to include when writing table.
-
-        * cssfiles : list of css files to include when writing table.
-
-        * js : js script to include in the body when writing table.
-
         * table_class : css class for the table
 
     """
@@ -378,67 +372,27 @@ class HTML(core.BaseReader):
                 if 'css' in self.html:
                     with w.tag('style'):
                         w.data(self.html['css'])
-                if 'cssfiles' in self.html:
-                    for filename in self.html['cssfiles']:
-                        with w.tag('link', rel="stylesheet", href=filename, type='text/css'):
-                            pass
-                if 'jsfiles' in self.html:
-                    for filename in self.html['jsfiles']:
-                        with w.tag('script', src=filename):
-                            w.data('')  # need this instead of pass to get <script></script>
             with w.tag('body'):
-                if 'js' in self.html:
-                    with w.xml_cleaning_method('none'):
-                        with w.tag('script'):
-                            w.data(self.html['js'])
-                if isinstance(self.html['table_id'], str):
-                    html_table_id = self.html['table_id']
-                else:
-                    html_table_id = None
-                if 'table_class' in self.html:
-                    html_table_class = self.html['table_class']
-                    attrib = {"class": html_table_class}
-                else:
-                    attrib = {}
-                with w.tag('table', id=html_table_id, attrib=attrib):
-                    with w.tag('thead'):
-                        with w.tag('tr'):
-                            for col in cols:
-                                if len(col.shape) > 1 and self.html['multicol']:
-                                    # Set colspan attribute for multicolumns
-                                    w.start('th', colspan=col.shape[1])
-                                else:
-                                    w.start('th')
-                                w.data(col.info.name.strip())
-                                w.end(indent=False)
-                        col_str_iters = []
-                        new_cols_escaped = []
-
-                        # Make a container to hold any new_col objects created
-                        # below for multicolumn elements.  This is purely to
-                        # maintain a reference for these objects during
-                        # subsequent iteration to format column values.  This
-                        # requires that the weakref info._parent be maintained.
-                        new_cols = []
-
-                        for col, col_escaped in zip(cols, cols_escaped):
+                with w.tag('table'):
+                    with w.tag('tr'):
+                        for col in cols:
                             if len(col.shape) > 1 and self.html['multicol']:
-                                span = col.shape[1]
-                                for i in range(span):
-                                    # Split up multicolumns into separate columns
-                                    new_col = Column([el[i] for el in col])
-
-                                    new_col_iter_str_vals = self.fill_values(
-                                        col, new_col.info.iter_str_vals())
-                                    col_str_iters.append(new_col_iter_str_vals)
-                                    new_cols_escaped.append(col_escaped)
-                                    new_cols.append(new_col)
+                                # Set colspan attribute for multicolumns
+                                w.start('th', colspan=col.shape[1])
                             else:
-
-                                col_iter_str_vals = self.fill_values(col, col.info.iter_str_vals())
-                                col_str_iters.append(col_iter_str_vals)
-
-                                new_cols_escaped.append(col_escaped)
+                                w.start('th')
+                            w.data(col.name.strip())
+                            w.end(indent=False)
+                    col_str_iters = []
+                    for col in cols:
+                        if len(col.shape) > 1 and self.html['multicol']:
+                            span = col.shape[1]
+                            for i in range(span):
+                                # Split up multicolumns into separate columns
+                                new_col = Column([el[i] for el in col])
+                                col_str_iters.append(new_col.iter_str_vals())
+                        else:
+                            col_str_iters.append(col.iter_str_vals())
 
                     for row in zip(*col_str_iters):
                         with w.tag('tr'):
