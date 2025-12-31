@@ -20,7 +20,7 @@ from . import dimensionless_unscaled
 from .core import UnitsError, Unit
 
 
-__all__ = ['parallax', 'spectral', 'spectral_density', 'doppler_radio',
+__all__ = ['parallax', 'sp', 'sd', 'doppler_radio',
            'doppler_optical', 'doppler_relativistic', 'mass_energy',
            'brightness_temperature', 'thermodynamic_temperature',
            'beam_angular_area', 'dimensionless_angles', 'logarithmic',
@@ -103,7 +103,7 @@ def parallax():
     ], "parallax")
 
 
-def spectral():
+def sp():
     """
     Returns a list of equivalence pairs that handle spectral
     wavelength, wave number, frequency, and energy equivalences.
@@ -138,7 +138,7 @@ def spectral():
     ], "spectral")
 
 
-def spectral_density(wav, factor=None):
+def sd(wav, factor=None):
     """
     Returns a list of equivalence pairs that handle spectral density
     with regard to wavelength and frequency.
@@ -201,49 +201,49 @@ def spectral_density(wav, factor=None):
     phot_SL_nu = astrophys.photon / (si.s * si.Hz * si.sr)
 
     def converter(x):
-        return x * (wav.to_value(si.AA, spectral()) ** 2 / c_Aps)
+        return x * (wav.to_value(si.AA, sp()) ** 2 / c_Aps)
 
     def iconverter(x):
-        return x / (wav.to_value(si.AA, spectral()) ** 2 / c_Aps)
+        return x / (wav.to_value(si.AA, sp()) ** 2 / c_Aps)
 
     def converter_f_nu_to_nu_f_nu(x):
-        return x * wav.to_value(si.Hz, spectral())
+        return x * wav.to_value(si.Hz, sp())
 
     def iconverter_f_nu_to_nu_f_nu(x):
-        return x / wav.to_value(si.Hz, spectral())
+        return x / wav.to_value(si.Hz, sp())
 
     def converter_f_la_to_la_f_la(x):
-        return x * wav.to_value(si.AA, spectral())
+        return x * wav.to_value(si.AA, sp())
 
     def iconverter_f_la_to_la_f_la(x):
-        return x / wav.to_value(si.AA, spectral())
+        return x / wav.to_value(si.AA, sp())
 
     def converter_phot_f_la_to_f_la(x):
-        return hc * x / wav.to_value(si.AA, spectral())
+        return hc * x / wav.to_value(si.AA, sp())
 
     def iconverter_phot_f_la_to_f_la(x):
-        return x * wav.to_value(si.AA, spectral()) / hc
+        return x * wav.to_value(si.AA, sp()) / hc
 
     def converter_phot_f_la_to_f_nu(x):
-        return h_cgs * x * wav.to_value(si.AA, spectral())
+        return h_cgs * x * wav.to_value(si.AA, sp())
 
     def iconverter_phot_f_la_to_f_nu(x):
-        return x / (wav.to_value(si.AA, spectral()) * h_cgs)
+        return x / (wav.to_value(si.AA, sp()) * h_cgs)
 
     def converter_phot_f_la_phot_f_nu(x):
-        return x * wav.to_value(si.AA, spectral()) ** 2 / c_Aps
+        return x * wav.to_value(si.AA, sp()) ** 2 / c_Aps
 
     def iconverter_phot_f_la_phot_f_nu(x):
-        return c_Aps * x / wav.to_value(si.AA, spectral()) ** 2
+        return c_Aps * x / wav.to_value(si.AA, sp()) ** 2
 
     converter_phot_f_nu_to_f_nu = converter_phot_f_la_to_f_la
     iconverter_phot_f_nu_to_f_nu = iconverter_phot_f_la_to_f_la
 
     def converter_phot_f_nu_to_f_la(x):
-        return x * hc * c_Aps / wav.to_value(si.AA, spectral()) ** 3
+        return x * hc * c_Aps / wav.to_value(si.AA, sp()) ** 3
 
     def iconverter_phot_f_nu_to_f_la(x):
-        return x * wav.to_value(si.AA, spectral()) ** 3 / (hc * c_Aps)
+        return x * wav.to_value(si.AA, sp()) ** 3 / (hc * c_Aps)
 
     # for luminosity density
     converter_L_nu_to_nu_L_nu = converter_f_nu_to_nu_f_nu
@@ -338,28 +338,28 @@ def doppler_radio(rest):
     ckms = _si.c.to_value('km/s')
 
     def to_vel_freq(x):
-        restfreq = rest.to_value(si.Hz, equivalencies=spectral())
+        restfreq = rest.to_value(si.Hz, equivalencies=sp())
         return (restfreq-x) / (restfreq) * ckms
 
     def from_vel_freq(x):
-        restfreq = rest.to_value(si.Hz, equivalencies=spectral())
+        restfreq = rest.to_value(si.Hz, equivalencies=sp())
         voverc = x/ckms
         return restfreq * (1-voverc)
 
     def to_vel_wav(x):
-        restwav = rest.to_value(si.AA, spectral())
+        restwav = rest.to_value(si.AA, sp())
         return (x-restwav) / (x) * ckms
 
     def from_vel_wav(x):
-        restwav = rest.to_value(si.AA, spectral())
+        restwav = rest.to_value(si.AA, sp())
         return restwav * ckms / (ckms-x)
 
     def to_vel_en(x):
-        resten = rest.to_value(si.eV, equivalencies=spectral())
+        resten = rest.to_value(si.eV, equivalencies=sp())
         return (resten-x) / (resten) * ckms
 
     def from_vel_en(x):
-        resten = rest.to_value(si.eV, equivalencies=spectral())
+        resten = rest.to_value(si.eV, equivalencies=sp())
         voverc = x/ckms
         return resten * (1-voverc)
 
@@ -403,29 +403,29 @@ def doppler_optical(rest):
     ckms = _si.c.to_value('km/s')
 
     def to_vel_freq(x):
-        restfreq = rest.to_value(si.Hz, equivalencies=spectral())
+        restfreq = rest.to_value(si.Hz, equivalencies=sp())
         return ckms * (restfreq-x) / x
 
     def from_vel_freq(x):
-        restfreq = rest.to_value(si.Hz, equivalencies=spectral())
+        restfreq = rest.to_value(si.Hz, equivalencies=sp())
         voverc = x/ckms
         return restfreq / (1+voverc)
 
     def to_vel_wav(x):
-        restwav = rest.to_value(si.AA, spectral())
+        restwav = rest.to_value(si.AA, sp())
         return ckms * (x/restwav-1)
 
     def from_vel_wav(x):
-        restwav = rest.to_value(si.AA, spectral())
+        restwav = rest.to_value(si.AA, sp())
         voverc = x/ckms
         return restwav * (1+voverc)
 
     def to_vel_en(x):
-        resten = rest.to_value(si.eV, equivalencies=spectral())
+        resten = rest.to_value(si.eV, equivalencies=sp())
         return ckms * (resten-x) / x
 
     def from_vel_en(x):
-        resten = rest.to_value(si.eV, equivalencies=spectral())
+        resten = rest.to_value(si.eV, equivalencies=sp())
         voverc = x/ckms
         return resten / (1+voverc)
 
@@ -476,29 +476,29 @@ def doppler_relativistic(rest):
     ckms = _si.c.to_value('km/s')
 
     def to_vel_freq(x):
-        restfreq = rest.to_value(si.Hz, equivalencies=spectral())
+        restfreq = rest.to_value(si.Hz, equivalencies=sp())
         return (restfreq**2-x**2) / (restfreq**2+x**2) * ckms
 
     def from_vel_freq(x):
-        restfreq = rest.to_value(si.Hz, equivalencies=spectral())
+        restfreq = rest.to_value(si.Hz, equivalencies=sp())
         voverc = x/ckms
         return restfreq * ((1-voverc) / (1+(voverc)))**0.5
 
     def to_vel_wav(x):
-        restwav = rest.to_value(si.AA, spectral())
+        restwav = rest.to_value(si.AA, sp())
         return (x**2-restwav**2) / (restwav**2+x**2) * ckms
 
     def from_vel_wav(x):
-        restwav = rest.to_value(si.AA, spectral())
+        restwav = rest.to_value(si.AA, sp())
         voverc = x/ckms
         return restwav * ((1+voverc) / (1-voverc))**0.5
 
     def to_vel_en(x):
-        resten = rest.to_value(si.eV, spectral())
+        resten = rest.to_value(si.eV, sp())
         return (resten**2-x**2) / (resten**2+x**2) * ckms
 
     def from_vel_en(x):
-        resten = rest.to_value(si.eV, spectral())
+        resten = rest.to_value(si.eV, sp())
         voverc = x/ckms
         return resten * ((1-voverc) / (1+(voverc)))**0.5
 
@@ -603,7 +603,7 @@ def brightness_temperature(frequency, beam_area=None):
                       AstropyDeprecationWarning)
         frequency, beam_area = beam_area, frequency
 
-    nu = frequency.to(si.GHz, spectral())
+    nu = frequency.to(si.GHz, sp())
 
     if beam_area is not None:
         beam = beam_area.to_value(si.sr)
@@ -691,7 +691,7 @@ def thermodynamic_temperature(frequency, T_cmb=None):
         <Quantity 0.37993172 MJy / sr>
 
     """
-    nu = frequency.to(si.GHz, spectral())
+    nu = frequency.to(si.GHz, sp())
 
     if T_cmb is None:
         from astropy.cosmology import default_cosmology
@@ -737,7 +737,7 @@ def temperature_energy():
 
 def assert_is_spectral_unit(value):
     try:
-        value.to(si.Hz, spectral())
+        value.to(si.Hz, sp())
     except (AttributeError, UnitsError) as ex:
         raise UnitsError("The 'rest' value must be a spectral equivalent "
                          "(frequency, wavelength, or energy).")
