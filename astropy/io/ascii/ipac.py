@@ -19,7 +19,6 @@ from . import core
 from . import fixedwidth
 from . import basic
 from astropy.utils.exceptions import AstropyUserWarning
-from astropy.table.pprint import get_auto_format_func
 
 
 class IpacFormatErrorDBMS(Exception):
@@ -252,7 +251,6 @@ class IpacHeader(fixedwidth.FixedWidthHeader):
 
         dtypelist = []
         unitlist = []
-        nullist = []
         for col in self.cols:
             col_dtype = col.info.dtype
             col_unit = col.info.unit
@@ -275,27 +273,16 @@ class IpacHeader(fixedwidth.FixedWidthHeader):
                 unitlist.append('')
             else:
                 unitlist.append(str(col.info.unit))
-            # This may be incompatible with mixin columns
-            null = col.fill_values[core.masked]
-            try:
-                auto_format_func = get_auto_format_func(col)
-                format_func = col.info._format_funcs.get(col_format, auto_format_func)
-                nullist.append((format_func(col_format, null)).strip())
-            except Exception:
-                # It is possible that null and the column values have different
-                # data types (e.g. number and null = 'null' (i.e. a string).
-                # This could cause all kinds of exceptions, so a catch all
-                # block is needed here
-                nullist.append(str(null).strip())
+        nullist = [getattr(col, 'fill_value', 'null') for col in self.cols]
 
         return [namelist, dtypelist, unitlist, nullist]
 
     def write(self, lines, widths):
         '''Write header.
 
-        The width of each column is determined in Ipac.write. Writing the header
+        The width of each column is determined in IpacData.write. Writing the header
         must be delayed until that time.
-        This function is called from there, once the width information is
+        This function is called from data, once the width information is
         available.'''
 
         for vals in self.str_vals():
