@@ -178,7 +178,7 @@ def _get_unit_format(config):
     """
     Get the unit format based on the configuration.
     """
-    if config.get('unit_format') is None:
+    if config['unit_format'] is None:
         format = _get_default_unit_format(config)
     else:
         format = config['unit_format']
@@ -1973,7 +1973,7 @@ class ParamRef(SimpleElement, _UtypeProperty, _UcdProperty):
 
     def get_ref(self):
         """
-        Lookup the :class:`Param` instance that this :class:``PARAMref``
+        Lookup the :class:`Param` instance that this class:``PARAMref``
         references.
         """
         for param in self._table._votable.iter_fields_and_params():
