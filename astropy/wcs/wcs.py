@@ -2830,7 +2830,29 @@ reduce these to 2 dimensions using the naxis kwarg.
         self._naxis = _naxis
 
     def printwcs(self):
-        print(repr(self))
+        """
+        Temporary function for internal use.
+        """
+        print('WCS Keywords\n')
+        if hasattr(self.wcs, 'cd'):
+            print('CD_11  CD_12: {!r} {!r}'.format(
+                self.wcs.cd[0, 0], self.wcs.cd[0, 1]))
+            print('CD_21  CD_22: {!r} {!r}'.format(
+                self.wcs.cd[1, 0], self.wcs.cd[1, 1]))
+        else:
+            print('PC_11  PC_12: {!r} {!r}'.format(
+                self.wcs.pc[0, 0], self.wcs.pc[0, 1]))
+            print('PC_21  PC_22: {!r} {!r}'.format(
+                self.wcs.pc[1, 0], self.wcs.pc[1, 1]))
+        print('CRVAL    : {!r} {!r}'.format(
+            self.wcs.crval[0], self.wcs.crval[1]))
+        print('CRPIX    : {!r} {!r}'.format(
+            self.wcs.crpix[0], self.wcs.crpix[1]))
+        if not self.wcs.has_cd():
+            print('CDELT    : {!r} {!r}'.format(
+                self.wcs.cdelt[0], self.wcs.cdelt[1]))
+        print('NAXIS    : {!r} {!r}'.format(
+            self._naxis1, self._naxis2))
 
     def __repr__(self):
         '''
