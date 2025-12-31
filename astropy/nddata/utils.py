@@ -15,7 +15,6 @@ from astropy.coordinates import SkyCoord
 from astropy.utils import lazyproperty
 from astropy.utils.decorators import AstropyDeprecationWarning
 from astropy.wcs.utils import skycoord_to_pixel, proj_plane_pixel_scales
-from astropy.wcs import Sip
 
 from .blocks import block_reduce as _block_reduce
 from .blocks import block_replicate as _block_replicate
@@ -625,10 +624,6 @@ class Cutout2D:
             self.wcs = deepcopy(wcs)
             self.wcs.wcs.crpix -= self._origin_original_true
             self.wcs.array_shape = self.data.shape
-            if wcs.sip is not None:
-                self.wcs.sip = Sip(wcs.sip.a, wcs.sip.b,
-                                   wcs.sip.ap, wcs.sip.bp,
-                                   wcs.sip.crpix - self._origin_original_true)
         else:
             self.wcs = None
 
