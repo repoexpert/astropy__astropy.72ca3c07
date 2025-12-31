@@ -294,7 +294,7 @@ class SkyCoord(ShapedLikeNDArray):
 
             if not coords.has_data:
                 raise ValueError('Cannot initialize from a coordinate frame '
-                                 'instance without coordinate data')
+                                 'without coordinate data')
 
             if copy:
                 self._sky_coord_frame = coords.copy()
@@ -328,9 +328,6 @@ class SkyCoord(ShapedLikeNDArray):
             # Finally make the internal coordinate object.
             frame_kwargs.update(components)
             self._sky_coord_frame = frame_cls(copy=copy, **frame_kwargs)
-
-            if not self._sky_coord_frame.has_data:
-                raise ValueError('Cannot create a SkyCoord without data')
 
     @property
     def frame(self):
