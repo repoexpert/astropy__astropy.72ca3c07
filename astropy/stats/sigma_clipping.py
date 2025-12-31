@@ -186,7 +186,7 @@ class SigmaClip:
         >>> from astropy.stats import SigmaClip
         >>> from numpy.random import randn
         >>> randvar = randn(10000)
-        >>> sigclip = SigmaClip(sigma=2, maxiters=5)
+        >>> sigclip = SigmaClip(sigma=2, maxiters=1)
         >>> filtered_data = sigclip(randvar)
 
     This example clips all points that are more than 3 sigma relative to
@@ -214,7 +214,7 @@ class SigmaClip:
     """
 
     def __init__(self, sigma=3., sigma_lower=None, sigma_upper=None,
-                 maxiters=5, cenfunc='median', stdfunc='std', grow=False):
+                 maxiters=1, cenfunc='median', stdfunc='std', grow=False):
 
         self.sigma = sigma
         self.sigma_lower = sigma_lower or sigma
@@ -519,7 +519,7 @@ class SigmaClip:
                                             copy=copy)
 
 
-def sigma_clip(data, sigma=3, sigma_lower=None, sigma_upper=None, maxiters=5,
+def sigma_clip(data, sigma=3, sigma_lower=None, sigma_upper=None, maxiters=1,
                cenfunc='median', stdfunc='std', axis=None, masked=True,
                return_bounds=False, copy=True, grow=False):
     """
@@ -673,7 +673,7 @@ def sigma_clip(data, sigma=3, sigma_lower=None, sigma_upper=None, maxiters=5,
         >>> from astropy.stats import sigma_clip
         >>> from numpy.random import randn
         >>> randvar = randn(10000)
-        >>> filtered_data = sigma_clip(randvar, sigma=2, maxiters=5)
+        >>> filtered_data = sigma_clip(randvar, sigma=2, maxiters=1)
 
     This example clips all points that are more than 3 sigma relative to
     the sample *mean*, clips until convergence, returns an unmasked
@@ -707,7 +707,7 @@ def sigma_clip(data, sigma=3, sigma_lower=None, sigma_upper=None, maxiters=5,
 
 
 def sigma_clipped_stats(data, mask=None, mask_value=None, sigma=3.0,
-                        sigma_lower=None, sigma_upper=None, maxiters=5,
+                        sigma_lower=None, sigma_upper=None, maxiters=None,
                         cenfunc='median', stdfunc='std', std_ddof=0,
                         axis=None, grow=False):
     """
