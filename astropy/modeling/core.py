@@ -3482,7 +3482,8 @@ class CompoundModel(Model):
                     branch = getattr(branch, node)
                 setattr(branch, tree[-1], model)
                 model = CompoundModel(branch.op, branch.left, branch.right,
-                                      name=branch.name)
+                                      name=branch.name,
+                                      inverse=branch._user_inverse)
                 tree = tree[:-1]
             return model
 
