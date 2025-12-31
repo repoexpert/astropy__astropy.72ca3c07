@@ -11,7 +11,7 @@ import numpy as np
 
 from astropy.utils.decorators import wraps
 from .core import (Unit, UnitBase, UnitsError, add_enabled_equivalencies,
-                   dimensionless_unscaled)
+                   dimensionless_unscaled, get_current_unit_registry)
 from .physical import _unit_physical_mapping
 
 
@@ -36,7 +36,9 @@ def _get_allowed_units(targets):
                 raise ValueError(f"Invalid unit or physical type '{target}'.")
 
             # get unit directly from physical type id
-            target_unit = Unit._from_physical_type_id(physical_type_id)
+            ureg = get_current_unit_registry()
+            target_units = ureg._by_physical_type[physical_type_id]
+            target_unit = next(iter(target_units)) # get first valid unit from set
 
         allowed_units.append(target_unit)
 
