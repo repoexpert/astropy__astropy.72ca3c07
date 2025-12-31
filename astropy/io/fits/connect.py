@@ -401,7 +401,7 @@ def _encode_mixins(tbl):
     return encode_tbl
 
 
-def write_table_fits(input, output, overwrite=False, append=False):
+def write_table_fits(input, output, overwrite=False):
     """
     Write a Table object to a FITS file
 
@@ -413,8 +413,6 @@ def write_table_fits(input, output, overwrite=False, append=False):
         The filename to write the table to.
     overwrite : bool
         Whether to overwrite any existing file without warning.
-    append : bool
-        Whether to append the table to an existing file
     """
 
     # Encode any mixin columns into standard Columns.
@@ -422,18 +420,33 @@ def write_table_fits(input, output, overwrite=False, append=False):
 
     table_hdu = table_to_hdu(input, character_as_bytes=True)
 
+    # Set units for output HDU
+    for col in table_hdu.columns:
+        if input[col.name].unit is not None:
+            col.unit = input[col.name].unit.to_string(format='fits')
+
+    for key, value in input.meta.items():
+        if is_column_keyword(key) or key in REMOVE_KEYWORDS:
+            pass
+        # Do not write comments to header, as they will be serialized
+        # in a different way.
+        elif key == 'comments':
+            pass
+        else:
+            try:
+                table_hdu.header[key] = value
+            except ValueError:
+                warnings.warn(f"Attribute `{key}` of type {type(value)} cannot be written to FITS headers - skipping",
+                              AstropyUserWarning)
+
     # Check if output file already exists
     if isinstance(output, str) and os.path.exists(output):
         if overwrite:
             os.remove(output)
-        elif not append:
+        else:
             raise OSError(f"File exists: {output}")
 
-    if append:
-        # verify=False stops it reading and checking the existing file.
-        fits_append(output, table_hdu.data, table_hdu.header, verify=False)
-    else:
-        table_hdu.writeto(output)
+    table_hdu.writeto(output)
 
 
 io_registry.register_reader('fits', Table, read_table_fits)
