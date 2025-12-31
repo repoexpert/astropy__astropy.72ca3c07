@@ -231,16 +231,15 @@ class Quantity(np.ndarray):
 
     dtype : ~numpy.dtype, optional
         The dtype of the resulting Numpy array or scalar that will
-        hold the value.  If not provided, it is determined from the input,
-        except that any integer and (non-Quantity) object inputs are converted
-        to float by default.
+        hold the value.  If not provided, is is determined
+        automatically from the input value.
 
     copy : bool, optional
-        If `True` (default), then the value is copied.  Otherwise, a copy will
-        only be made if ``__array__`` returns a copy, if value is a nested
-        sequence, or if a copy is needed to satisfy an explicitly given
-        ``dtype``.  (The `False` option is intended mostly for internal use,
-        to speed up initialization where a copy is known to have been made.
+        If `True` (default), then the value is copied.  Otherwise, a copy
+        will only be made if `__array__` returns a copy, if obj is a
+        nested sequence, or if a copy is needed to satisfy `dtype`.
+        (The `False` option is intended mostly for internal use, to speed
+        up initialization where it is known a copy has been made already.
         Use with care.)
 
     order : {'C', 'F', 'A'}, optional
@@ -286,29 +285,21 @@ class Quantity(np.ndarray):
 
     __array_priority__ = 10000
 
-    def __new__(cls, value, unit=None, dtype=None, copy=True, order=None,
-                subok=False, ndmin=0):
+    def __new__(cls, value, unit=None, dtype=None, copy=True):
 
         if unit is not None:
             # convert unit first, to avoid multiple string->unit conversions
             unit = Unit(unit)
 
-        # optimize speed for Quantity with no dtype given, copy=False
         if isinstance(value, Quantity):
             if unit is not None and unit is not value.unit:
                 value = value.to(unit)
-                # the above already makes a copy (with float dtype)
-                copy = False
+                copy = False  # copy already made
 
-            if type(value) is not cls and not (subok and
-                                               isinstance(value, cls)):
-                value = value.view(cls)
-
-            if dtype is None and value.dtype.kind in 'iu':
-                dtype = float
-
-            return np.array(value, dtype=dtype, copy=copy, order=order,
-                            subok=True, ndmin=ndmin)
+            if copy or dtype is not None:
+                return np.array(value, dtype=dtype, copy=copy, subok=True)
+            else:
+                return value
 
         # Maybe str, or list/tuple of Quantity? If so, this may set value_unit.
         # To ensure array remains fast, we short-circuit it.
@@ -341,12 +332,12 @@ class Quantity(np.ndarray):
                     if unit is None:
                         unit = value_unit  # signal no conversion needed below.
 
-            elif (isiterable(value) and len(value) > 0 and
+            elif (isiterable(value) and
                   all(isinstance(v, Quantity) for v in value)):
                 # Convert all quantities to the same unit.
                 if unit is None:
                     unit = value[0].unit
-                value = [q.to_value(unit) for q in value]
+                value = [q.to(unit).value for q in value]
                 value_unit = unit  # signal below that conversion has been done
 
         if value_unit is None:
@@ -372,8 +363,7 @@ class Quantity(np.ndarray):
                 elif unit is not value_unit:
                     copy = False  # copy will be made in conversion at end
 
-        value = np.array(value, dtype=dtype, copy=copy, order=order,
-                         subok=False, ndmin=ndmin)
+        value = np.array(value, dtype=dtype, copy=copy)
 
         # check that array contains numbers or long int objects
         if (value.dtype.kind in 'OSU' and
@@ -382,18 +372,8 @@ class Quantity(np.ndarray):
             raise TypeError("The value must be a valid Python or "
                             "Numpy numeric type.")
 
-        # by default, cast any integer, boolean, etc., to float
-        if dtype is None and value.dtype.kind in 'iuO':
-            value = value.astype(float)
-
-        # if we allow subclasses, allow a class from the unit.
-        if subok:
-            qcls = getattr(unit, '_quantity_class', cls)
-            if issubclass(qcls, cls):
-                cls = qcls
-
         value = value.view(cls)
-        value._set_unit(value_unit)
+        value._unit = unit
         if unit is value_unit:
             return value
         else:
