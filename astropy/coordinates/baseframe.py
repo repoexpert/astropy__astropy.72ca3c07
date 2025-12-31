@@ -725,12 +725,12 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
         else:
             return self._representation
 
-    def set_representation_cls(self, base=None, s='base'):
+    def set_representation_cls(self, base, s='base'):
         """Set representation and/or differential class for this frame's data.
 
         Parameters
         ----------
-        base : str, `~astropy.coordinates.BaseRepresentation` subclass, optional
+        base : str or `~astropy.coordinates.BaseRepresentation` subclass
             The name or subclass to use to represent the coordinate data.
         s : `~astropy.coordinates.BaseDifferential` subclass, optional
             The differential subclass to use to represent any velocities,
@@ -738,8 +738,6 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
             which is the default, it will be inferred from the representation.
             If `None`, the representation will drop any differentials.
         """
-        if base is None:
-            base = self._representation['base']
         self._representation = _get_repr_classes(base=base, s=s)
 
     representation_type = property(
