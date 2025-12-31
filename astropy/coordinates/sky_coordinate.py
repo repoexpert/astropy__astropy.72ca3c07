@@ -795,26 +795,17 @@ class SkyCoord(ShapedLikeNDArray):
             if self._is_name(attr):
                 raise AttributeError(f"'{attr}' is immutable")
 
-            if not attr.startswith('_') and hasattr(self._sky_coord_frame, attr):
+            if (attr in frame_transform_graph.frame_attributes or
+                (not attr.startswith('_') and
+                 hasattr(self._sky_coord_frame, attr))):
                 setattr(self._sky_coord_frame, attr, val)
-                return
 
             frame_cls = frame_transform_graph.lookup_name(attr)
             if frame_cls is not None and self.frame.is_transformable_to(frame_cls):
                 raise AttributeError(f"'{attr}' is immutable")
 
-        if attr in frame_transform_graph.frame_attributes:
-            # All possible frame attributes can be set, but only via a private
-            # variable.  See __getattr__ above.
-            super().__setattr__('_' + attr, val)
-            # Validate it
-            frame_transform_graph.frame_attributes[attr].__get__(self)
-            # And add to set of extra attributes
-            self._extra_frameattr_names |= {attr}
-
-        else:
-            # Otherwise, do the standard Python attribute setting
-            super().__setattr__(attr, val)
+        # Otherwise, do the standard Python attribute setting
+        super().__setattr__(attr, val)
 
     def __delattr__(self, attr):
         # mirror __setattr__ above
