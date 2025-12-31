@@ -151,17 +151,12 @@ class CommentedHeader(Basic):
         Read input data (file-like object, filename, list of strings, or
         single string) into a Table and return the result.
         """
-        out = super().read(table)
+        out = super(CommentedHeader, self).read(table)
 
-        # Strip off the comment line set as the header line for
-        # commented_header format (first by default).
+        # Strip off first comment since this is the header line for
+        # commented_header format.
         if 'comments' in out.meta:
-            idx = self.header.start_line
-            if idx < 0:
-                idx = len(out.meta['comments']) + idx
-            out.meta['comments'] = out.meta['comments'][:idx] + out.meta['comments'][idx + 1:]
-            if not out.meta['comments']:
-                del out.meta['comments']
+            out.meta['comments'] = out.meta['comments'][1:]
 
         return out
 

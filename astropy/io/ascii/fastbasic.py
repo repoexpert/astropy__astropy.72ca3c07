@@ -257,23 +257,21 @@ class FastCommentedHeader(FastBasic):
         if 'data_start' not in kwargs:
             self.data_start = 0
 
-    def make_table(self, data, comments):
+    def read(self, table):
         """
-        Actually make the output table give the data and comments.  This is
-        slightly different from the base FastBasic method in the way comments
-        are handled.
+        Read input data (file-like object, filename, list of strings, or
+        single string) into a Table and return the result.
         """
-        meta = OrderedDict()
-        if comments:
-            idx = self.header_start
-            if idx < 0:
-                idx = len(comments) + idx
-            meta['comments'] = comments[:idx] + comments[idx+1:]  # noqa
-            if not meta['comments']:
-                del meta['comments']
+        out = super(FastCommentedHeader, self).read(table)
 
-        names = core._deduplicate_names(self.engine.get_names())
-        return Table(data, names=names, meta=meta)
+        # Strip off first comment since this is the header line for
+        # commented_header format.
+        if 'comments' in out.meta:
+            out.meta['comments'] = out.meta['comments'][1:]
+            if not out.meta['comments']:
+                del out.meta['comments']
+
+        return out
 
     def _read_header(self):
         tmp = self.engine.source
