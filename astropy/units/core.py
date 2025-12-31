@@ -2131,8 +2131,7 @@ class CompositeUnit(UnitBase):
                         break
 
             if unit in new_parts:
-                a, b = resolve_fractions(new_parts[unit], power)
-                new_parts[unit] = a + b
+                new_parts[unit] += power
             else:
                 new_parts[unit] = power
             return scale
