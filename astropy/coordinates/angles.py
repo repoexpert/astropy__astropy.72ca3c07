@@ -195,7 +195,7 @@ class Angle(u.SpecificTypeQuantity):
                                 *util.degrees_to_dms(np.abs(self.degree)))
 
     def to_string(self, unit=None, decimal=False, sep='fromunit',
-                  precision=None, alwayssign=False, pad=False,
+                  precision=5, alwayssign=False, pad=False,
                   fields=3, format=None):
         """ A string representation of the angle.
 
@@ -223,9 +223,7 @@ class Angle(u.SpecificTypeQuantity):
             The level of decimal precision.  If ``decimal`` is `True`,
             this is the raw precision, otherwise it gives the
             precision of the last place of the sexagesimal
-            representation (seconds).  If `None`, or not provided, the
-            number of decimal places is determined by the value, and
-            will be between 0-8 decimal places as required.
+            representation (seconds).
 
         alwayssign : bool, optional
             If `True`, include the sign no matter what.  If `False`,
@@ -291,10 +289,7 @@ class Angle(u.SpecificTypeQuantity):
         if unit is u.degree:
             if decimal:
                 values = self.degree
-                if precision is not None:
-                    func = ("{0:0." + str(precision) + "f}").format
-                else:
-                    func = '{:g}'.format
+                func = ("{0:0." + str(precision) + "f}").format
             else:
                 if sep == 'fromunit':
                     sep = 'dms'
@@ -306,10 +301,7 @@ class Angle(u.SpecificTypeQuantity):
         elif unit is u.hourangle:
             if decimal:
                 values = self.hour
-                if precision is not None:
-                    func = ("{0:0." + str(precision) + "f}").format
-                else:
-                    func = '{:g}'.format
+                func = ("{0:0." + str(precision) + "f}").format
             else:
                 if sep == 'fromunit':
                     sep = 'hms'
@@ -320,26 +312,18 @@ class Angle(u.SpecificTypeQuantity):
 
         elif unit.is_equivalent(u.radian):
             if decimal:
-                values = self.to_value(unit)
-                if precision is not None:
-                    func = ("{0:1." + str(precision) + "f}").format
-                else:
-                    func = "{:g}".format
+                values = self.to(unit).value
+                func = ("{0:0." + str(precision) + "f}").format
             elif sep == 'fromunit':
-                values = self.to_value(unit)
+                values = self.to(unit).value
                 unit_string = unit.to_string(format=format)
                 if format == 'latex':
                     unit_string = unit_string[1:-1]
 
-                if precision is not None:
-                    def plain_unit_format(val):
-                        return ("{0:0." + str(precision) + "f}{1}").format(
-                            val, unit_string)
-                    func = plain_unit_format
-                else:
-                    def plain_unit_format(val):
-                        return f"{val:g}{unit_string}"
-                    func = plain_unit_format
+                def plain_unit_format(val):
+                    return ("{0:0." + str(precision) + "f}{1}").format(
+                        val, unit_string)
+                func = plain_unit_format
             else:
                 raise ValueError(
                     f"'{unit.name}' can not be represented in sexagesimal notation")
