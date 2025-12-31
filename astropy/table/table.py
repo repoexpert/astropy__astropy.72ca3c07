@@ -1484,40 +1484,32 @@ class Table:
         for colname in self.columns:
             yield self[colname]
 
-    def _base_repr_(self, html=False, descr_vals=None, max_width=None,
-                    tableid=None, show_dtype=True, max_lines=None,
-                    tableclass=None):
-        if descr_vals is None:
-            descr_vals = [self.__class__.__name__]
-            if self.masked:
-                descr_vals.append('masked=True')
-            descr_vals.append(f'length={len(self)}')
+    def _base_repr_(self, html=False):
+        descr_vals = [self.__class__.__name__]
+        if self.masked:
+            descr_vals.append('masked=True')
+        descr_vals.append('length={0}'.format(len(self)))
 
-        descr = ' '.join(descr_vals)
+        descr = '<' + ' '.join(descr_vals) + '>\n'
+
         if html:
-            from astropy.utils.xml.writer import xml_escape
-            descr = f'<i>{xml_escape(descr)}</i>\n'
-        else:
-            descr = f'<{descr}>\n'
+            from ..utils.xml.writer import xml_escape
+            descr = xml_escape(descr)
 
-        if tableid is None:
-            tableid = f'table{id(self)}'
-
-        data_lines, outs = self.formatter._pformat_table(
-            self, tableid=tableid, html=html, max_width=max_width,
-            show_name=True, show_unit=None, show_dtype=show_dtype,
-            max_lines=max_lines, tableclass=tableclass)
+        tableid = 'table{id}'.format(id=id(self))
+        data_lines, outs = self.formatter._pformat_table(self,
+            tableid=tableid, html=html, max_width=(-1 if html else None),
+            show_name=True, show_unit=None, show_dtype=True)
 
         out = descr + '\n'.join(data_lines)
 
         return out
 
     def _repr_html_(self):
-        return self._base_repr_(html=True, max_width=-1,
-                                tableclass=conf.default_notebook_table_class)
+        return self._base_repr_(html=True)
 
     def __repr__(self):
-        return self._base_repr_(html=False, max_width=None)
+        return self._base_repr_(html=False)
 
     def __str__(self):
         return '\n'.join(self.pformat())
