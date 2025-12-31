@@ -1761,15 +1761,8 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
             raise ValueError('The other object does not have a distance; '
                              'cannot compute 3d separation.')
 
-        # drop the differentials to ensure they don't do anything odd in the
-        # subtraction
-        self_car = self.data.without_differentials().represent_as(r.CartesianRepresentation)
-        other_car = other_in_self_system.data.without_differentials().represent_as(r.CartesianRepresentation)
-        dist = (self_car - other_car).norm()
-        if dist.unit == u.one:
-            return dist
-        else:
-            return Distance(dist)
+        return Distance((self.cartesian -
+                         other_in_self_system.cartesian).norm())
 
     @property
     def cartesian(self):
