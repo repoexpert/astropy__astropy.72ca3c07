@@ -1860,17 +1860,13 @@ class Table:
             return self.Row(self, item)
         elif (isinstance(item, np.ndarray) and item.shape == () and item.dtype.kind == 'i'):
             return self.Row(self, item.item())
-        elif self._is_list_or_tuple_of_str(item):
+        elif isinstance(item, (tuple, list)) and all(isinstance(x, str) for x in item):
             out = self.__class__([self[x] for x in item],
                                  copy_indices=self._copy_indices)
             out._groups = groups.TableGroups(out, indices=self.groups._indices,
                                              keys=self.groups._keys)
             out.meta = self.meta.copy()  # Shallow copy for meta
             return out
-        elif ((isinstance(item, np.ndarray) and item.size == 0)
-              or (isinstance(item, (tuple, list)) and not item)):
-            # If item is an empty array/list/tuple then return the table with no rows
-            return self._new_from_slice([])
         elif (isinstance(item, slice)
               or isinstance(item, np.ndarray)
               or isinstance(item, list)
