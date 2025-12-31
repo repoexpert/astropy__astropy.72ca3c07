@@ -285,10 +285,7 @@ class Card(_Verify):
         elif self._valuestring is not None or self._image:
             value = self._value = self._parse_value()
         else:
-            if self._keyword == '':
-                self._value = value = ''
-            else:
-                self._value = value = UNDEFINED
+            self._value = value = ''
 
         if conf.strip_header_whitespace and isinstance(value, str):
             value = value.rstrip()
@@ -303,7 +300,7 @@ class Card(_Verify):
                 'delete this card from the header or replace it.')
 
         if value is None:
-            value = UNDEFINED
+            value = ''
 
         try:
             oldvalue = self.value
@@ -313,7 +310,7 @@ class Card(_Verify):
             oldvalue = self._value
 
         if oldvalue is None:
-            oldvalue = UNDEFINED
+            oldvalue = ''
 
         if not isinstance(value,
                           (str, int, float, complex, bool, Undefined,
