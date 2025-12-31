@@ -2768,8 +2768,7 @@ reduce these to 2 dimensions using the naxis kwarg.
         """
         return str(self.to_header(relax))
 
-    def footprint_to_file(self, filename='footprint.reg', color='green',
-                          width=2, coordsys=None):
+    def footprint_to_file(self, filename=None, color='green', width=2):
         """
         Writes out a `ds9`_ style regions file. It can be loaded
         directly by `ds9`_.
@@ -2784,35 +2783,21 @@ reduce these to 2 dimensions using the naxis kwarg.
 
         width : int, optional
             Width of the region line.
-
-        coordsys : str, optional
-            Coordinate system. If not specified (default), the ``radesys``
-            value is used. For all possible values, see
-            http://ds9.si.edu/doc/ref/region.html#RegionFileFormat
-
         """
-        comments = ('# Region file format: DS9 version 4.0 \n'
-                    '# global color=green font="helvetica 12 bold '
-                    'select=1 highlite=1 edit=1 move=1 delete=1 '
-                    'include=1 fixed=0 source\n')
+        if not filename:
+            filename = 'footprint.reg'
+        comments = '# Region file format: DS9 version 4.0 \n'
+        comments += ('# global color=green font="helvetica 12 bold ' +
+                     'select=1 highlite=1 edit=1 move=1 delete=1 ' +
+                     'include=1 fixed=0 source\n')
 
-        coordsys = coordsys or self.wcs.radesys
-
-        if coordsys not in ('PHYSICAL', 'IMAGE', 'FK4', 'B1950', 'FK5',
-                            'J2000', 'GALACTIC', 'ECLIPTIC', 'ICRS', 'LINEAR',
-                            'AMPLIFIER', 'DETECTOR'):
-            raise ValueError("Coordinate system '{}' is not supported. A valid"
-                             " one can be given with the 'coordsys' argument."
-                             .format(coordsys))
-
-        with open(filename, mode='w') as f:
-            f.write(comments)
-            f.write(f'{coordsys}\n')
-            f.write('polygon(')
-            ftpr = self.calc_footprint()
-            if ftpr is not None:
-                ftpr.tofile(f, sep=',')
-                f.write(f') # color={color}, width={width:d} \n')
+        f = open(filename, 'a')
+        f.write(comments)
+        f.write('linear\n')
+        f.write('polygon(')
+        self.calc_footprint().tofile(f, sep=',')
+        f.write(') # color={0}, width={1:d} \n'.format(color, width))
+        f.close()
 
     def _get_naxis(self, header=None):
         _naxis = []
