@@ -138,9 +138,7 @@ class FastBasic(metaclass=core.MetaBaseReader):
         meta = OrderedDict()
         if comments:
             meta['comments'] = comments
-
-        names = core._deduplicate_names(self.engine.get_names())
-        return Table(data, names=names, meta=meta)
+        return Table(data, names=list(self.engine.get_names()), meta=meta)
 
     def check_header(self):
         names = self.engine.get_header_names() or self.engine.get_names()
@@ -272,8 +270,7 @@ class FastCommentedHeader(FastBasic):
             if not meta['comments']:
                 del meta['comments']
 
-        names = core._deduplicate_names(self.engine.get_names())
-        return Table(data, names=names, meta=meta)
+        return Table(data, names=list(self.engine.get_names()), meta=meta)
 
     def _read_header(self):
         tmp = self.engine.source
@@ -350,7 +347,7 @@ class FastRdb(FastBasic):
         # which have to be applied to the unique name set after deduplicate.
         self.engine.read_header(deduplicate=True, filter_names=False)
         col_names = self.engine.get_names()
-        self.engine.read_header(deduplicate=False)
+        self.engine.read_header()
         if len(col_names) != len(types):
             raise core.InconsistentTableError('RDB header mismatch between number of '
                                               'column names and column types')

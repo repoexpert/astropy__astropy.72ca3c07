@@ -1138,7 +1138,7 @@ def _apply_include_exclude_names(table, names, include_names, exclude_names):
     Parameters
     ----------
     table : `~astropy.table.Table`, `~astropy.io.ascii.BaseHeader`
-        Input table or BaseHeader subclass instance
+        Input table
     names : list
         List of names to override those in table (set to None to use existing names)
     include_names : list
@@ -1147,7 +1147,7 @@ def _apply_include_exclude_names(table, names, include_names, exclude_names):
         List of names to exclude from output (applied after ``include_names``)
 
     """
-    def rename_columns(table, names):
+    if names is not None:
         # Rename table column names to those passed by user
         # Temporarily rename with names that are not in `names` or `table.colnames`.
         # This ensures that rename succeeds regardless of existing names.
@@ -1158,21 +1158,14 @@ def _apply_include_exclude_names(table, names, include_names, exclude_names):
         for ii, name in enumerate(names):
             table.rename_column(xxxs + str(ii), name)
 
-    if names is not None:
-        rename_columns(table, names)
-    else:
-        colnames_uniq = _deduplicate_names(table.colnames)
-        if colnames_uniq != list(table.colnames):
-            rename_columns(table, colnames_uniq)
-
-    names_set = set(table.colnames)
+    names = set(table.colnames)
 
     if include_names is not None:
-        names_set.intersection_update(include_names)
+        names.intersection_update(include_names)
     if exclude_names is not None:
-        names_set.difference_update(exclude_names)
-    if names_set != set(table.colnames):
-        remove_names = set(table.colnames) - names_set
+        names.difference_update(exclude_names)
+    if names != set(table.colnames):
+        remove_names = set(table.colnames) - set(names)
         table.remove_columns(remove_names)
 
 
