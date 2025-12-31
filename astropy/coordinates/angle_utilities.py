@@ -108,11 +108,8 @@ class _AngleParser:
         # NOTE THE ORDERING OF THESE RULES IS IMPORTANT!!
         # Regular expression rules for simple tokens
         def t_UFLOAT(t):
-            r'((\d+\.\d*)|(\.\d+))([eE][+-−]?\d+)?'
-            # The above includes Unicode "MINUS SIGN" \u2212.  It is
-            # important to include the hyphen last, or the regex will
-            # treat this as a range.
-            t.value = float(t.value.replace('−', '-'))
+            r'((\d+\.\d*)|(\.\d+))([eE][+-]?\d+)?'
+            t.value = float(t.value)
             return t
 
         def t_UINT(t):
@@ -121,14 +118,8 @@ class _AngleParser:
             return t
 
         def t_SIGN(t):
-            r'[+−-]'
-            # The above include Unicode "MINUS SIGN" \u2212.  It is
-            # important to include the hyphen last, or the regex will
-            # treat this as a range.
-            if t.value == '+':
-                t.value = 1.0
-            else:
-                t.value = -1.0
+            r'[+-]'
+            t.value = float(t.value + '1')
             return t
 
         def t_EASTWEST(t):
