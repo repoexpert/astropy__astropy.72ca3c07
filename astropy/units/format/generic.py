@@ -16,7 +16,6 @@ Handles a "generic" string format for units
 
 import os
 import re
-import warnings
 import sys
 from fractions import Fraction
 import unicodedata
@@ -225,14 +224,10 @@ class Generic(Base):
 
         def p_division_product_of_units(p):
             '''
-            division_product_of_units : division_product_of_units division product_of_units
-                                      | product_of_units
+            division_product_of_units : product_of_units division unit_expression
             '''
             from astropy.units.core import Unit
-            if len(p) == 4:
-                p[0] = Unit(p[1] / p[3])
-            else:
-                p[0] = p[1]
+            p[0] = Unit(p[1] / p[3])
 
         def p_inverse_unit(p):
             '''
@@ -544,18 +539,6 @@ class Generic(Base):
             # Translate possible degrees.
             s = cls._regex_deg.sub(cls._convert_deg, s)
 
-        result = cls._do_parse(s, debug=debug)
-        # Check for excess solidi, but exclude fractional exponents (accepted)
-        n_slashes = s.count('/')
-        if n_slashes > 1 and (n_slashes - len(re.findall(r'\(\d+/\d+\)', s))) > 1:
-            warnings.warn(
-                "'{}' contains multiple slashes, which is "
-                "discouraged by the FITS standard".format(s),
-                core.UnitsWarning)
-        return result
-
-    @classmethod
-    def _do_parse(cls, s, debug=False):
         try:
             # This is a short circuit for the case where the string
             # is just a single unit name

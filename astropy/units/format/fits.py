@@ -70,7 +70,7 @@ class Fits(generic.Generic):
             'ct', 'photon', 'ph', 'pixel', 'pix', 'D', 'Sun', 'chan',
             'bin', 'voxel', 'adu', 'beam', 'erg', 'Angstrom', 'angstrom'
         ]
-        deprecated_units = []
+        deprecated_units = ['erg', 'Angstrom']
 
         for unit in simple_units + deprecated_units:
             names[unit] = getattr(u, unit)

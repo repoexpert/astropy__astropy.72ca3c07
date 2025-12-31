@@ -77,24 +77,15 @@ class VOUnit(generic.Generic):
         do_defines(binary_bases, si_prefixes + binary_prefixes, ['dB', 'dbyte'])
         do_defines(simple_units, [''])
 
-        return names, deprecated_names, []
+        return names, deprecated_names
 
-    @classmethod
-    def parse(cls, s, debug=False):
-        if s in ('unknown', 'UNKNOWN'):
-            return None
-        if s == '':
-            return core.dimensionless_unscaled
-        # Check for excess solidi, but exclude fractional exponents (allowed)
-        if (s.count('/') > 1 and
-                s.count('/') - len(re.findall(r'\(\d+/\d+\)', s)) > 1):
-            raise core.UnitsError(
-                "'{}' contains multiple slashes, which is "
+    def parse(self, s, debug=False):
+        result = self._do_parse(s, debug=debug)
+        if s.count('/') > 1:
+            from ..core import UnitsError
+            raise UnitsError(
+                "'{0}' contains multiple slashes, which is "
                 "disallowed by the VOUnit standard".format(s))
-        result = cls._do_parse(s, debug=debug)
-        if hasattr(result, 'function_unit'):
-            raise ValueError("Function units are not yet supported in "
-                             "VOUnit.")
         return result
 
     @classmethod
