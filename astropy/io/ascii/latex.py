@@ -129,17 +129,6 @@ class LatexHeader(core.BaseHeader):
         else:
             return None
 
-    def _get_units(self):
-        units = {}
-        col_units = [col.info.unit for col in self.cols]
-        for name, unit in zip(self.colnames, col_units):
-            if unit:
-                try:
-                    units[name] = unit.to_string(format='latex_inline')
-                except AttributeError:
-                    units[name] = unit
-        return units
-
     def write(self, lines):
         if 'col_align' not in self.latex:
             self.latex['col_align'] = len(self.cols) * 'c'
@@ -154,12 +143,10 @@ class LatexHeader(core.BaseHeader):
             lines.append(r'\caption{' + self.latex['caption'] + '}')
         lines.append(self.header_start + r'{' + self.latex['col_align'] + r'}')
         add_dictval_to_list(self.latex, 'header_start', lines)
-        lines.append(self.splitter.join(self.colnames))
-        units = self._get_units()
+        lines.append(self.splitter.join([x.name for x in self.cols]))
         if 'units' in self.latex:
-            units.update(self.latex['units'])
-        if units:
-            lines.append(self.splitter.join([units.get(name, ' ') for name in self.colnames]))
+            lines.append(self.splitter.join([self.latex['units'].get(x.name, ' ')
+                                             for x in self.cols]))
         add_dictval_to_list(self.latex, 'header_end', lines)
 
 
@@ -265,8 +252,7 @@ class Latex(core.BaseReader):
                                latexdict = {'units': {'mass': 'kg', 'speed': 'km/h'}})
 
             If the column has no entry in the ``units`` dictionary, it defaults
-            to the **unit** attribute of the column. If this attribute is not
-            specified (i.e. it is None), the unit will be written as ``' '``.
+            to ``' '``.
 
         Run the following code to see where each element of the
         dictionary is inserted in the LaTeX table::
@@ -392,13 +378,10 @@ class AASTexHeader(LatexHeader):
         add_dictval_to_list(self.latex, 'preamble', lines)
         if 'caption' in self.latex:
             lines.append(r'\tablecaption{' + self.latex['caption'] + '}')
-        tablehead = ' & '.join([r'\colhead{' + name + '}' for name in self.colnames])
-        units = self._get_units()
+        tablehead = ' & '.join([r'\colhead{' + x.name + '}' for x in self.cols])
         if 'units' in self.latex:
-            units.update(self.latex['units'])
-        if units:
-            tablehead += r'\\ ' + self.splitter.join([units.get(name, ' ')
-                                                      for name in self.colnames])
+            tablehead += r'\\ ' + (self.splitter.join([self.latex[
+                                   'units'].get(x.name, ' ') for x in self.cols]))
         lines.append(r'\tablehead{' + tablehead + '}')
 
 
