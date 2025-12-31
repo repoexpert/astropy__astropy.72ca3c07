@@ -11,7 +11,6 @@ from numpy.ctypeslib import ndpointer, load_library
 
 from .core import Kernel, Kernel1D, Kernel2D, MAX_NORMALIZATION
 from astropy.utils.exceptions import AstropyUserWarning
-from astropy.utils.console import human_file_size
 from astropy import units as u
 from astropy.nddata import support_nddata
 from astropy.modeling.core import CompoundModel
@@ -380,13 +379,11 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
 
 
 @support_nddata(data='array')
-def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
-                 nan_treatment='interpolate', normalize_kernel=True,
-                 normalization_zero_tol=1e-8,
-                 preserve_nan=False, mask=None, crop=True, return_fft=False,
-                 fft_pad=None, psf_pad=None, min_wt=0.0, allow_huge=False,
-                 fftn=np.fft.fftn, ifftn=np.fft.ifftn,
-                 complex_dtype=complex):
+def convolve_fft(array, kernel, boundary='fill', fill_value=0, crop=True,
+                 return_fft=False, fft_pad=True, psf_pad=False,
+                 interpolate_nan=False, quiet=False, ignore_edge_zeros=False,
+                 min_wt=0.0, normalize_kernel=False, fftn=np.fft.fftn,
+                 ifftn=np.fft.ifftn, complex_dtype=np.complex):
     """
     Convolve an ndarray with an nd-kernel.  Returns a convolved image with
     ``shape = array.shape``.  Assumes kernel is centered.
@@ -417,95 +414,69 @@ def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
         Array to be convolved with ``kernel``.  It can be of any
         dimensionality, though only 1, 2, and 3d arrays have been tested.
     kernel : `numpy.ndarray` or `astropy.convolution.Kernel`
-        The convolution kernel. The number of dimensions should match those
-        for the array.  The dimensions *do not* have to be odd in all directions,
-        unlike in the non-fft `convolve` function.  The kernel will be
-        normalized if ``normalize_kernel`` is set.  It is assumed to be centered
-        (i.e., shifts may result if your kernel is asymmetric)
-    boundary : {'fill', 'wrap'}, optional
+          Will be normalized if `normalize_kernel` is set.  Assumed to be
+          centered (i.e., shifts may result if your kernel is asymmetric)
+    boundary : {'fill', 'wrap'}
         A flag indicating how to handle boundaries:
 
             * 'fill': set values outside the array boundary to fill_value
               (default)
             * 'wrap': periodic boundary
 
-        The `None` and 'extend' parameters are not supported for FFT-based
-        convolution
-    fill_value : float, optional
-        The value to use outside the array when using boundary='fill'
-    nan_treatment : {'interpolate', 'fill'}
-        ``interpolate`` will result in renormalization of the kernel at each
-        position ignoring (pixels that are NaN in the image) in both the image
-        and the kernel.  ``fill`` will replace the NaN pixels with a fixed
-        numerical value (default zero, see ``fill_value``) prior to
-        convolution.  Note that if the kernel has a sum equal to zero, NaN
-        interpolation is not possible and will raise an exception.
-    normalize_kernel : function or boolean, optional
+    interpolate_nan : bool
+        The convolution will be re-weighted assuming ``NaN`` values are meant to be
+        ignored, not treated as zero.  If this is off, all ``NaN`` values will be
+        treated as zero.
+    ignore_edge_zeros : bool
+        Ignore the zero-pad-created zeros.  This will effectively decrease
+        the kernel area on the edges but will not re-normalize the kernel.
+        This parameter may result in 'edge-brightening' effects if you're using
+        a normalized kernel
+    min_wt : float
+        If ignoring ``NaN`` / zeros, force all grid points with a weight less than
+        this value to ``NaN`` (the weight of a grid point with *no* ignored
+        neighbors is 1.0).
+        If `min_wt` == 0.0, then all zero-weight points will be set to zero
+        instead of ``NaN`` (which they would be otherwise, because 1/0 = nan).
+        See the examples below
+    normalize_kernel : function or boolean
         If specified, this is the function to divide kernel by to normalize it.
         e.g., ``normalize_kernel=np.sum`` means that kernel will be modified to be:
         ``kernel = kernel / np.sum(kernel)``.  If True, defaults to
         ``normalize_kernel = np.sum``.
-    normalization_zero_tol: float, optional
-        The absolute tolerance on whether the kernel is different than zero.
-        If the kernel sums to zero to within this precision, it cannot be
-        normalized. Default is "1e-8".
-    preserve_nan : bool
-        After performing convolution, should pixels that were originally NaN
-        again become NaN?
-    mask : `None` or `numpy.ndarray`
-        A "mask" array.  Shape must match ``array``, and anything that is masked
-        (i.e., not 0/`False`) will be set to NaN for the convolution.  If
-        `None`, no masking will be performed unless ``array`` is a masked array.
-        If ``mask`` is not `None` *and* ``array`` is a masked array, a pixel is
-        masked of it is masked in either ``mask`` *or* ``array.mask``.
-    crop : bool, optional
-        Default on.  Return an image of the size of the larger of the input
-        image and the kernel.
-        If the image and kernel are asymmetric in opposite directions, will
-        return the largest image in both directions.
+
+    Other Parameters
+    ----------------
+    fft_pad : bool
+        Default on.  Zero-pad image to the nearest 2^n
+    psf_pad : bool
+        Default off.  Zero-pad image to be at least the sum of the image sizes
+        (in order to avoid edge-wrapping when smoothing)
+    crop : bool
+        Default on.  Return an image of the size of the largest input image.
+        If the images are asymmetric in opposite directions, will return the
+        largest image in both directions.
         For example, if an input image has shape [100,3] but a kernel with shape
         [6,6] is used, the output will be [100,6].
-    return_fft : bool, optional
-        Return the ``fft(image)*fft(kernel)`` instead of the convolution (which is
-        ``ifft(fft(image)*fft(kernel))``).  Useful for making PSDs.
-    fft_pad : bool, optional
-        Default on.  Zero-pad image to the nearest 2^n.  With
-        ``boundary='wrap'``, this will be disabled.
-    psf_pad : bool, optional
-        Zero-pad image to be at least the sum of the image sizes to avoid
-        edge-wrapping when smoothing.  This is enabled by default with
-        ``boundary='fill'``, but it can be overridden with a boolean option.
-        ``boundary='wrap'`` and ``psf_pad=True`` are not compatible.
-    min_wt : float, optional
-        If ignoring ``NaN`` / zeros, force all grid points with a weight less than
-        this value to ``NaN`` (the weight of a grid point with *no* ignored
-        neighbors is 1.0).
-        If ``min_wt`` is zero, then all zero-weight points will be set to zero
-        instead of ``NaN`` (which they would be otherwise, because 1/0 = nan).
-        See the examples below.
-    allow_huge : bool, optional
-        Allow huge arrays in the FFT?  If False, will raise an exception if the
-        array or kernel size is >1 GB.
-    fftn : functions, optional
-        The fft function.  Can be overridden to use your own ffts,
-        e.g. an fftw3 wrapper or scipy's fftn, ``fft=scipy.fftpack.fftn``.
-    ifftn : functions, optional
-        The inverse fft function. Can be overridden the same way ``fttn``.
-    complex_dtype : numpy.complex, optional
+    return_fft : bool
+        Return the fft(image)*fft(kernel) instead of the convolution (which is
+        ifft(fft(image)*fft(kernel))).  Useful for making PSDs.
+    nthreads : int
+        if fftw3 is installed, can specify the number of threads to allow FFTs
+        to use.  Probably only helpful for large arrays
+    fftn, ifftn : functions
+        The fft and inverse fft functions.  Can be overridden to use your own
+        ffts, e.g. an fftw3 wrapper or scipy's fftn, e.g.
+        `fftn=scipy.fftpack.fftn`
+    complex_dtype : np.complex
         Which complex dtype to use.  `numpy` has a range of options, from 64 to
         256.
-
-    Raises
-    ------
-    ValueError:
-        If the array is bigger than 1 GB after padding, will raise this exception
-        unless ``allow_huge`` is True
+    quiet : bool, optional
+        Silence warning message about NaN interpolation
 
     See Also
     --------
-    convolve:
-        Convolve is a non-fft version of this code.  It is more memory
-        efficient and for small kernels can be faster.
+    convolve : Convolve is a non-fft version of this code.
 
     Returns
     -------
@@ -564,8 +535,7 @@ def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
     if isinstance(kernel, Kernel):
         kernel = kernel.array
         if isinstance(array, Kernel):
-            raise TypeError("Can't convolve two kernels with convolve_fft.  "
-                            "Use convolve instead.")
+            raise Exception("Can't convolve two kernels. Use convolve() instead.")
 
     if nan_treatment not in ('interpolate', 'fill'):
         raise ValueError("nan_treatment must be one of 'interpolate','fill'")
@@ -573,32 +543,26 @@ def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
     #Get array quantity if it exists
     array_unit = getattr(array, "unit", None)
 
+    # mask catching - masks must be turned into NaNs for use later
+    if np.ma.is_masked(array):
+        mask = array.mask
+        array = np.array(array)
+        array[mask] = np.nan
+    if np.ma.is_masked(kernel):
+        mask = kernel.mask
+        kernel = np.array(kernel)
+        kernel[mask] = np.nan
+
     # Convert array dtype to complex
-    # and ensure that list inputs become arrays
-    array = _copy_input_if_needed(array, dtype=complex, order='C',
-                                  nan_treatment=nan_treatment, mask=mask,
-                                  fill_value=np.nan)
-    kernel = _copy_input_if_needed(kernel, dtype=complex, order='C',
-                                   nan_treatment=None, mask=None,
-                                   fill_value=0)
+    array = np.asarray(array, dtype=np.complex)
+    kernel = np.asarray(kernel, dtype=np.complex)
 
     # Check that the number of dimensions is compatible
     if array.ndim != kernel.ndim:
-        raise ValueError("Image and kernel must have same number of "
-                         "dimensions")
-
-    arrayshape = array.shape
-    kernshape = kernel.shape
-
-    array_size_B = (np.product(arrayshape, dtype=np.int64) *
-                    np.dtype(complex_dtype).itemsize)*u.byte
-    if array_size_B > 1*u.GB and not allow_huge:
-        raise ValueError("Size Error: Arrays will be {}.  Use "
-                         "allow_huge=True to override this exception."
-                         .format(human_file_size(array_size_B.to_value(u.byte))))
+        raise Exception('array and kernel have differing number of dimensions')
 
     # NaN and inf catching
-    nanmaskarray = np.isnan(array) | np.isinf(array)
+    nanmaskarray = np.isnan(array) + np.isinf(array)
     if nan_treatment == 'fill':
         array[nanmaskarray] = fill_value
     else:
@@ -665,10 +629,15 @@ def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
         raise NotImplementedError("The 'extend' option is not implemented "
                                   "for fft-based convolution")
 
+    arrayshape = array.shape
+    kernshape = kernel.shape
+    if array.ndim != kernel.ndim:
+        raise ValueError("Image and kernel must have same number of "
+                         "dimensions")
     # find ideal size (power of 2) for fft.
     # Can add shapes because they are tuples
-    if fft_pad:  # default=True
-        if psf_pad:  # default=False
+    if fft_pad:
+        if psf_pad:
             # add the dimensions and then take the max (bigger)
             fsize = 2 ** np.ceil(np.log2(
                 np.max(np.array(arrayshape) + np.array(kernshape))))
@@ -685,28 +654,6 @@ def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
             newshape = np.array([np.max([imsh, kernsh])
                                  for imsh, kernsh in zip(arrayshape, kernshape)])
 
-    # perform a second check after padding
-    array_size_C = (np.product(newshape, dtype=np.int64) *
-                    np.dtype(complex_dtype).itemsize)*u.byte
-    if array_size_C > 1*u.GB and not allow_huge:
-        raise ValueError("Size Error: Arrays will be {}.  Use "
-                         "allow_huge=True to override this exception."
-                         .format(human_file_size(array_size_C)))
-
-    # For future reference, this can be used to predict "almost exactly"
-    # how much *additional* memory will be used.
-    # size * (array + kernel + kernelfft + arrayfft +
-    #         (kernel*array)fft +
-    #         optional(weight image + weight_fft + weight_ifft) +
-    #         optional(returned_fft))
-    # total_memory_used_GB = (np.product(newshape)*np.dtype(complex_dtype).itemsize
-    #                        * (5 + 3*((interpolate_nan or ) and kernel_is_normalized))
-    #                        + (1 + (not return_fft)) *
-    #                          np.product(arrayshape)*np.dtype(complex_dtype).itemsize
-    #                        + np.product(arrayshape)*np.dtype(bool).itemsize
-    #                        + np.product(kernshape)*np.dtype(bool).itemsize)
-    #                        ) / 1024.**3
-
     # separate each dimension by the padding size...  this is to determine the
     # appropriate slice size to get back to the input dimensions
     arrayslices = []
@@ -720,32 +667,22 @@ def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
     arrayslices = tuple(arrayslices)
     kernslices = tuple(kernslices)
 
-    if not np.all(newshape == arrayshape):
-        if np.isfinite(fill_value):
-            bigarray = np.ones(newshape, dtype=complex_dtype) * fill_value
-        else:
-            bigarray = np.zeros(newshape, dtype=complex_dtype)
-        bigarray[arrayslices] = array
-    else:
-        bigarray = array
-
-    if not np.all(newshape == kernshape):
-        bigkernel = np.zeros(newshape, dtype=complex_dtype)
-        bigkernel[kernslices] = normalized_kernel
-    else:
-        bigkernel = normalized_kernel
-
+    bigarray = np.ones(newshape, dtype=complex_dtype) * fill_value
+    bigkernel = np.zeros(newshape, dtype=complex_dtype)
+    bigarray[arrayslices] = array
+    bigkernel[kernslices] = kernel
     arrayfft = fftn(bigarray)
     # need to shift the kernel so that, e.g., [0,0,1,0] -> [1,0,0,0] = unity
     kernfft = fftn(np.fft.ifftshift(bigkernel))
     fftmult = arrayfft * kernfft
-
-    interpolate_nan = (nan_treatment == 'interpolate')
-    if interpolate_nan:
-        if not np.isfinite(fill_value):
+    if (interpolate_nan or ignore_edge_zeros) and kernel_is_normalized:
+        if ignore_edge_zeros:
             bigimwt = np.zeros(newshape, dtype=complex_dtype)
         else:
-            bigimwt = np.ones(newshape, dtype=complex_dtype)
+            if not np.isfinite(fill_value):
+                bigimwt = np.zeros(newshape, dtype=complex_dtype)
+            else:
+                bigimwt = np.ones(newshape, dtype=complex_dtype)
 
         bigimwt[arrayslices] = 1.0 - nanmaskarray * interpolate_nan
         wtfft = fftn(bigimwt)
