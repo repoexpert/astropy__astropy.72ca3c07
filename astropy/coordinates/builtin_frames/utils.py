@@ -367,18 +367,20 @@ def prepare_earth_position_vel(time):
 
     # all other ephemeris providers probably don't have a shortcut like this
     else:
-        earth_p, earth_v = get_body_barycentric_posvel('earth', time)
+        earth_pv = get_body_barycentric_posvel('earth', time)
 
         # get heliocentric position of earth, preparing it for passing to erfa.
         sun = get_body_barycentric('sun', time)
-        earth_heliocentric = (earth_p - sun).get_xyz(xyz_axis=-1).to_value(u.au)
+        earth_heliocentric = (earth_pv[0] -
+                              sun).get_xyz(xyz_axis=-1).to_value(u.au)
 
-        # Also prepare earth_pv for passing to erfa, which wants it as
-        # a structured dtype.
-        earth_pv = pav2pv(
-            earth_p.get_xyz(xyz_axis=-1).to_value(u.au),
-            earth_v.get_xyz(xyz_axis=-1).to_value(u.au / u.d)
-        )
+        # Also prepare earth_pv for passing to erfa, which wants xyz in last
+        # dimension, and pos/vel in one-but-last.
+        # (Note could use np.stack once our minimum numpy version is >=1.10.)
+        earth_pv = np.concatenate((earth_pv[0].get_xyz(xyz_axis=-1).to(u.au)
+                                   [..., np.newaxis, :].value,
+                                   earth_pv[1].get_xyz(xyz_axis=-1).to(u.au/u.d)
+                                   [..., np.newaxis, :].value), axis=-2)
 
     return earth_pv, earth_heliocentric
 
