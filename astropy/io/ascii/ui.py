@@ -37,7 +37,6 @@ from . import fixedwidth
 from .docs import READ_KWARG_TYPES, WRITE_KWARG_TYPES
 
 from astropy.table import Table, MaskedColumn
-from astropy.utils.data import get_readable_fileobj
 from astropy.utils.exceptions import AstropyWarning, AstropyDeprecationWarning
 
 _read_trace = []
