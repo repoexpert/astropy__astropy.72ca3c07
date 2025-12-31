@@ -304,8 +304,12 @@ class Quantity(np.ndarray):
                                                isinstance(value, cls)):
                 value = value.view(cls)
 
-            if dtype is None and value.dtype.kind in 'iu':
-                dtype = float
+            if dtype is None:
+                if not copy:
+                    return value
+
+                if not np.can_cast(np.float32, value.dtype):
+                    dtype = float
 
             return np.array(value, dtype=dtype, copy=copy, order=order,
                             subok=True, ndmin=ndmin)
@@ -383,7 +387,8 @@ class Quantity(np.ndarray):
                             "Numpy numeric type.")
 
         # by default, cast any integer, boolean, etc., to float
-        if dtype is None and value.dtype.kind in 'iuO':
+        if dtype is None and (not np.can_cast(np.float32, value.dtype)
+                              or value.dtype.kind == 'O'):
             value = value.astype(float)
 
         # if we allow subclasses, allow a class from the unit.
@@ -1246,6 +1251,7 @@ class Quantity(np.ndarray):
 
         If the format specifier correctly applies itself to the value,
         then it is used to format only the value. If it cannot be
+
         applied to the value, then it is applied to the whole string.
 
         """
