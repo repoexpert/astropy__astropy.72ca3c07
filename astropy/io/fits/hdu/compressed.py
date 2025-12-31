@@ -11,8 +11,8 @@ from contextlib import suppress
 
 import numpy as np
 
-from .base import DELAYED, ExtensionHDU, BITPIX2DTYPE, DTYPE2BITPIX
-from .image import ImageHDU
+from .base import DELAYED, ExtensionHDU
+from .image import _ImageBaseHDU, ImageHDU
 from .table import BinTableHDU
 from astropy.io.fits.card import Card
 from astropy.io.fits.column import Column, ColDefs, TDEF_RE
@@ -564,6 +564,7 @@ class CompImageHDU(BinTableHDU):
         the image, so the resulting integer scaling factor may fluctuate
         slightly for each tile.  In some cases, it may be desirable to specify
         the exact quantization level to be used, instead of specifying it
+
         relative to the calculated noise value.  This may be done by specifying
         the negative of desired quantization level for the value of
         ``quantize_level``.  In the previous example, one could specify
@@ -1603,7 +1604,7 @@ class CompImageHDU(BinTableHDU):
             for idx in range(self.header['NAXIS']):
                 _shape += (self.header['NAXIS' + str(idx + 1)],)
 
-            _format = BITPIX2DTYPE[self.header['BITPIX']]
+            _format = _ImageBaseHDU.NumCode[self.header['BITPIX']]
 
         return (self.name, self.ver, class_name, len(self.header), _shape,
                 _format)
@@ -1614,7 +1615,7 @@ class CompImageHDU(BinTableHDU):
         """
 
         # Check to see that the image_header matches the image data
-        image_bitpix = DTYPE2BITPIX[self.data.dtype.name]
+        image_bitpix = _ImageBaseHDU.ImgCode[self.data.dtype.name]
 
         if image_bitpix != self._orig_bitpix or self.data.shape != self.shape:
             self._update_header_data(self.header)
@@ -1715,7 +1716,7 @@ class CompImageHDU(BinTableHDU):
 
         # Determine the destination (numpy) data type
         if type is None:
-            type = BITPIX2DTYPE[self._bitpix]
+            type = _ImageBaseHDU.NumCode[self._bitpix]
         _type = getattr(np, type)
 
         # Determine how to scale the data
@@ -1770,7 +1771,7 @@ class CompImageHDU(BinTableHDU):
             self.data = np.array(np.around(self.data), dtype=_type)  # 0.7.7.1
 
         # Update the BITPIX Card to match the data
-        self._bitpix = DTYPE2BITPIX[self.data.dtype.name]
+        self._bitpix = _ImageBaseHDU.ImgCode[self.data.dtype.name]
         self._bzero = self.header.get('BZERO', 0)
         self._bscale = self.header.get('BSCALE', 1)
         # Update BITPIX for the image header specifically
@@ -1791,7 +1792,7 @@ class CompImageHDU(BinTableHDU):
 
     def _prewriteto(self, checksum=False, inplace=False):
         if self._scale_back:
-            self.scale(BITPIX2DTYPE[self._orig_bitpix])
+            self.scale(_ImageBaseHDU.NumCode[self._orig_bitpix])
 
         if self._has_data:
             self._update_compressed_data()
@@ -1898,7 +1899,7 @@ class CompImageHDU(BinTableHDU):
             if dtype is None:
                 dtype = self._dtype_for_bitpix()
             if dtype is not None:
-                self.header['BITPIX'] = DTYPE2BITPIX[dtype.name]
+                self.header['BITPIX'] = _ImageBaseHDU.ImgCode[dtype.name]
 
             self._bzero = 0
             self._bscale = 1

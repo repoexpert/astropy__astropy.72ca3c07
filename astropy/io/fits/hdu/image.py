@@ -6,7 +6,7 @@ import warnings
 
 import numpy as np
 
-from .base import DELAYED, _ValidHDU, ExtensionHDU, BITPIX2DTYPE, DTYPE2BITPIX
+from .base import DELAYED, _ValidHDU, ExtensionHDU
 from astropy.io.fits.header import Header
 from astropy.io.fits.util import _is_pseudo_unsigned, _unsigned_zero, _is_int
 from astropy.io.fits.verify import VerifyWarning
@@ -32,6 +32,14 @@ class _ImageBaseHDU(_ValidHDU):
         image data
     """
 
+    # mappings between FITS and numpy typecodes
+    # TODO: Maybe make these module-level constants instead...
+    NumCode = {8: 'uint8', 16: 'int16', 32: 'int32', 64: 'int64',
+               -32: 'float32', -64: 'float64'}
+    ImgCode = {'uint8': 8, 'int16': 16, 'uint16': 16, 'int32': 32,
+               'uint32': 32, 'int64': 64, 'uint64': 64, 'float32': -32,
+               'float64': -64}
+
     standard_keyword_comments = {
         'SIMPLE': 'conforms to FITS standard',
         'XTENSION': 'Image extension',
@@ -43,7 +51,7 @@ class _ImageBaseHDU(_ValidHDU):
     }
 
     def __init__(self, data=None, header=None, do_not_scale_image_data=False,
-                 uint=True, scale_back=False, ignore_blank=False, **kwargs):
+                 uint=False, scale_back=False, ignore_blank=False, **kwargs):
 
         from .groups import GroupsHDU
 
@@ -98,8 +106,12 @@ class _ImageBaseHDU(_ValidHDU):
         # properly, if necessary, once the data has been set.
         bzero_in_header = 'BZERO' in self._header
         bscale_in_header = 'BSCALE' in self._header
-        self._bzero = self._header.get('BZERO', 0)
-        self._bscale = self._header.get('BSCALE', 1)
+        if do_not_scale_image_data:
+            self._bzero = 0
+            self._bscale = 1
+        else:
+            self._bzero = self._header.get('BZERO', 0)
+            self._bscale = self._header.get('BSCALE', 1)
 
         # Save off other important values from the header needed to interpret
         # the image data
@@ -269,13 +281,11 @@ class _ImageBaseHDU(_ValidHDU):
 
         if self.data is None:
             self._axes = []
-        else:
-            # Set new values of bitpix, bzero, and bscale now, but wait to
-            # revise original values until header is updated.
-            self._bitpix = DTYPE2BITPIX[data.dtype.name]
-            self._bscale = 1
-            self._bzero = 0
-            self._blank = None
+        elif isinstance(data, np.ndarray):
+            self._bitpix = _ImageBaseHDU.ImgCode[data.dtype.name]
+            self._orig_bitpix = self._bitpix
+            self._orig_bscale = 1
+            self._orig_bzero = 0
             self._axes = list(data.shape)
             self._axes.reverse()
 
@@ -390,41 +400,40 @@ class _ImageBaseHDU(_ValidHDU):
         # else:
         #     original_was_unsigned = False
 
-        if (self._do_not_scale_image_data or
-                (self._orig_bzero == 0 and self._orig_bscale == 1)):
-            return
+        if (not self._do_not_scale_image_data and
+                not (self._orig_bzero == 0 and self._orig_bscale == 1)):
 
-        if dtype is None:
-            dtype = self._dtype_for_bitpix()
+            if dtype is None:
+                dtype = self._dtype_for_bitpix()
 
-        if (dtype is not None and dtype.kind == 'u' and
-                (self._scale_back or self._scale_back is None)):
-            # Data is pseudo-unsigned integers, and the scale_back option
-            # was not explicitly set to False, so preserve all the scale
-            # factors
-            return
+            if (dtype is not None and dtype.kind == 'u' and
+                    (self._scale_back or self._scale_back is None)):
+                # Data is pseudo-unsigned integers, and the scale_back option
+                # was not explicitly set to False, so preserve all the scale
+                # factors
+                return
 
-        for keyword in ['BSCALE', 'BZERO']:
-            try:
-                del self._header[keyword]
-                # Since _update_header_scale_info can, currently, be called
-                # *after* _prewriteto(), replace these with blank cards so
-                # the header size doesn't change
-                self._header.append()
-            except KeyError:
-                pass
+            for keyword in ['BSCALE', 'BZERO']:
+                try:
+                    del self._header[keyword]
+                    # Since _update_header_scale_info can, currently, be called
+                    # *after* _prewriteto(), replace these with blank cards so
+                    # the header size doesn't change
+                    self._header.append()
+                except KeyError:
+                    pass
 
-        if dtype is None:
-            dtype = self._dtype_for_bitpix()
-        if dtype is not None:
-            self._header['BITPIX'] = DTYPE2BITPIX[dtype.name]
+            if dtype is None:
+                dtype = self._dtype_for_bitpix()
+            if dtype is not None:
+                self._header['BITPIX'] = _ImageBaseHDU.ImgCode[dtype.name]
 
-        self._bzero = 0
-        self._bscale = 1
-        self._bitpix = self._header['BITPIX']
+            self._bzero = 0
+            self._bscale = 1
+            self._bitpix = self._header['BITPIX']
         self._blank = self._header.pop('BLANK', None)
 
-    def scale(self, type=None, option='old', bscale=None, bzero=None):
+    def scale(self, type=None, option='old', bscale=1, bzero=0):
         """
         Scale image data by using ``BSCALE``/``BZERO``.
 
@@ -477,7 +486,7 @@ class _ImageBaseHDU(_ValidHDU):
 
         # Determine the destination (numpy) data type
         if type is None:
-            type = BITPIX2DTYPE[self._bitpix]
+            type = self.NumCode[self._bitpix]
         _type = getattr(np, type)
 
         # Determine how to scale the data
@@ -553,7 +562,7 @@ class _ImageBaseHDU(_ValidHDU):
             self.data = np.array(np.around(self.data), dtype=_type)
 
         # Update the BITPIX Card to match the data
-        self._bitpix = DTYPE2BITPIX[self.data.dtype.name]
+        self._bitpix = _ImageBaseHDU.ImgCode[self.data.dtype.name]
         self._bzero = self._header.get('BZERO', 0)
         self._bscale = self._header.get('BSCALE', 1)
         self._blank = blank
@@ -603,8 +612,7 @@ class _ImageBaseHDU(_ValidHDU):
 
     def _prewriteto(self, checksum=False, inplace=False):
         if self._scale_back:
-            self._scale_internal(BITPIX2DTYPE[self._orig_bitpix],
-                                 blank=self._orig_blank)
+            self.scale(self.NumCode[self._orig_bitpix])
 
         self.update_header()
         if not inplace and self._data_needs_rescale:
@@ -771,7 +779,7 @@ class _ImageBaseHDU(_ValidHDU):
         supports alternate offset/shape for Section support.
         """
 
-        code = BITPIX2DTYPE[self._orig_bitpix]
+        code = _ImageBaseHDU.NumCode[self._orig_bitpix]
 
         raw_data = self._get_raw_data(shape, code, offset)
         raw_data.dtype = raw_data.dtype.newbyteorder('>')
@@ -837,6 +845,7 @@ class _ImageBaseHDU(_ValidHDU):
 
         return data
 
+    # TODO: Move the GroupsHDU-specific summary code to GroupsHDU itself
     def _summary(self):
         """
         Summarize the HDU: name, dimensions, and formats.
@@ -855,15 +864,9 @@ class _ImageBaseHDU(_ValidHDU):
             if self.shape and all(self.shape):
                 # Only show the format if all the dimensions are non-zero
                 # if data is not touched yet, use header info.
-                format = BITPIX2DTYPE[self._bitpix]
+                format = self.NumCode[self._bitpix]
             else:
                 format = ''
-
-            if (format and not self._do_not_scale_image_data and
-                    (self._orig_bscale != 1 or self._orig_bzero != 0)):
-                new_dtype = self._dtype_for_bitpix()
-                if new_dtype is not None:
-                    format += f' (rescales to {new_dtype.name})'
 
         # Display shape in FITS-order
         shape = tuple(reversed(self.shape))
@@ -1022,7 +1025,7 @@ class PrimaryHDU(_ImageBaseHDU):
 
     def __init__(self, data=None, header=None, do_not_scale_image_data=False,
                  ignore_blank=False,
-                 uint=True, scale_back=None):
+                 uint=False, scale_back=None):
         """
         Construct a primary HDU.
 
@@ -1037,28 +1040,25 @@ class PrimaryHDU(_ImageBaseHDU):
 
         do_not_scale_image_data : bool, optional
             If `True`, image data is not scaled using BSCALE/BZERO values
-            when read. (default: False)
+            when read.
 
         ignore_blank : bool, optional
             If `True`, the BLANK header keyword will be ignored if present.
             Otherwise, pixels equal to this value will be replaced with
-            NaNs. (default: False)
+            NaNs.
 
         uint : bool, optional
             Interpret signed integer data where ``BZERO`` is the
             central value and ``BSCALE == 1`` as unsigned integer
             data.  For example, ``int16`` data with ``BZERO = 32768``
             and ``BSCALE = 1`` would be treated as ``uint16`` data.
-            (default: True)
 
         scale_back : bool, optional
             If `True`, when saving changes to a file that contained scaled
             image data, restore the data to the original type and reapply the
             original BSCALE/BZERO values.  This could lead to loss of accuracy
             if scaling back to integer values after performing floating point
-            operations on the data.  Pseudo-unsigned integers are automatically
-            rescaled unless scale_back is explicitly set to `False`.
-            (default: None)
+            operations on the data.
         """
 
         super().__init__(
@@ -1116,7 +1116,7 @@ class ImageHDU(_ImageBaseHDU, ExtensionHDU):
     _extension = 'IMAGE'
 
     def __init__(self, data=None, header=None, name=None,
-                 do_not_scale_image_data=False, uint=True, scale_back=None,
+                 do_not_scale_image_data=False, uint=False, scale_back=None,
                  ver=None):
         """
         Construct an image HDU.
@@ -1136,23 +1136,20 @@ class ImageHDU(_ImageBaseHDU, ExtensionHDU):
 
         do_not_scale_image_data : bool, optional
             If `True`, image data is not scaled using BSCALE/BZERO values
-            when read. (default: False)
+            when read.
 
         uint : bool, optional
             Interpret signed integer data where ``BZERO`` is the
             central value and ``BSCALE == 1`` as unsigned integer
             data.  For example, ``int16`` data with ``BZERO = 32768``
             and ``BSCALE = 1`` would be treated as ``uint16`` data.
-            (default: True)
 
         scale_back : bool, optional
             If `True`, when saving changes to a file that contained scaled
             image data, restore the data to the original type and reapply the
             original BSCALE/BZERO values.  This could lead to loss of accuracy
             if scaling back to integer values after performing floating point
-            operations on the data.  Pseudo-unsigned integers are automatically
-            rescaled unless scale_back is explicitly set to `False`.
-            (default: None)
+            operations on the data.
 
         ver : int > 0 or None, optional
             The ver of the HDU, will be the value of the keyword ``EXTVER``.

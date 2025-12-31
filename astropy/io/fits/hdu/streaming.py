@@ -3,9 +3,9 @@
 import gzip
 import os
 
-from .base import _BaseHDU, BITPIX2DTYPE
+from .base import _BaseHDU
 from .hdulist import HDUList
-from .image import PrimaryHDU
+from .image import PrimaryHDU, _ImageBaseHDU
 
 from astropy.io.fits.file import _File
 from astropy.io.fits.header import _pad_length
@@ -172,7 +172,7 @@ class StreamingHDU:
             raise OSError('Attempt to write more data to the stream than the '
                           'header specified.')
 
-        if BITPIX2DTYPE[self._header['BITPIX']] != data.dtype.name:
+        if _ImageBaseHDU.NumCode[self._header['BITPIX']] != data.dtype.name:
             raise TypeError('Supplied data does not match the type specified '
                             'in the header.')
 
