@@ -11,7 +11,7 @@ from astropy import units as u
 from astropy.table import Table, serialize, meta, Column, MaskedColumn
 from astropy.table.table import has_info_class
 from astropy.time import Time
-from astropy.utils.data_info import MixinInfo, serialize_context_as
+from astropy.utils.data_info import MixinInfo
 from astropy.utils.exceptions import (AstropyUserWarning,
                                       AstropyDeprecationWarning)
 from . import HDUList, TableHDU, BinTableHDU, GroupsHDU, append as fits_append
@@ -330,15 +330,21 @@ def _encode_mixins(tbl):
         for col in tbl.itercols():
             if (has_info_class(col, MixinInfo) and
                     col.__class__ not in (u.Quantity, Time)):
-                raise TypeError("cannot write type {} column '{}' "
-                                "to FITS without PyYAML installed."
-                                .format(col.__class__.__name__, col.info.name))
+                raise TypeError('cannot write type {} column {!r} '
+                                'to FITS without PyYAML installed.'
+                                .format(col.info.name, col.__class__.__name__))
         else:
-            if info_lost:
-                warnings.warn("table contains column(s) with defined 'format',"
-                              " 'description', or 'meta' info attributes. These"
-                              " will be dropped unless you install PyYAML.",
-                              AstropyUserWarning)
+            # Warn if information will be lost.  This is hardcoded to the set
+            # difference between column info attributes and what FITS can store
+            # natively (name, dtype, unit).  See _get_col_attributes() in
+            # table/meta.py for where this comes from.
+            for col in tbl.itercols():
+                for attr in ('format', 'description', 'meta'):
+                    if getattr(col.info, attr, None) not in (None, {}):
+                        warnings.warn("table contains column(s) with defined 'format',"
+                                      " 'description', or 'meta' info attributes. These"
+                                      " will be dropped unless you install PyYAML.",
+                                      AstropyUserWarning)
             return tbl
 
     # Convert the table to one with no mixins, only Column objects.  This adds
@@ -346,9 +352,8 @@ def _encode_mixins(tbl):
     # Time-subclass columns and leave them in the table so that the downstream
     # FITS Time handling does the right thing.
 
-    with serialize_context_as('fits'):
-        encode_tbl = serialize.represent_mixins_as_columns(
-            tbl, exclude_classes=(Time,))
+    encode_tbl = serialize._represent_mixins_as_columns(
+        tbl, exclude_classes=(Time,))
 
     # If the encoded table is unchanged then there were no mixins.  But if there
     # is column metadata (format, description, meta) that would be lost, then
