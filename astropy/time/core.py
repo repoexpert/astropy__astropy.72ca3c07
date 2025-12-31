@@ -1363,58 +1363,6 @@ class TimeBase(ShapedLikeNDArray):
 
         return val
 
-    def _time_comparison(self, other, op):
-        """If other is of same class as self, compare difference in self.scale.
-        Otherwise, return NotImplemented
-        """
-        if other.__class__ is not self.__class__:
-            try:
-                other = self.__class__(other, scale=self.scale)
-            except Exception:
-                # Let other have a go.
-                return NotImplemented
-
-        if(self.scale is not None and self.scale not in other.SCALES
-           or other.scale is not None and other.scale not in self.SCALES):
-            # Other will also not be able to do it, so raise a TypeError
-            # immediately, allowing us to explain why it doesn't work.
-            raise TypeError("Cannot compare {} instances with scales "
-                            "'{}' and '{}'".format(self.__class__.__name__,
-                                                   self.scale, other.scale))
-
-        if self.scale is not None and other.scale is not None:
-            other = getattr(other, self.scale)
-
-        return op((self.jd1 - other.jd1) + (self.jd2 - other.jd2), 0.)
-
-    def __lt__(self, other):
-        return self._time_comparison(other, operator.lt)
-
-    def __le__(self, other):
-        return self._time_comparison(other, operator.le)
-
-    def __eq__(self, other):
-        """
-        If other is an incompatible object for comparison, return `False`.
-        Otherwise, return `True` if the time difference between self and
-        other is zero.
-        """
-        return self._time_comparison(other, operator.eq)
-
-    def __ne__(self, other):
-        """
-        If other is an incompatible object for comparison, return `True`.
-        Otherwise, return `False` if the time difference between self and
-        other is zero.
-        """
-        return self._time_comparison(other, operator.ne)
-
-    def __gt__(self, other):
-        return self._time_comparison(other, operator.gt)
-
-    def __ge__(self, other):
-        return self._time_comparison(other, operator.ge)
-
 
 class Time(TimeBase):
     """
