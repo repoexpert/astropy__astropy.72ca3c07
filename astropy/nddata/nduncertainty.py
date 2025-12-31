@@ -6,7 +6,6 @@ from .nddata_base import NDDataBase
 import numpy as np
 from abc import ABCMeta, abstractmethod
 from copy import deepcopy
-import weakref
 
 
 # from astropy.utils.compat import ignored
@@ -70,11 +69,12 @@ class NDUncertainty(metaclass=ABCMeta):
             if array.uncertainty_type != self.uncertainty_type:
                 raise IncompatibleUncertaintiesException
             # Check if two units are given and take the explicit one then.
-            if (unit is not None and unit != array._unit):
+            if (unit is not None and array.unit is not None and
+                    unit != array.unit):
                 # TODO : Clarify it (see NDData.init for same problem)?
-                log.info("overwriting Uncertainty's current "
-                         "unit with specified unit.")
-            elif array._unit is not None:
+                log.info("Overwriting Uncertainty's current "
+                         "unit with specified unit")
+            elif array.unit is not None:
                 unit = array.unit
             array = array.array
 
@@ -169,7 +169,7 @@ class NDUncertainty(metaclass=ABCMeta):
 
     @property
     def parent_nddata(self):
-        """`NDData` : reference to `NDData` instance with this uncertainty.
+        """`NDData` reference: The `NDData` whose uncertainty this is.
 
         In case the reference is not set uncertainty propagation will not be
         possible since propagation might need the uncertain data besides the
@@ -194,23 +194,10 @@ class NDUncertainty(metaclass=ABCMeta):
                 # to get the object the reference points to. However because
                 # we have a weak reference here it's possible that the parent
                 # was deleted because its reference count dropped to zero.
-                if isinstance(self._parent_nddata, weakref.ref):
-                    resolved_parent = self._parent_nddata()
-                    if resolved_parent is None:
-                        log.info(parent_lost_message)
-                    return resolved_parent
-                else:
-                    log.info("parent_nddata should be a weakref to an NDData "
-                             "object.")
-                    return self._parent_nddata
+                return self._parent_nddata
 
     @parent_nddata.setter
     def parent_nddata(self, value):
-        if value is not None and not isinstance(value, weakref.ref):
-            # Save a weak reference on the uncertainty that points to this
-            # instance of NDData. Direct references should NOT be used:
-            # https://github.com/astropy/astropy/pull/4799#discussion_r61236832
-            value = weakref.ref(value)
         # Set _parent_nddata here and access below with the property because value
         # is a weakref
         self._parent_nddata = value
