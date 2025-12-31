@@ -21,36 +21,32 @@ class HomogeneousList(list):
             An initial set of values.
         """
         self._types = types
-        super().__init__()
-        self.extend(values)
+        list.__init__(self, values)
 
     def _assert(self, x):
         if not isinstance(x, self._types):
             raise TypeError(
-                f"homogeneous list must contain only objects of type '{self._types}'")
+                "homogeneous list must contain only objects of "
+                "type '{}'".format(self._types))
 
     def __iadd__(self, other):
-        self.extend(other)
-        return self
+        for x in other:
+            self._assert(x)
+        return list.__iadd__(self, other)
 
-    def __setitem__(self, idx, value):
-        if isinstance(idx, slice):
-            value = list(value)
-            for item in value:
-                self._assert(item)
-        else:
-            self._assert(value)
-        return super().__setitem__(idx, value)
+    def __setitem__(self, x):
+        self._assert(x)
+        return list.__setitem__(self, x)
 
     def append(self, x):
         self._assert(x)
-        return super().append(x)
+        return list.append(self, x)
 
     def insert(self, i, x):
         self._assert(x)
-        return super().insert(i, x)
+        return list.insert(self, i, x)
 
     def extend(self, x):
         for item in x:
             self._assert(item)
-            super().append(item)
+        return list.extend(self, x)
