@@ -31,12 +31,10 @@
 import copy
 import uuid
 import io
-import itertools
 import os
 import re
 import textwrap
 import warnings
-import builtins
 
 # THIRD-PARTY
 import numpy as np
@@ -2815,19 +2813,12 @@ reduce these to 2 dimensions using the naxis kwarg.
                 f.write(f') # color={color}, width={width:d} \n')
 
     def _get_naxis(self, header=None):
-        _naxis = []
+        self._naxis1 = 0
+        self._naxis2 = 0
         if (header is not None and
                 not isinstance(header, (str, bytes))):
-            for naxis in itertools.count(1):
-                try:
-                    _naxis.append(header[f'NAXIS{naxis}'])
-                except KeyError:
-                    break
-        if len(_naxis) == 0:
-            _naxis = [0, 0]
-        elif len(_naxis) == 1:
-            _naxis.append(0)
-        self._naxis = _naxis
+            self._naxis1 = header.get('NAXIS1', 0)
+            self._naxis2 = header.get('NAXIS2', 0)
 
     def printwcs(self):
         print(repr(self))
@@ -2863,7 +2854,8 @@ reduce these to 2 dimensions using the naxis kwarg.
                 s += sfmt
                 description.append(s.format(*self.wcs.cd[i]))
 
-        description.append(f"NAXIS : {'  '.join(map(str, self._naxis))}")
+        description.append('NAXIS    : {0!r} {1!r}'.format(self._naxis1,
+                           self._naxis2))
         return '\n'.join(description)
 
     def get_axis_types(self):
@@ -3060,7 +3052,7 @@ reduce these to 2 dimensions using the naxis kwarg.
         elif not hasattr(view, '__len__'):  # view MUST be an iterable
             view = [view]
 
-        if not all(isinstance(x, slice) for x in view):
+        if not all([isinstance(x, slice) for x in view]):
             # We need to drop some dimensions, but this may not always be
             # possible with .sub due to correlated axes, so instead we use the
             # generalized slicing infrastructure from astropy.wcs.wcsapi.
@@ -3080,11 +3072,6 @@ reduce these to 2 dimensions using the naxis kwarg.
                 raise NotImplementedError("Reversing an axis is not "
                                           "implemented.")
 
-            if numpy_order:
-                wcs_index = self.wcs.naxis - 1 - i
-            else:
-                wcs_index = i
-
             if iview.step is not None and iview.start is None:
                 # Slice from "None" is equivalent to slice from 0 (but one
                 # might want to downsample, so allow slices with
@@ -3092,6 +3079,10 @@ reduce these to 2 dimensions using the naxis kwarg.
                 iview = slice(0, iview.stop, iview.step)
 
             if iview.start is not None:
+                if numpy_order:
+                    wcs_index = self.wcs.naxis - 1 - i
+                else:
+                    wcs_index = i
                 if iview.step not in (None, 1):
                     crpix = self.wcs.crpix[wcs_index]
                     cdelt = self.wcs.cdelt[wcs_index]
@@ -3108,19 +3099,6 @@ reduce these to 2 dimensions using the naxis kwarg.
                     wcs_new.wcs.crpix[wcs_index] -= iview.start
                     if wcs_new.sip is not None:
                         sip_crpix[wcs_index] -= iview.start
-
-            try:
-                # range requires integers but the other attributes can also
-                # handle arbitrary values, so this needs to be in a try/except.
-                nitems = len(builtins.range(self._naxis[wcs_index])[iview])
-            except TypeError as exc:
-                if 'indices must be integers' not in str(exc):
-                    raise
-                warnings.warn("NAXIS{} attribute is not updated because at "
-                              "least one index ('{}') is no integer."
-                              "".format(wcs_index, iview), AstropyUserWarning)
-            else:
-                wcs_new._naxis[wcs_index] = nitems
 
         if wcs_new.sip is not None:
             wcs_new.sip = Sip(self.sip.a, self.sip.b, self.sip.ap, self.sip.bp,
