@@ -1,7 +1,6 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 
 from warnings import warn
-import collections
 import socket
 import json
 import urllib.request
@@ -28,8 +27,6 @@ from .errors import UnknownSiteException
 __all__ = ['EarthLocation', 'BaseGeodeticRepresentation',
            'WGS84GeodeticRepresentation', 'WGS72GeodeticRepresentation',
            'GRS80GeodeticRepresentation']
-
-GeodeticLocation = collections.namedtuple('GeodeticLocation', ['lon', 'lat', 'height'])
 
 ELLIPSOIDS = {}
 """Available ellipsoids (defined in erfam.h, with numbers exposed in erfa)."""
@@ -599,18 +596,18 @@ class EarthLocation(u.Quantity):
         xyz = self.view(self._array_dtype, u.Quantity)
         llh = CartesianRepresentation(xyz, xyz_axis=-1, copy=False).represent_as(
                 ELLIPSOIDS[ellipsoid])
-        return GeodeticLocation(
+        return (
             Longitude(llh.lon, u.deg, wrap_angle=180*u.deg, copy=False),
             llh.lat << u.deg, llh.height << self.unit)
 
     @property
-    def lon(self):
+    def longitude(self):
         """Longitude of the location, for the default ellipsoid."""
         return self.geodetic[0]
 
     @property
-    def lat(self):
-        """Longitude of the location, for the default ellipsoid."""
+    def latitude(self):
+        """Latitude of the location, for the default ellipsoid."""
         return self.geodetic[1]
 
     @property
