@@ -80,7 +80,7 @@ class Header:
     in a `Header` object is case insensitive.
     """
 
-    def __init__(self, cards=[], copy=False):
+    def __init__(self, cards=[]):
         """
         Construct a `Header` from an iterable and/or text file.
 
@@ -89,26 +89,13 @@ class Header:
         cards : A list of `Card` objects, optional
             The cards to initialize the header with. Also allowed are other
             `Header` (or `dict`-like) objects.
-
-            .. versionchanged:: 1.2
-                Allowed ``cards`` to be a `dict`-like object.
-
-        copy : bool, optional
-
-            If ``True`` copies the ``cards`` if they were another `Header`
-            instance.
-            Default is ``False``.
-
-            .. versionadded:: 1.3
         """
         self.clear()
 
         if isinstance(cards, Header):
-            if copy:
-                cards = cards.copy()
             cards = cards.cards
         elif isinstance(cards, dict):
-            cards = cards.items()
+            cards = six.iteritems(cards)
 
         for card in cards:
             self.append(card, end=True)
@@ -828,9 +815,9 @@ class Header:
             A new :class:`Header` instance.
         """
 
-        tmp = self.__class__((copy.copy(card) for card in self._cards))
+        tmp = self.__class__([copy.copy(card) for card in self._cards])
         if strip:
-            tmp.strip()
+            tmp._strip()
         return tmp
 
     def __copy__(self):
