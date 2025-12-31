@@ -1043,11 +1043,11 @@ def _deduplicate_names(names):
     existing_names = set()
 
     for name in names:
-        base_name = name + '_'
+        orig_name = name
         i = 1
         while name in existing_names:
             # Iterate until a unique name is found
-            name = base_name + str(i)
+            name = orig_name + '_' + str(i)
             i += 1
         new_names.append(name)
         existing_names.add(name)
@@ -1158,12 +1158,12 @@ def _apply_include_exclude_names(table, names, include_names, exclude_names):
         for ii, name in enumerate(names):
             table.rename_column(xxxs + str(ii), name)
 
+    colnames_uniq = _deduplicate_names(table.colnames)
+    if colnames_uniq != table.colnames:
+        rename_columns(table, colnames_uniq)
+
     if names is not None:
         rename_columns(table, names)
-    else:
-        colnames_uniq = _deduplicate_names(table.colnames)
-        if colnames_uniq != list(table.colnames):
-            rename_columns(table, colnames_uniq)
 
     names_set = set(table.colnames)
 
@@ -1560,10 +1560,6 @@ def _get_reader(Reader, Inputter=None, Outputter=None, **kwargs):
         reader.header.splitter = kwargs['header_Splitter']()
     if 'names' in kwargs:
         reader.names = kwargs['names']
-        if None in reader.names:
-            raise TypeError('Cannot have None for column name')
-        if len(set(reader.names)) != len(reader.names):
-            raise ValueError('Duplicate column names')
     if 'include_names' in kwargs:
         reader.include_names = kwargs['include_names']
     if 'exclude_names' in kwargs:
