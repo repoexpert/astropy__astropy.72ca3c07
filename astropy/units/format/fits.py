@@ -5,8 +5,6 @@ Handles the "FITS" unit format.
 """
 
 
-import numpy as np
-
 import copy
 import keyword
 import operator
@@ -112,25 +110,16 @@ class Fits(generic.Generic):
         # Remove units that aren't known to the format
         unit = utils.decompose_to_known_units(unit, cls._get_unit_name)
 
-        parts = []
-
         if isinstance(unit, core.CompositeUnit):
-            base = np.log10(unit.scale)
-
-            if base % 1.0 != 0.0:
+            if unit.scale != 1:
                 raise core.UnitScaleError(
-                    "The FITS unit format is not able to represent scales "
-                    "that are not powers of 10.  Multiply your data by "
-                    "{:e}.".format(unit.scale))
-            elif unit.scale != 1.0:
-                parts.append(f'10**{int(base)}')
+                    "The FITS unit format is not able to represent scale. "
+                    "Multiply your data by {0:e}.".format(unit.scale))
 
             pairs = list(zip(unit.bases, unit.powers))
-            if len(pairs):
-                pairs.sort(key=operator.itemgetter(1), reverse=True)
-                parts.append(cls._format_unit_list(pairs))
+            pairs.sort(key=lambda x: x[1], reverse=True)
 
-            s = ' '.join(parts)
+            s = cls._format_unit_list(pairs)
         elif isinstance(unit, core.NamedUnit):
             s = cls._get_unit_name(unit)
 

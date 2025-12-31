@@ -1,4 +1,5 @@
 # -*- coding: utf-8 -*-
+from __future__ import absolute_import, division, print_function, unicode_literals
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 
 # This file was automatically generated from ply. To re-generate this file,
@@ -17,9 +18,9 @@ _tabversion = '3.10'
 
 _lr_method = 'LALR'
 
-_lr_signature = 'CARET CLOSE_PAREN DOUBLE_STAR FUNCNAME OPEN_PAREN PERIOD SIGN SOLIDUS STAR UFLOAT UINT UNIT\n            main : product_of_units\n                 | factor product_of_units\n                 | factor product product_of_units\n                 | division_product_of_units\n                 | factor division_product_of_units\n                 | factor product division_product_of_units\n                 | inverse_unit\n                 | factor inverse_unit\n                 | factor product inverse_unit\n                 | factor\n            \n            division_product_of_units : division_product_of_units division product_of_units\n                                      | product_of_units\n            \n            inverse_unit : division unit_expression\n            \n            factor : factor_fits\n                   | factor_float\n                   | factor_int\n            \n            factor_float : signed_float\n                         | signed_float UINT signed_int\n                         | signed_float UINT power numeric_power\n            \n            factor_int : UINT\n                       | UINT signed_int\n                       | UINT power numeric_power\n                       | UINT UINT signed_int\n                       | UINT UINT power numeric_power\n            \n            factor_fits : UINT power OPEN_PAREN signed_int CLOSE_PAREN\n                        | UINT power OPEN_PAREN UINT CLOSE_PAREN\n                        | UINT power signed_int\n                        | UINT power UINT\n                        | UINT SIGN UINT\n                        | UINT OPEN_PAREN signed_int CLOSE_PAREN\n            \n            product_of_units : unit_expression product product_of_units\n                             | unit_expression product_of_units\n                             | unit_expression\n            \n            unit_expression : function\n                            | unit_with_power\n                            | OPEN_PAREN product_of_units CLOSE_PAREN\n            \n            unit_with_power : UNIT power numeric_power\n                            | UNIT numeric_power\n                            | UNIT\n            \n            numeric_power : sign UINT\n                          | OPEN_PAREN paren_expr CLOSE_PAREN\n            \n            paren_expr : sign UINT\n                       | signed_float\n                       | frac\n            \n            frac : sign UINT division sign UINT\n            \n            sign : SIGN\n                 |\n            \n            product : STAR\n                    | PERIOD\n            \n            division : SOLIDUS\n            \n            power : DOUBLE_STAR\n                  | CARET\n            \n            signed_int : SIGN UINT\n            \n            signed_float : sign UINT\n                         | sign UFLOAT\n            \n            function_name : FUNCNAME\n            \n            function : function_name OPEN_PAREN main CLOSE_PAREN\n            '
+_lr_signature = b'\x89w1>#\x06\xbd\xf8s\xe1m\x8b\xfc~M\x01'
     
-_lr_action_items = {'OPEN_PAREN':([0,3,6,7,8,9,10,11,12,13,14,16,17,18,19,21,23,26,27,28,29,34,36,38,39,41,42,43,46,47,53,54,55,57,59,60,63,64,65,67,68,73,74,77,78,79,80,82,83,],[13,13,13,-14,-15,-16,13,-34,-35,13,35,-17,-50,41,45,-56,13,-48,-49,13,13,58,-21,-51,-52,13,45,-38,-54,-55,-36,-23,45,-28,-27,-22,-29,-18,45,-37,-40,-24,-53,-30,-19,-57,-41,-26,-25,]),'UINT':([0,14,15,16,17,19,20,34,37,38,39,41,42,44,45,46,47,55,56,58,61,65,70,84,85,],[14,33,-46,40,-50,-47,46,57,63,-51,-52,14,-47,68,-47,-54,-55,-47,74,75,74,-47,81,-47,86,]),'SOLIDUS':([0,2,3,4,6,7,8,9,11,12,14,16,19,22,23,24,26,27,30,36,41,43,46,47,48,49,51,52,53,54,57,59,60,63,64,67,68,73,74,77,78,79,80,81,82,83,],[17,-12,17,17,-33,-14,-15,-16,-34,-35,-20,-17,-39,-12,17,17,-48,-49,-32,-21,17,-38,-54,-55,-12,17,-11,-31,-36,-23,-28,-27,-22,-29,-18,-37,-40,-24,-53,-30,-19,-57,-41,17,-26,-25,]),'UNIT':([0,3,6,7,8,9,10,11,12,13,14,16,17,19,23,26,27,28,29,36,41,43,46,47,53,54,57,59,60,63,64,67,68,73,74,77,78,79,80,82,83,],[19,19,19,-14,-15,-16,19,-34,-35,19,-20,-17,-50,-39,19,-48,-49,19,19,-21,19,-38,-54,-55,-36,-23,-28,-27,-22,-29,-18,-37,-40,-24,-53,-30,-19,-57,-41,-26,-25,]),'FUNCNAME':([0,3,6,7,8,9,10,11,12,13,14,16,17,19,23,26,27,28,29,36,41,43,46,47,53,54,57,59,60,63,64,67,68,73,74,77,78,79,80,82,83,],[21,21,21,-14,-15,-16,21,-34,-35,21,-20,-17,-50,-39,21,-48,-49,21,21,-21,21,-38,-54,-55,-36,-23,-28,-27,-22,-29,-18,-37,-40,-24,-53,-30,-19,-57,-41,-26,-25,]),'SIGN':([0,14,17,19,33,34,35,38,39,40,41,42,45,55,58,65,84,],[15,37,-50,15,56,61,56,-51,-52,56,15,15,15,15,61,15,15,]),'UFLOAT':([0,15,20,41,45,58,61,70,],[-47,-46,47,-47,-47,-47,-46,47,]),'$end':([1,2,3,4,5,6,7,8,9,11,12,14,16,19,22,24,25,30,31,36,43,46,47,48,49,50,51,52,53,54,57,59,60,63,64,67,68,73,74,77,78,79,80,82,83,],[0,-1,-10,-4,-7,-33,-14,-15,-16,-34,-35,-20,-17,-39,-2,-5,-8,-32,-13,-21,-38,-54,-55,-3,-6,-9,-11,-31,-36,-23,-28,-27,-22,-29,-18,-37,-40,-24,-53,-30,-19,-57,-41,-26,-25,]),'CLOSE_PAREN':([2,3,4,5,6,7,8,9,11,12,14,16,19,22,24,25,30,31,32,36,43,46,47,48,49,50,51,52,53,54,57,59,60,62,63,64,66,67,68,69,71,72,73,74,75,76,77,78,79,80,81,82,83,86,],[-1,-10,-4,-7,-33,-14,-15,-16,-34,-35,-20,-17,-39,-2,-5,-8,-32,-13,53,-21,-38,-54,-55,-3,-6,-9,-11,-31,-36,-23,-28,-27,-22,77,-29,-18,79,-37,-40,80,-43,-44,-24,-53,82,83,-30,-19,-57,-41,-42,-26,-25,-45,]),'STAR':([3,6,7,8,9,11,12,14,16,19,36,43,46,47,53,54,57,59,60,63,64,67,68,73,74,77,78,79,80,82,83,],[26,26,-14,-15,-16,-34,-35,-20,-17,-39,-21,-38,-54,-55,-36,-23,-28,-27,-22,-29,-18,-37,-40,-24,-53,-30,-19,-57,-41,-26,-25,]),'PERIOD':([3,6,7,8,9,11,12,14,16,19,36,43,46,47,53,54,57,59,60,63,64,67,68,73,74,77,78,79,80,82,83,],[27,27,-14,-15,-16,-34,-35,-20,-17,-39,-21,-38,-54,-55,-36,-23,-28,-27,-22,-29,-18,-37,-40,-24,-53,-30,-19,-57,-41,-26,-25,]),'DOUBLE_STAR':([14,19,33,40,],[38,38,38,38,]),'CARET':([14,19,33,40,],[39,39,39,39,]),}
+_lr_action_items = {'DOUBLE_STAR':([4,10,21,22,],[23,23,23,23,]),'FUNCNAME':([0,1,2,3,4,6,7,8,9,10,16,17,20,26,28,29,34,38,39,41,42,44,45,47,49,50,51,56,57,61,62,63,65,],[14,-12,-13,-11,-16,-24,14,-40,14,-29,14,14,-25,-17,-44,-45,-28,14,14,-38,-39,14,-14,-19,-43,-18,-26,-27,-30,-15,-20,-31,-47,]),'SOLIDUS':([0,1,2,3,4,6,7,10,12,16,18,20,26,28,29,31,32,34,38,40,45,47,49,50,51,56,57,59,60,61,62,63,64,65,],[8,-12,-13,-11,-16,-24,8,-29,-9,-23,8,-25,-17,-44,-45,-9,8,-28,8,-22,-14,-19,-43,-18,-26,-27,-30,-21,-8,-15,-20,-31,8,-47,]),'$end':([1,2,3,4,6,7,10,11,12,13,16,18,20,26,28,29,30,31,32,34,40,43,45,47,49,50,51,56,57,59,60,61,62,63,65,],[-12,-13,-11,-16,-24,-7,-29,-5,-1,0,-23,-3,-25,-17,-44,-45,-6,-2,-4,-28,-22,-10,-14,-19,-43,-18,-26,-27,-30,-21,-8,-15,-20,-31,-47,]),'UNIT':([0,1,2,3,4,6,7,8,9,10,16,17,20,26,28,29,34,38,39,41,42,44,45,47,49,50,51,56,57,61,62,63,65,],[10,-12,-13,-11,-16,-24,10,-40,10,-29,10,10,-25,-17,-44,-45,-28,10,10,-38,-39,10,-14,-19,-43,-18,-26,-27,-30,-15,-20,-31,-47,]),'OPEN_PAREN':([0,1,2,3,4,6,7,8,9,10,14,15,16,17,20,23,25,26,27,28,29,34,36,38,39,41,42,44,45,46,47,48,49,50,51,56,57,61,62,63,65,],[9,-12,-13,-11,-16,-24,9,-40,9,35,-46,38,9,9,-25,-41,-42,-17,35,-44,-45,-28,35,9,9,-38,-39,9,-14,35,-19,48,35,-43,-18,-26,-27,-30,-15,-20,-31,-47,]),'PERIOD':([6,10,16,20,34,51,56,57,63,65,],[-24,-29,42,-25,-28,-26,-27,-30,-31,-47,]),'STAR':([6,10,16,20,34,51,56,57,63,65,],[-24,-29,41,-25,-28,-26,-27,-30,-31,-47,]),'UINT':([0,2,4,5,8,10,19,23,24,25,27,28,29,35,36,37,38,46,48,55,66,67,],[4,21,22,28,-40,-37,-36,-41,49,-42,-37,-44,-45,-37,-37,57,4,-37,-37,64,-37,68,]),'UFLOAT':([0,5,19,35,38,55,],[-37,29,-36,-37,-37,29,]),'CLOSE_PAREN':([1,2,3,4,6,7,10,11,12,16,18,20,26,28,29,30,31,32,33,34,40,43,45,47,49,50,51,52,53,54,56,57,58,59,60,61,62,63,64,65,68,],[-12,-13,-11,-16,-24,-7,-29,-5,-1,-23,-3,-25,-17,-44,-45,-6,-2,-4,51,-28,-22,-10,-14,-19,-43,-18,-26,-34,-33,63,-27,-30,65,-21,-8,-15,-20,-31,-32,-47,-35,]),'SIGN':([0,4,8,10,21,22,23,25,27,35,36,38,46,48,66,],[19,24,-40,19,24,24,-41,-42,19,19,19,19,19,19,19,]),'CARET':([4,10,21,22,],[25,25,25,25,]),}
 
 _lr_action = {}
 for _k, _v in _lr_action_items.items():
@@ -28,7 +29,7 @@ for _k, _v in _lr_action_items.items():
       _lr_action[_x][_k] = _y
 del _lr_action_items
 
-_lr_goto_items = {'main':([0,41,],[1,66,]),'product_of_units':([0,3,6,13,23,28,29,41,],[2,22,30,32,48,51,52,2,]),'factor':([0,41,],[3,3,]),'division_product_of_units':([0,3,23,41,],[4,24,49,4,]),'inverse_unit':([0,3,23,41,],[5,25,50,5,]),'unit_expression':([0,3,6,10,13,23,28,29,41,],[6,6,6,31,6,6,6,6,6,]),'factor_fits':([0,41,],[7,7,]),'factor_float':([0,41,],[8,8,]),'factor_int':([0,41,],[9,9,]),'division':([0,3,4,23,24,41,49,81,],[10,10,28,10,28,10,28,84,]),'function':([0,3,6,10,13,23,28,29,41,],[11,11,11,11,11,11,11,11,11,]),'unit_with_power':([0,3,6,10,13,23,28,29,41,],[12,12,12,12,12,12,12,12,12,]),'signed_float':([0,41,45,58,],[16,16,71,71,]),'function_name':([0,3,6,10,13,23,28,29,41,],[18,18,18,18,18,18,18,18,18,]),'sign':([0,19,34,41,42,45,55,58,65,84,],[20,44,44,20,44,70,44,70,44,85,]),'product':([3,6,],[23,29,]),'power':([14,19,33,40,],[34,42,55,65,]),'signed_int':([14,33,34,35,40,58,],[36,54,59,62,64,76,]),'numeric_power':([19,34,42,55,65,],[43,60,67,73,78,]),'paren_expr':([45,58,],[69,69,]),'frac':([45,58,],[72,72,]),}
+_lr_goto_items = {'factor_float':([0,38,],[3,3,]),'factor_int':([0,38,],[1,1,]),'frac':([35,],[52,]),'signed_float':([0,35,38,],[2,53,2,]),'product':([16,],[39,]),'inverse_unit':([0,7,38,],[11,30,11,]),'paren_expr':([35,],[54,]),'product_of_units':([0,7,9,16,38,39,44,],[12,31,33,40,12,59,60,]),'power':([4,10,21,22,],[27,36,46,48,]),'factor':([0,38,],[7,7,]),'function_name':([0,7,9,16,17,38,39,44,],[15,15,15,15,15,15,15,15,]),'numeric_power':([10,27,36,46,48,],[34,50,56,61,62,]),'sign':([0,10,27,35,36,38,46,48,66,],[5,37,37,55,37,5,37,37,67,]),'division':([0,7,18,32,38,64,],[17,17,44,44,17,66,]),'division_product_of_units':([0,7,38,],[18,32,18,]),'function':([0,7,9,16,17,38,39,44,],[6,6,6,6,6,6,6,6,]),'unit_with_power':([0,7,9,16,17,38,39,44,],[20,20,20,20,20,20,20,20,]),'signed_int':([4,21,22,],[26,45,47,]),'main':([0,38,],[13,58,]),'unit_expression':([0,7,9,16,17,38,39,44,],[16,16,16,16,43,16,16,16,]),}
 
 _lr_goto = {}
 for _k, _v in _lr_goto_items.items():
@@ -38,61 +39,51 @@ for _k, _v in _lr_goto_items.items():
 del _lr_goto_items
 _lr_productions = [
   ("S' -> main","S'",1,None,None,None),
-  ('main -> product_of_units','main',1,'p_main','generic.py',207),
-  ('main -> factor product_of_units','main',2,'p_main','generic.py',208),
-  ('main -> factor product product_of_units','main',3,'p_main','generic.py',209),
-  ('main -> division_product_of_units','main',1,'p_main','generic.py',210),
-  ('main -> factor division_product_of_units','main',2,'p_main','generic.py',211),
-  ('main -> factor product division_product_of_units','main',3,'p_main','generic.py',212),
-  ('main -> inverse_unit','main',1,'p_main','generic.py',213),
-  ('main -> factor inverse_unit','main',2,'p_main','generic.py',214),
-  ('main -> factor product inverse_unit','main',3,'p_main','generic.py',215),
-  ('main -> factor','main',1,'p_main','generic.py',216),
-  ('division_product_of_units -> division_product_of_units division product_of_units','division_product_of_units',3,'p_division_product_of_units','generic.py',228),
-  ('division_product_of_units -> product_of_units','division_product_of_units',1,'p_division_product_of_units','generic.py',229),
-  ('inverse_unit -> division unit_expression','inverse_unit',2,'p_inverse_unit','generic.py',239),
-  ('factor -> factor_fits','factor',1,'p_factor','generic.py',245),
-  ('factor -> factor_float','factor',1,'p_factor','generic.py',246),
-  ('factor -> factor_int','factor',1,'p_factor','generic.py',247),
-  ('factor_float -> signed_float','factor_float',1,'p_factor_float','generic.py',253),
-  ('factor_float -> signed_float UINT signed_int','factor_float',3,'p_factor_float','generic.py',254),
-  ('factor_float -> signed_float UINT power numeric_power','factor_float',4,'p_factor_float','generic.py',255),
-  ('factor_int -> UINT','factor_int',1,'p_factor_int','generic.py',268),
-  ('factor_int -> UINT signed_int','factor_int',2,'p_factor_int','generic.py',269),
-  ('factor_int -> UINT power numeric_power','factor_int',3,'p_factor_int','generic.py',270),
-  ('factor_int -> UINT UINT signed_int','factor_int',3,'p_factor_int','generic.py',271),
-  ('factor_int -> UINT UINT power numeric_power','factor_int',4,'p_factor_int','generic.py',272),
-  ('factor_fits -> UINT power OPEN_PAREN signed_int CLOSE_PAREN','factor_fits',5,'p_factor_fits','generic.py',290),
-  ('factor_fits -> UINT power OPEN_PAREN UINT CLOSE_PAREN','factor_fits',5,'p_factor_fits','generic.py',291),
-  ('factor_fits -> UINT power signed_int','factor_fits',3,'p_factor_fits','generic.py',292),
-  ('factor_fits -> UINT power UINT','factor_fits',3,'p_factor_fits','generic.py',293),
-  ('factor_fits -> UINT SIGN UINT','factor_fits',3,'p_factor_fits','generic.py',294),
-  ('factor_fits -> UINT OPEN_PAREN signed_int CLOSE_PAREN','factor_fits',4,'p_factor_fits','generic.py',295),
-  ('product_of_units -> unit_expression product product_of_units','product_of_units',3,'p_product_of_units','generic.py',314),
-  ('product_of_units -> unit_expression product_of_units','product_of_units',2,'p_product_of_units','generic.py',315),
-  ('product_of_units -> unit_expression','product_of_units',1,'p_product_of_units','generic.py',316),
-  ('unit_expression -> function','unit_expression',1,'p_unit_expression','generic.py',327),
-  ('unit_expression -> unit_with_power','unit_expression',1,'p_unit_expression','generic.py',328),
-  ('unit_expression -> OPEN_PAREN product_of_units CLOSE_PAREN','unit_expression',3,'p_unit_expression','generic.py',329),
-  ('unit_with_power -> UNIT power numeric_power','unit_with_power',3,'p_unit_with_power','generic.py',338),
-  ('unit_with_power -> UNIT numeric_power','unit_with_power',2,'p_unit_with_power','generic.py',339),
-  ('unit_with_power -> UNIT','unit_with_power',1,'p_unit_with_power','generic.py',340),
-  ('numeric_power -> sign UINT','numeric_power',2,'p_numeric_power','generic.py',351),
-  ('numeric_power -> OPEN_PAREN paren_expr CLOSE_PAREN','numeric_power',3,'p_numeric_power','generic.py',352),
-  ('paren_expr -> sign UINT','paren_expr',2,'p_paren_expr','generic.py',361),
-  ('paren_expr -> signed_float','paren_expr',1,'p_paren_expr','generic.py',362),
-  ('paren_expr -> frac','paren_expr',1,'p_paren_expr','generic.py',363),
-  ('frac -> sign UINT division sign UINT','frac',5,'p_frac','generic.py',372),
-  ('sign -> SIGN','sign',1,'p_sign','generic.py',378),
-  ('sign -> <empty>','sign',0,'p_sign','generic.py',379),
-  ('product -> STAR','product',1,'p_product','generic.py',388),
-  ('product -> PERIOD','product',1,'p_product','generic.py',389),
-  ('division -> SOLIDUS','division',1,'p_division','generic.py',395),
-  ('power -> DOUBLE_STAR','power',1,'p_power','generic.py',401),
-  ('power -> CARET','power',1,'p_power','generic.py',402),
-  ('signed_int -> SIGN UINT','signed_int',2,'p_signed_int','generic.py',408),
-  ('signed_float -> sign UINT','signed_float',2,'p_signed_float','generic.py',414),
-  ('signed_float -> sign UFLOAT','signed_float',2,'p_signed_float','generic.py',415),
-  ('function_name -> FUNCNAME','function_name',1,'p_function_name','generic.py',421),
-  ('function -> function_name OPEN_PAREN main CLOSE_PAREN','function',4,'p_function','generic.py',427),
+  ('main -> product_of_units','main',1,'p_main','astropy/units/format/generic.py',158),
+  ('main -> factor product_of_units','main',2,'p_main','astropy/units/format/generic.py',159),
+  ('main -> division_product_of_units','main',1,'p_main','astropy/units/format/generic.py',160),
+  ('main -> factor division_product_of_units','main',2,'p_main','astropy/units/format/generic.py',161),
+  ('main -> inverse_unit','main',1,'p_main','astropy/units/format/generic.py',162),
+  ('main -> factor inverse_unit','main',2,'p_main','astropy/units/format/generic.py',163),
+  ('main -> factor','main',1,'p_main','astropy/units/format/generic.py',164),
+  ('division_product_of_units -> division_product_of_units division product_of_units','division_product_of_units',3,'p_division_product_of_units','astropy/units/format/generic.py',174),
+  ('division_product_of_units -> product_of_units','division_product_of_units',1,'p_division_product_of_units','astropy/units/format/generic.py',175),
+  ('inverse_unit -> division unit_expression','inverse_unit',2,'p_inverse_unit','astropy/units/format/generic.py',185),
+  ('factor -> factor_float','factor',1,'p_factor','astropy/units/format/generic.py',191),
+  ('factor -> factor_int','factor',1,'p_factor','astropy/units/format/generic.py',192),
+  ('factor_float -> signed_float','factor_float',1,'p_factor_float','astropy/units/format/generic.py',198),
+  ('factor_float -> signed_float UINT signed_int','factor_float',3,'p_factor_float','astropy/units/format/generic.py',199),
+  ('factor_float -> signed_float UINT power numeric_power','factor_float',4,'p_factor_float','astropy/units/format/generic.py',200),
+  ('factor_int -> UINT','factor_int',1,'p_factor_int','astropy/units/format/generic.py',211),
+  ('factor_int -> UINT signed_int','factor_int',2,'p_factor_int','astropy/units/format/generic.py',212),
+  ('factor_int -> UINT power numeric_power','factor_int',3,'p_factor_int','astropy/units/format/generic.py',213),
+  ('factor_int -> UINT UINT signed_int','factor_int',3,'p_factor_int','astropy/units/format/generic.py',214),
+  ('factor_int -> UINT UINT power numeric_power','factor_int',4,'p_factor_int','astropy/units/format/generic.py',215),
+  ('product_of_units -> unit_expression product product_of_units','product_of_units',3,'p_product_of_units','astropy/units/format/generic.py',231),
+  ('product_of_units -> unit_expression product_of_units','product_of_units',2,'p_product_of_units','astropy/units/format/generic.py',232),
+  ('product_of_units -> unit_expression','product_of_units',1,'p_product_of_units','astropy/units/format/generic.py',233),
+  ('unit_expression -> function','unit_expression',1,'p_unit_expression','astropy/units/format/generic.py',244),
+  ('unit_expression -> unit_with_power','unit_expression',1,'p_unit_expression','astropy/units/format/generic.py',245),
+  ('unit_expression -> OPEN_PAREN product_of_units CLOSE_PAREN','unit_expression',3,'p_unit_expression','astropy/units/format/generic.py',246),
+  ('unit_with_power -> UNIT power numeric_power','unit_with_power',3,'p_unit_with_power','astropy/units/format/generic.py',255),
+  ('unit_with_power -> UNIT numeric_power','unit_with_power',2,'p_unit_with_power','astropy/units/format/generic.py',256),
+  ('unit_with_power -> UNIT','unit_with_power',1,'p_unit_with_power','astropy/units/format/generic.py',257),
+  ('numeric_power -> sign UINT','numeric_power',2,'p_numeric_power','astropy/units/format/generic.py',268),
+  ('numeric_power -> OPEN_PAREN paren_expr CLOSE_PAREN','numeric_power',3,'p_numeric_power','astropy/units/format/generic.py',269),
+  ('paren_expr -> sign UINT','paren_expr',2,'p_paren_expr','astropy/units/format/generic.py',278),
+  ('paren_expr -> signed_float','paren_expr',1,'p_paren_expr','astropy/units/format/generic.py',279),
+  ('paren_expr -> frac','paren_expr',1,'p_paren_expr','astropy/units/format/generic.py',280),
+  ('frac -> sign UINT division sign UINT','frac',5,'p_frac','astropy/units/format/generic.py',289),
+  ('sign -> SIGN','sign',1,'p_sign','astropy/units/format/generic.py',295),
+  ('sign -> <empty>','sign',0,'p_sign','astropy/units/format/generic.py',296),
+  ('product -> STAR','product',1,'p_product','astropy/units/format/generic.py',305),
+  ('product -> PERIOD','product',1,'p_product','astropy/units/format/generic.py',306),
+  ('division -> SOLIDUS','division',1,'p_division','astropy/units/format/generic.py',312),
+  ('power -> DOUBLE_STAR','power',1,'p_power','astropy/units/format/generic.py',318),
+  ('power -> CARET','power',1,'p_power','astropy/units/format/generic.py',319),
+  ('signed_int -> SIGN UINT','signed_int',2,'p_signed_int','astropy/units/format/generic.py',325),
+  ('signed_float -> sign UINT','signed_float',2,'p_signed_float','astropy/units/format/generic.py',331),
+  ('signed_float -> sign UFLOAT','signed_float',2,'p_signed_float','astropy/units/format/generic.py',332),
+  ('function_name -> FUNCNAME','function_name',1,'p_function_name','astropy/units/format/generic.py',338),
+  ('function -> function_name OPEN_PAREN main CLOSE_PAREN','function',4,'p_function','astropy/units/format/generic.py',344),
 ]
