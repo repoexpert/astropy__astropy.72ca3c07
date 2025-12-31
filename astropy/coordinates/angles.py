@@ -153,7 +153,12 @@ class Angle(u.SpecificTypeQuantity):
 
     @staticmethod
     def _convert_unit_to_angle_unit(unit):
-        return u.hourangle if unit is u.hour else unit
+        if unit is not None:
+            unit = u.Unit(unit)
+
+            if unit is u.hour:
+                unit = u.hourangle
+        return unit
 
     def _set_unit(self, unit):
         super()._set_unit(self._convert_unit_to_angle_unit(unit))
@@ -629,18 +634,15 @@ class Longitude(Angle):
     """
 
     _wrap_angle = None
-    _default_wrap_angle = Angle(360 * u.deg)
     info = LongitudeInfo()
 
     def __new__(cls, angle, unit=None, wrap_angle=None, **kwargs):
         # Forbid creating a Long from a Lat.
         if isinstance(angle, Latitude):
-            raise TypeError("A Longitude angle cannot be created from "
-                            "a Latitude angle.")
-        self = super().__new__(cls, angle, unit=unit, **kwargs)
-        if wrap_angle is None:
-            wrap_angle = getattr(angle, 'wrap_angle', self._default_wrap_angle)
-        self.wrap_angle = wrap_angle
+            raise TypeError("A Longitude angle cannot be created from a Latitude angle")
+        self = super(Longitude, cls).__new__(cls, angle, unit=unit, **kwargs)
+        self.wrap_angle = (wrap_angle if wrap_angle is not None
+                           else getattr(angle, 'wrap_angle', 360 * u.deg))
         return self
 
     def __setitem__(self, item, value):
@@ -683,10 +685,9 @@ class Longitude(Angle):
 
     def __array_finalize__(self, obj):
         super().__array_finalize__(obj)
-        self._wrap_angle = getattr(obj, '_wrap_angle',
-                                   self._default_wrap_angle)
+        self._wrap_angle = getattr(obj, '_wrap_angle', 360 * u.deg)
 
     # Any calculation should drop to Angle
-    def __array_ufunc__(self, *args, **kwargs):
-        results = super().__array_ufunc__(*args, **kwargs)
-        return _no_angle_subclass(results)
+    def __array_wrap__(self, obj, context=None):
+        obj = super(Longitude, self).__array_wrap__(obj, context)
+        return _no_angle_subclass(obj)
