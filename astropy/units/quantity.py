@@ -1006,6 +1006,18 @@ class Quantity(np.ndarray):
         """ Division between `Quantity` objects. """
         return self.__rtruediv__(other)
 
+    def __divmod__(self, other):
+        if isinstance(other, (str, UnitBase)):
+            return (self / other,
+                    self._new_view(np.array(0.), dimensionless_unscaled))
+
+        other_value = self._to_own_unit(other)
+        result_tuple = super(Quantity, self.__class__).__divmod__(
+            self.view(np.ndarray), other_value)
+
+        return (self._new_view(result_tuple[0], dimensionless_unscaled),
+                self._new_view(result_tuple[1]))
+
     def __pow__(self, other):
         if isinstance(other, Fraction):
             # Avoid getting object arrays by raising the value to a Fraction.
