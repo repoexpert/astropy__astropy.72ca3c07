@@ -407,10 +407,6 @@ class TimeBase(ShapedLikeNDArray):
             formats = [(name, cls) for name, cls in self.FORMATS.items()
                        if issubclass(cls, TimeUnique)]
 
-            # AstropyTime is a pseudo-format that isn't in the TIME_FORMATS registry,
-            # but try to guess it at the end.
-            formats.append(('astropy_time', TimeAstropyTime))
-
         elif not (isinstance(format, str)
                   and format.lower() in self.FORMATS):
             if format is None:
@@ -458,19 +454,7 @@ class TimeBase(ShapedLikeNDArray):
 
     @property
     def format(self):
-        """
-        Get or set time format.
-
-        The format defines the way times are represented when accessed via the
-        ``.value`` attribute.  By default it is the same as the format used for
-        initializing the `Time` instance, but it can be set to any other value
-        that could be used for initialization.  These can be listed with::
-
-          >>> list(Time.FORMATS)
-          ['jd', 'mjd', 'decimalyear', 'unix', 'unix_tai', 'unix_ptp', 'cxcsec',
-           'gps', 'plot_date', 'stardate', 'datetime', 'ymdhms', 'iso', 'isot',
-           'yday', 'datetime64', 'fits', 'byear', 'jyear', 'byear_str', 'jyear_str']
-        """
+        """Get time format"""
         return self._format
 
     @format.setter
