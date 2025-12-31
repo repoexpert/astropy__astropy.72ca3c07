@@ -3109,18 +3109,8 @@ reduce these to 2 dimensions using the naxis kwarg.
                     if wcs_new.sip is not None:
                         sip_crpix[wcs_index] -= iview.start
 
-            try:
-                # range requires integers but the other attributes can also
-                # handle arbitrary values, so this needs to be in a try/except.
-                nitems = len(builtins.range(self._naxis[wcs_index])[iview])
-            except TypeError as exc:
-                if 'indices must be integers' not in str(exc):
-                    raise
-                warnings.warn("NAXIS{} attribute is not updated because at "
-                              "least one index ('{}') is no integer."
-                              "".format(wcs_index, iview), AstropyUserWarning)
-            else:
-                wcs_new._naxis[wcs_index] = nitems
+            nitems = len(builtins.range(self._naxis[wcs_index])[iview])
+            wcs_new._naxis[wcs_index] = nitems
 
         if wcs_new.sip is not None:
             wcs_new.sip = Sip(self.sip.a, self.sip.b, self.sip.ap, self.sip.bp,
