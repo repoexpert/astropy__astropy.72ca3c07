@@ -237,7 +237,7 @@ class WCS(FITSWCSAPIMixin, WCSBase):
 
     Parameters
     ----------
-    header : astropy.io.fits header object, Primary HDU, Image HDU, string, dict-like, or None, optional
+    header : astropy.io.fits header object, string or None, optional
         If *header* is not provided or None, the object will be
         initialized to default values.
 
@@ -409,16 +409,9 @@ class WCS(FITSWCSAPIMixin, WCSBase):
             elif isinstance(header, fits.hdu.image._ImageBaseHDU):
                 header = header.header
             elif not isinstance(header, fits.Header):
-                try:
-                    # Accept any dict-like object
-                    orig_header = header
-                    header = fits.Header()
-                    for dict_key in orig_header.keys():
-                        header[dict_key] = orig_header[dict_key]
-                except TypeError:
-                    raise TypeError(
-                        "header must be a string, an astropy.io.fits.Header "
-                        "object, or a dict-like object")
+                raise TypeError(
+                    "header must be a string or an astropy.io.fits.Header "
+                    "object")
 
             if isinstance(header, fits.Header):
                 header_string = header.tostring().rstrip()
