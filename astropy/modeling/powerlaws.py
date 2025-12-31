@@ -51,7 +51,7 @@ class PowerLaw1D(Fittable1DModel):
 
     @staticmethod
     def fit_deriv(x, amplitude, x_0, alpha):
-        """One dimensional power law derivative with respect to parameters"""
+        """One dimensional power law derivative"""
 
         xx = x / x_0
 
@@ -121,7 +121,7 @@ class BrokenPowerLaw1D(Fittable1DModel):
 
     @staticmethod
     def fit_deriv(x, amplitude, x_break, alpha_1, alpha_2):
-        """One dimensional broken power law derivative with respect to parameters"""
+        """One dimensional broken power law derivative"""
 
         alpha = np.where(x < x_break, alpha_1, alpha_2)
         xx = x / x_break
@@ -420,7 +420,7 @@ class ExponentialCutoffPowerLaw1D(Fittable1DModel):
 
     @staticmethod
     def fit_deriv(x, amplitude, x_0, alpha, x_cutoff):
-        """One dimensional exponential cutoff power law derivative with respect to parameters"""
+        """One dimensional exponential cutoff power law derivative"""
 
         xx = x / x_0
         xc = x / x_cutoff
@@ -486,7 +486,7 @@ class LogParabola1D(Fittable1DModel):
 
     @staticmethod
     def fit_deriv(x, amplitude, x_0, alpha, beta):
-        """One dimensional log parabola derivative with respect to parameters"""
+        """One dimensional log parabola derivative"""
 
         xx = x / x_0
         log_xx = np.log(xx)

@@ -447,14 +447,14 @@ class LinearLSQFitter(metaclass=_FitterMeta):
     @staticmethod
     def _deriv_with_constraints(model, param_indices, x=None, y=None):
         if y is None:
-            d = np.array(model.fit_deriv(x, *model.parameters))
+            d = np.array(model.deriv(x, *model.parameters))
         else:
-            d = np.array(model.fit_deriv(x, y, *model.parameters))
+            d = np.array(model.deriv(x, y, *model.parameters))
 
-        if model.col_fit_deriv:
+        if model.col_deriv:
             return d[param_indices]
         else:
-            return d[..., param_indices]
+            return d[:, param_indices]
 
     def _map_domain_window(self, model, x, y=None):
         """
@@ -586,7 +586,7 @@ class LinearLSQFitter(metaclass=_FitterMeta):
                                                               x=x))
                 fixderivs = self._deriv_with_constraints(model_copy, fixparam_indices, x=x)
             else:
-                lhs = np.asarray(model_copy.fit_deriv(x, *model_copy.parameters))
+                lhs = model_copy.deriv(x, *model_copy.parameters)
             sum_of_implicit_terms = model_copy.sum_of_implicit_terms(x)
             rhs = y
         else:
@@ -613,7 +613,7 @@ class LinearLSQFitter(metaclass=_FitterMeta):
                                                          fixparam_indices,
                                                          x=x, y=y)
             else:
-                lhs = np.asanyarray(model_copy.fit_deriv(x, y, *model_copy.parameters))
+                lhs = model_copy.deriv(x, y, *model_copy.parameters)
             sum_of_implicit_terms = model_copy.sum_of_implicit_terms(x, y)
 
             if len(model_copy) > 1:
@@ -653,7 +653,7 @@ class LinearLSQFitter(metaclass=_FitterMeta):
                     weights = weights.flatten()
 
         # If the derivative is defined along rows (as with non-linear models)
-        if model_copy.col_fit_deriv:
+        if model_copy.col_deriv:
             lhs = np.asarray(lhs).T
 
         # Some models (eg. Polynomial1D) don't flatten multi-dimensional inputs
@@ -1063,7 +1063,7 @@ class LevMarLSQFitter(metaclass=_FitterMeta):
         self._calc_uncertainties=calc_uncertainties
         super().__init__()
 
-    def objective_function(self, fps, *args):
+    def errorfunc(self, fps, *args):
         """
         Function to minimize.
 
@@ -1130,7 +1130,7 @@ class LevMarLSQFitter(metaclass=_FitterMeta):
             assumed that the relative errors in the functions are
             of the order of the machine precision.
         estimate_jacobian : bool
-            If False (default) and if the model has a fit_deriv method,
+            If False (default) and if the model has a deriv method,
             it will be used. Otherwise the Jacobian will be estimated.
             If True, the Jacobian will be estimated in any case.
         equivalencies : list or None, optional and keyword-only argument
@@ -1148,18 +1148,22 @@ class LevMarLSQFitter(metaclass=_FitterMeta):
 
         model_copy = _validate_model(model, self.supported_constraints)
         farg = (model_copy, weights, ) + _convert_input(x, y, z)
-        if model_copy.fit_deriv is None or estimate_jacobian:
+        if len(model_copy) != 1:
+            # for now only single data sets ca be fitted
+            raise ValueError("NonLinearLSQFitter can only fit one "
+                             "data set at a time")
+        if model_copy.deriv is None or estimate_jacobian:
             dfunc = None
         else:
             dfunc = self._wrap_deriv
-        init_values, _ = _model_to_fit_params(model_copy)
-        fitparams, cov_x, dinfo, mess, ierr = optimize.leastsq(
-            self.objective_function, init_values, args=farg, Dfun=dfunc,
-            col_deriv=model_copy.col_fit_deriv, maxfev=maxiter, epsfcn=epsilon,
-            xtol=acc, full_output=True)
-        _fitter_to_model_params(model_copy, fitparams)
+        init_values, _ = model_copy._model_to_fit_params()
+        fitparams, status, dinfo, mess, ierr = optimize.leastsq(
+            self.errorfunc, init_values, args=farg, Dfun=dfunc,
+            col_deriv=model_copy.col_deriv, maxfev=maxiter, epsfcn=epsilon,
+            full_output=True)
+        self._fitter_to_model_params(model_copy, fitparams)
         self.fit_info.update(dinfo)
-        self.fit_info['cov_x'] = cov_x
+        self.fit_info['cov_x'] = status
         self.fit_info['message'] = mess
         self.fit_info['ierr'] = ierr
         if ierr not in [1, 2, 3, 4]:
@@ -1168,10 +1172,10 @@ class LevMarLSQFitter(metaclass=_FitterMeta):
                           AstropyUserWarning)
 
         # now try to compute the true covariance matrix
-        if (len(y) > len(init_values)) and cov_x is not None:
-            sum_sqrs = np.sum(self.objective_function(fitparams, *farg)**2)
+        if (len(y) > len(init_values)) and status is not None:
+            sum_sqrs = np.sum(self.errorfunc(fitparams, *farg)**2)
             dof = len(y) - len(init_values)
-            self.fit_info['param_cov'] = cov_x * sum_sqrs / dof
+            self.fit_info['param_cov'] = status * sum_sqrs / dof
         else:
             self.fit_info['param_cov'] = None
 
@@ -1183,7 +1187,7 @@ class LevMarLSQFitter(metaclass=_FitterMeta):
         return model_copy
 
     @staticmethod
-    def _wrap_deriv(params, model, weights, x, y, z=None):
+    def _wrap_deriv(params, model, x, y, z=None):
         """
         Wraps the method calculating the Jacobian of the function to account
         for model constraints.
@@ -1193,24 +1197,13 @@ class LevMarLSQFitter(metaclass=_FitterMeta):
         this function.
         """
 
-        if weights is None:
-            weights = 1.0
-
         if any(model.fixed.values()) or any(model.tied.values()):
             # update the parameters with the current values from the fitter
             _fitter_to_model_params(model, params)
             if z is None:
-                full = np.array(model.fit_deriv(x, *model.parameters))
-                if not model.col_fit_deriv:
-                    full_deriv = np.ravel(weights) * full.T
-                else:
-                    full_deriv = np.ravel(weights) * full
+                full_deriv = np.array(model.deriv(x, *model.parameters))
             else:
-                full = np.array([np.ravel(_) for _ in model.fit_deriv(x, y, *model.parameters)])
-                if not model.col_fit_deriv:
-                    full_deriv = np.ravel(weights) * full.T
-                else:
-                    full_deriv = np.ravel(weights) * full
+                full_deriv = np.array(model.deriv(x, y, *model.parameters))
 
             pars = [getattr(model, name) for name in model.param_names]
             fixed = [par.fixed for par in pars]
@@ -1220,21 +1213,18 @@ class LevMarLSQFitter(metaclass=_FitterMeta):
             fix_and_tie = np.logical_or(fixed, tied)
             ind = np.logical_not(fix_and_tie)
 
-            if not model.col_fit_deriv:
-                residues = np.asarray(full_deriv[np.nonzero(ind)]).T
+            if not model.col_deriv:
+                full_deriv = np.asarray(full_deriv).T
+                residues = np.asarray(full_deriv[np.nonzero(ind)])
             else:
                 residues = full_deriv[np.nonzero(ind)]
 
             return [np.ravel(_) for _ in residues]
         else:
             if z is None:
-                return [np.ravel(_) for _ in np.ravel(weights) *
-                        np.array(model.fit_deriv(x, *params))]
+                return model.deriv(x, *params)
             else:
-                if not model.col_fit_deriv:
-                    return [np.ravel(_) for _ in
-                            (np.ravel(weights) * np.array(model.fit_deriv(x, y, *params)).T).T]
-                return [np.ravel(_) for _ in weights * np.array(model.fit_deriv(x, y, *params))]
+                return [np.ravel(_) for _ in model.deriv(x, y, *params)]
 
 
 class SLSQPLSQFitter(Fitter):

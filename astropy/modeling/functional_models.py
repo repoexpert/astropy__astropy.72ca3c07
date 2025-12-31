@@ -164,7 +164,7 @@ class Gaussian1D(Fittable1DModel):
         return amplitude * np.exp(- 0.5 * (x - mean) ** 2 / stddev ** 2)
 
     @staticmethod
-    def fit_deriv(x, amplitude, mean, stddev):
+    def deriv(x, amplitude, mean, stddev):
         """
         Gaussian1D model function derivatives.
         """
@@ -375,9 +375,9 @@ class Gaussian2D(Fittable2DModel):
                                     (c * ydiff ** 2)))
 
     @staticmethod
-    def fit_deriv(x, y, amplitude, x_mean, y_mean, x_stddev, y_stddev, theta):
-        """Two dimensional Gaussian function derivative with respect to parameters"""
-
+    def deriv(x, y, amplitude, x_mean, y_mean, x_stddev, y_stddev, theta):
+        """Two dimensional Gaussian function derivative"""
+        # Derivatives are not checked yet
         cost = np.cos(theta)
         sint = np.sin(theta)
         cost2 = np.cos(theta) ** 2
@@ -780,7 +780,7 @@ class Sine1D(Fittable1DModel):
         return amplitude * np.sin(argument)
 
     @staticmethod
-    def fit_deriv(x, amplitude, frequency, phase):
+    def deriv(x, amplitude, frequency, phase):
         """One dimensional Sine model derivative"""
 
         d_amplitude = np.sin(TWOPI * frequency * x + TWOPI * phase)
@@ -834,8 +834,8 @@ class Linear1D(Fittable1DModel):
         return slope * x + intercept
 
     @staticmethod
-    def fit_deriv(x, *params):
-        """One dimensional Line model derivative with respect to parameters"""
+    def deriv(x, *params):
+        """One dimensional Line model derivative"""
 
         d_slope = x
         d_intercept = np.ones_like(x)
@@ -967,8 +967,8 @@ class Lorentz1D(Fittable1DModel):
                                                   (fwhm / 2.) ** 2))
 
     @staticmethod
-    def fit_deriv(x, amplitude, x_0, fwhm):
-        """One dimensional Lorentzian model derivative with respect to parameters"""
+    def deriv(x, amplitude, x_0, fwhm):
+        """One dimensional Lorentzian model derivative"""
 
         d_amplitude = fwhm ** 2 / (fwhm ** 2 + (x - x_0) ** 2)
         d_x_0 = (amplitude * d_amplitude * (2 * x - 2 * x_0) /
@@ -1173,8 +1173,8 @@ class Const1D(Fittable1DModel):
         return x
 
     @staticmethod
-    def fit_deriv(x, amplitude):
-        """One dimensional Constant model derivative with respect to parameters"""
+    def deriv(x, amplitude):
+        """One dimensional Constant model derivative"""
 
         d_amplitude = np.ones_like(x)
         return [d_amplitude]
@@ -2236,8 +2236,8 @@ class Moffat1D(Fittable1DModel):
         return amplitude * (1 + ((x - x_0) / gamma) ** 2) ** (-alpha)
 
     @staticmethod
-    def fit_deriv(x, amplitude, x_0, gamma, alpha):
-        """One dimensional Moffat model derivative with respect to parameters"""
+    def deriv(x, amplitude, x_0, gamma, alpha):
+        """One dimensional Beta model derivative"""
 
         fac = (1 + (x - x_0) ** 2 / gamma ** 2)
         d_A = fac ** (-alpha)
@@ -2313,8 +2313,8 @@ class Moffat2D(Fittable2DModel):
         return amplitude * (1 + rr_gg) ** (-alpha)
 
     @staticmethod
-    def fit_deriv(x, y, amplitude, x_0, y_0, gamma, alpha):
-        """Two dimensional Moffat model derivative with respect to parameters"""
+    def deriv(x, y, amplitude, x_0, y_0, gamma, alpha):
+        """Two dimensional Beta model derivative"""
 
         rr_gg = ((x - x_0) ** 2 + (y - y_0) ** 2) / gamma ** 2
         d_A = (1 + rr_gg) ** (-alpha)

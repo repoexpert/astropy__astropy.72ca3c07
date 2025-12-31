@@ -35,7 +35,7 @@ class PolynomialBase(FittableModel):
     _param_names = ()
 
     linear = True
-    col_fit_deriv = False
+    col_deriv = False
 
     @property
     def param_names(self):
@@ -456,7 +456,7 @@ class Chebyshev1D(_PolyDomainWindow1D):
         super().__init__(degree, domain=domain, window=window, n_models=n_models,
                          model_set_axis=model_set_axis, name=name, meta=meta, **params)
 
-    def fit_deriv(self, x, *params):
+    def deriv(self, x, *params):
         """
         Computes the Vandermonde matrix.
 
@@ -815,7 +815,7 @@ class Legendre1D(_PolyDomainWindow1D):
             x = poly_map_domain(x, self.domain, self.window)
         return self.clenshaw(x, coeffs)
 
-    def fit_deriv(self, x, *params):
+    def deriv(self, x, *params):
         """
         Computes the Vandermonde matrix.
 
@@ -918,7 +918,7 @@ class Polynomial1D(_PolyDomainWindow1D):
             x = poly_map_domain(x, self.domain, self.window)
         return self.horner(x, coeffs)
 
-    def fit_deriv(self, x, *params):
+    def deriv(self, x, *params):
         """
         Computes the Vandermonde matrix.
 
@@ -1075,7 +1075,7 @@ class Polynomial2D(PolynomialModel):
                                  ('Y_Window', self.y_window)],
                                  self._default_domain_window)
 
-    def fit_deriv(self, x, y, *params):
+    def deriv(self, x, y, *params):
         """
         Computes the Vandermonde matrix.
 
@@ -1278,7 +1278,7 @@ class Chebyshev2D(OrthoPolynomialBase):
             kfunc[n] = 2 * y * kfunc[n - 1] - kfunc[n - 2]
         return kfunc
 
-    def fit_deriv(self, x, y, *params):
+    def deriv(self, x, y, *params):
         """
         Derivatives with respect to the coefficients.
 
@@ -1419,7 +1419,7 @@ class Legendre2D(OrthoPolynomialBase):
                                   (n - 1) * kfunc[n + x_terms - 2]) / (n)
         return kfunc
 
-    def fit_deriv(self, x, y, *params):
+    def deriv(self, x, y, *params):
         """
         Derivatives with respect to the coefficients.
         This is an array with Legendre polynomials:
