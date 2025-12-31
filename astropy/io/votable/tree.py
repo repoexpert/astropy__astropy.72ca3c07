@@ -410,9 +410,6 @@ class Element:
     A base class for all classes that represent XML elements in the
     VOTABLE file.
     """
-    _element_name = ''
-    _attr_list = []
-
     def _add_unknown_tag(self, iterator, tag, data, config, pos):
         warn_or_raise(W10, W10, tag, config, pos)
 
@@ -466,6 +463,8 @@ class SimpleElement(Element):
     A base class for simple elements, such as FIELD, PARAM and INFO
     that don't require any special parsing or outputting machinery.
     """
+    _element_name = ''
+    _attr_list = []
 
     def __init__(self):
         Element.__init__(self)
@@ -1973,7 +1972,7 @@ class ParamRef(SimpleElement, _UtypeProperty, _UcdProperty):
 
     def get_ref(self):
         """
-        Lookup the :class:`Param` instance that this :class:``PARAMref``
+        Lookup the :class:`Param` instance that this class:``PARAMref``
         references.
         """
         for param in self._table._votable.iter_fields_and_params():
@@ -3132,8 +3131,7 @@ class Resource(Element, _IDProperty, _NameProperty, _UtypeProperty,
 
     def __repr__(self):
         buff = io.StringIO()
-        w = XMLWriter(buff)
-        w.element(
+        XMLWriter(buff).element(
             self._element_name,
             attrib=w.object_attrs(self, self._attr_list))
         return buff.getvalue().strip()
