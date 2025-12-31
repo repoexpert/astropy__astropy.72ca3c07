@@ -639,8 +639,9 @@ class Quantity(np.ndarray):
         # patch to pickle Quantity objects (ndarray subclasses), see
         # http://www.mail-archive.com/numpy-discussion@scipy.org/msg02446.html
 
-        object_state = list(super().__reduce__())
-        object_state[2] = (object_state[2], self.__dict__)
+        object_state = list(np.ndarray.__reduce__(self))
+        subclass_state = (self._unit,)
+        object_state[2] = (object_state[2], subclass_state)
         return tuple(object_state)
 
     def __setstate__(self, state):
@@ -648,8 +649,10 @@ class Quantity(np.ndarray):
         # http://www.mail-archive.com/numpy-discussion@scipy.org/msg02446.html
 
         nd_state, own_state = state
-        super().__setstate__(nd_state)
-        self.__dict__.update(own_state)
+        np.ndarray.__setstate__(self, nd_state)
+
+        unit, = own_state
+        self._unit = unit
 
     info = QuantityInfo()
 
