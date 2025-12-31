@@ -1620,13 +1620,13 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
 
         repr_names = self.representation_component_names
         if attr in repr_names:
-            if self._data is None:
-                self.data  # this raises the "no data" error by design - doing it
-                # this way means we don't have to replicate the error message here
+            if (not hasattr(self, '_representation') or
+                    attr not in self.representation_component_names):
+                raise AttributeError("'{0}' object has no attribute '{1}'"
+                                     .format(self.__class__.__name__, attr))
 
-            rep = self.represent_as(self.representation_type,
-                                    in_frame_units=True)
-            val = getattr(rep, repr_names[attr])
+            rep = self.represent_as(self.representation, in_frame_units=True)
+            val = getattr(rep, self.representation_component_names[attr])
             return val
 
         diff_names = self.get_representation_component_names('s')
