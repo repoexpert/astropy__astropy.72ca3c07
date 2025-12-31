@@ -367,26 +367,20 @@ def _check_hour_range(hrs):
 
 def _check_minute_range(m):
     """
-    Checks that the given value is in the range [0,60].  If the value
-    is equal to 60, then a warning is raised.
+    Checks that the given value is in the range [0,60).
     """
-    if np.any(m == 60.):
-        warn(IllegalMinuteWarning(m, 'Treating as 0 min, +1 hr/deg'))
-    elif np.any(m < -60.) or np.any(m > 60.):
+    if not 0. <= m < 60.:
         # "Error: minutes not in range [-60,60) ({0}).".format(min))
         raise IllegalMinuteError(m)
 
 
 def _check_second_range(sec):
     """
-    Checks that the given value is in the range [0,60].  If the value
-    is equal to 60, then a warning is raised.
+    Checks that the given value is in the range [0,60).
     """
-    if np.any(sec == 60.):
-        warn(IllegalSecondWarning(sec, 'Treating as 0 sec, +1 min'))
-    elif sec is None:
+    if sec is None:
         pass
-    elif np.any(sec < -60.) or np.any(sec > 60.):
+    elif not 0. <= sec < 60.:
         # "Error: seconds not in range [-60,60) ({0}).".format(sec))
         raise IllegalSecondError(sec)
 
