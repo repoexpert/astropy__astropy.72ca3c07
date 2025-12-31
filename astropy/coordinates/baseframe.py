@@ -449,15 +449,9 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
                     repr_kwargs[nmrep] = kwargs.pop(nmkw)
 
             # special-case the Spherical->UnitSpherical if no `distance`
+            # TODO: possibly generalize this somehow?
 
             if repr_kwargs:
-                # TODO: determine how to get rid of the part before the "try" -
-                # currently removing it has a performance regression for
-                # unitspherical because of the try-related overhead.
-                # Also frames have no way to indicate what the "distance" is
-                if repr_kwargs.get('distance', True) is None:
-                    del repr_kwargs['distance']
-
                 if (issubclass(representation_cls,
                                r.SphericalRepresentation)
                         and 'distance' not in repr_kwargs):
@@ -471,19 +465,14 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
                     # attributes more human-readable.  Without this the names
                     # come from the representation instead of the frame's
                     # attribute names.
-                    try:
-                        representation_data = (
-                            representation_cls._unit_representation(
-                                copy=copy, **repr_kwargs))
-                    except Exception:
-                        msg = str(e)
-                        names = self.get_representation_component_names()
-                        for frame_name, repr_name in names.items():
-                            msg = msg.replace(repr_name, frame_name)
-                        msg = msg.replace('__init__()',
-                                          f'{self.__class__.__name__}()')
-                        e.args = (msg,)
-                        raise e
+                    msg = str(e)
+                    names = self.get_representation_component_names()
+                    for frame_name, repr_name in names.items():
+                        msg = msg.replace(repr_name, frame_name)
+                    msg = msg.replace('__init__()',
+                                      '{0}()'.format(self.__class__.__name__))
+                    e.args = (msg,)
+                    raise
 
             # Now we handle the Differential data:
             # Get any differential data passed in to the frame initializer
@@ -1390,13 +1379,12 @@ class BaseCoordinateFrame(ShapedLikeNDArray,
         if not self.has_data:
             return ''
 
-        if self.representation_type:
-            if (hasattr(self.representation_type, '_unit_representation')
-                    and isinstance(self.data,
-                                   self.representation_type._unit_representation)):
+        if self.representation:
+            if (issubclass(self.representation, r.SphericalRepresentation) and
+                    isinstance(self.data, r.UnitSphericalRepresentation)):
                 rep_cls = self.data.__class__
             else:
-                rep_cls = self.representation_type
+                rep_cls = self.representation
 
             if 's' in self.data.differentials:
                 dif_cls = self.get_representation_cls('s')
