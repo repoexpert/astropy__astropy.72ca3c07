@@ -8,7 +8,7 @@ import numpy as np
 
 from astropy.nddata.nduncertainty import NDUncertainty
 from astropy.units import dimensionless_unscaled
-from astropy.utils import format_doc, sharedmethod
+from astropy.utils import format_doc
 
 __all__ = ['NDArithmeticMixin']
 
@@ -18,14 +18,14 @@ __all__ = ['NDArithmeticMixin']
 _arit_doc = """
     Performs {name} by evaluating ``self`` {op} ``operand``.
 
+    For the inverse operation or operations between different subclasses take a
+    look at
+    :meth:`~astropy.nddata.NDArithmeticMixin.ic_{name}` .
+
     Parameters
     ----------
-    operand, operand2 : `NDData`-like instance or convertible to one.
-        If ``operand2`` is ``None`` or not given it will perform the operation
-        ``self`` {op} ``operand``.
-        If ``operand2`` is given it will perform ``operand`` {op} ``operand2``.
-        If the method was called on a class rather than on the instance
-        ``operand2`` must be given.
+    operand : `NDData`-like instance or convertible to one.
+        The second operand in the operation.
 
     propagate_uncertainties : `bool` or ``None``, optional
         If ``None`` the result will have no uncertainty. If ``False`` the
@@ -33,49 +33,6 @@ _arit_doc = """
         uncertainty. If ``True`` the result will have a correctly propagated
         uncertainty from the uncertainties of the operands but this assumes
         that the uncertainties are `NDUncertainty`-like. Default is ``True``.
-
-        .. versionchanged:: 1.2
-            This parameter must be given as keyword-parameter. Using it as
-            positional parameter is deprecated.
-            ``None`` was added as valid parameter value.
-
-    handle_mask : callable, ``'first_found'`` or ``None``, optional
-        If ``None`` the result will have no mask. If ``'first_found'`` the
-        result will have a copied version of the first operand that has a
-        mask). If it is a callable then the specified callable must
-        create the results ``mask`` and if necessary provide a copy.
-        Default is `numpy.logical_or`.
-
-        .. versionadded:: 1.2
-
-    handle_meta : callable, ``'first_found'`` or ``None``, optional
-        If ``None`` the result will have no meta. If ``'first_found'`` the
-        result will have a copied version of the first operand that has a
-        (not empty) meta. If it is a callable then the specified callable must
-        create the results ``meta`` and if necessary provide a copy.
-        Default is ``None``.
-
-        .. versionadded:: 1.2
-
-    compare_wcs : callable, ``'first_found'`` or ``None``, optional
-        If ``None`` the result will have no wcs and no comparison between
-        the wcs of the operands is made. If ``'first_found'`` the
-        result will have a copied version of the first operand that has a
-        wcs. If it is a callable then the specified callable must
-        compare the ``wcs``. The resulting ``wcs`` will be like if ``False``
-        was given otherwise it raises a ``ValueError`` if the comparison was
-        not successful. Default is ``'first_found'``.
-
-        .. versionadded:: 1.2
-
-    uncertainty_correlation : number or `~numpy.ndarray`, optional
-        The correlation between the two operands is used for correct error
-        propagation for correlated data as given in:
-        https://en.wikipedia.org/wiki/Propagation_of_uncertainty#Example_formulas
-        Default is 0.
-
-        .. versionadded:: 1.2
-
 
     kwargs :
         Any other parameter that should be passed to the callables used.
@@ -93,12 +50,37 @@ _arit_doc = """
     defined as ``kwargs`` and must start with ``"wcs_"`` (for wcs callable) or
     ``"meta_"`` (for meta callable). This startstring is removed before the
     callable is called.
-
-    ``"first_found"`` can also be abbreviated with ``"ff"``.
     """
 
 
-class NDArithmeticMixin:
+_arit_cls_doc = """
+    Like :meth:`NDArithmeticMixin.{0}` you can {0} two operands.
+
+    This method is avaiable as classmethod in order to allow arithmetic
+    operations between arbitary objects as long as they are convertable to
+    the class that called the method. Therefore the name prefix ``ic_`` which
+    stands for ``interclass`` operations.
+
+    Parameters
+    ----------
+    operand1 : `NDData`-like or convertable to `NDData`
+        the first operand in the operation.
+
+    operand2 : `NDData`-like or convertable to `NDData`
+        the second operand in the operation.
+
+    kwargs :
+        see :meth:`NDArithmeticMixin.{0}`
+
+    Returns
+    -------
+    result : `NDData`-like
+        The result of the operation. The class of the result is the class from
+        where the method was invoked.
+    """
+
+
+class NDArithmeticMixin(object):
     """
     Mixin class to add arithmetic to an NDData object.
 
@@ -136,29 +118,51 @@ class NDArithmeticMixin:
 
     Examples
     --------
-    Using this Mixin with `~astropy.nddata.NDData`:
 
-        >>> from astropy.nddata import NDData, NDArithmeticMixin
-        >>> class NDDataWithMath(NDArithmeticMixin, NDData):
-        ...     pass
+    TODO: Just here because the examples fit more into the main documentation
+    than in here.
 
-    Using it with one operand on an instance::
+    For example::
 
-        >>> ndd = NDDataWithMath(100)
-        >>> ndd.add(20)
-        NDDataWithMath(120)
+        >>> from astropy.nddata import *
+        >>> class NDDataWithMath(NDArithmeticMixin, NDData): pass
+        >>> nd = NDDataWithMath([1,2,3], unit='meter')
+        >>> nd_inv = nd.ic_division(1, nd)
+        >>> nd_inv.__class__.__name__
+        'NDDataWithMath'
+        >>> nd_inv.data
+        array([ 1.        ,  0.5       ,  0.33333333])
+        >>> nd_inv.unit
+        Unit("1 / m")
 
-    Using it with two operand on an instance::
+    This method also allows that the result of unrelated objects is tried
+    with what this class implements as arithmetics and give a result that
+    is the same class as the class that called the method.
 
-        >>> ndd = NDDataWithMath(-4)
-        >>> ndd.divide(1, ndd)
-        NDDataWithMath(-0.25)
+        >>> nd2 = nd.ic_multiplication([1,2],3)
+        >>> nd2.__class__.__name__
+        'NDDataWithMath'
+        >>> nd2.data
+        array([3, 6])
 
-    Using it as classmethod requires two operands::
+    Since this is a classmethod we don't need an instance to use them:
 
-        >>> NDDataWithMath.subtract(5, 4)
-        NDDataWithMath(1)
+        >>> nd3 = NDDataWithMath.ic_subtraction(5, NDData([1,2,3]))
+        >>> nd3.__class__.__name__
+        'NDDataWithMath'
+        >>> nd3.data
+        array([4, 3, 2])
 
+    And it allows to handle arithmetics with different subclasses.
+
+        >>> class NDDataWithMathAndSlicing(NDSlicingMixin,NDArithmeticMixin, NDData): pass
+        >>> nd = NDDataWithMath([5,5,5])
+        >>> nd2 = NDDataWithMathAndSlicing([3,2,5])
+        >>> nd3 = nd2.ic_addition(nd, nd2)
+        >>> nd3.__class__.__name__
+        'NDDataWithMathAndSlicing'
+        >>> nd3.data
+        array([ 8,  7, 10])
     """
 
     def _arithmetic(self, operation, operand,
@@ -179,7 +183,7 @@ class NDArithmeticMixin:
             `numpy.add`, `numpy.subtract`, `numpy.multiply` and
             `numpy.true_divide`.
 
-        operand : same type (class) as self
+        operand : `NDData` instance or something that can be converted to one.
             see :meth:`NDArithmeticMixin.add`
 
         propagate_uncertainties : `bool` or ``None``, optional
@@ -215,6 +219,12 @@ class NDArithmeticMixin:
             :meth:`NDArithmeticMixin.add`.
 
         """
+        # Convert the operand to the same class this allows for arithmetic
+        # operations with numbers, lists, numpy arrays, numpy masked arrays
+        # astropy quantities, masked quantities and of other subclasses of
+        # NDData
+        operand = self.__class__(operand)
+
         # Find the appropriate keywords for the appropriate method (not sure
         # if data and uncertainty are ever used ...)
         kwds2 = {'mask': {}, 'meta': {}, 'wcs': {},
@@ -512,105 +522,59 @@ class NDArithmeticMixin:
         # Just return what handle_meta does with both of the metas.
         return handle_meta(self.meta, operand.meta, **kwds)
 
-    @sharedmethod
     @format_doc(_arit_doc, name='addition', op='+')
-    def add(self, operand, operand2=None, **kwargs):
-        return self._prepare_then_do_arithmetic(np.add, operand, operand2,
-                                                **kwargs)
+    def add(self, operand, **kwargs):
+        result, kwargs = self._arithmetic(np.add, operand, **kwargs)
+        return self.__class__(result, **kwargs)
 
-    @sharedmethod
-    @format_doc(_arit_doc, name='subtraction', op='-')
-    def subtract(self, operand, operand2=None, **kwargs):
-        return self._prepare_then_do_arithmetic(np.subtract, operand, operand2,
-                                                **kwargs)
+    @format_doc(_arit_doc, name="subtraction", op="-")
+    def subtract(self, operand, **kwargs):
+        result, kwargs = self._arithmetic(np.subtract, operand, **kwargs)
+        return self.__class__(result, **kwargs)
 
-    @sharedmethod
     @format_doc(_arit_doc, name="multiplication", op="*")
-    def multiply(self, operand, operand2=None, **kwargs):
-        return self._prepare_then_do_arithmetic(np.multiply, operand, operand2,
-                                                **kwargs)
+    def multiply(self, operand, **kwargs):
+        result, kwargs = self._arithmetic(np.multiply, operand, **kwargs)
+        return self.__class__(result, **kwargs)
 
-    @sharedmethod
     @format_doc(_arit_doc, name="division", op="/")
-    def divide(self, operand, operand2=None, **kwargs):
-        return self._prepare_then_do_arithmetic(np.true_divide, operand,
-                                                operand2, **kwargs)
+    def divide(self, operand, **kwargs):
+        result, kwargs = self._arithmetic(np.true_divide, operand, **kwargs)
+        return self.__class__(result, **kwargs)
 
-    @sharedmethod
-    def _prepare_then_do_arithmetic(self_or_cls, operation, operand, operand2,
-                                    **kwargs):
-        """Intermediate method called by public arithmetics (i.e. ``add``)
-        before the processing method (``_arithmetic``) is invoked.
+    # TODO: Sharedmethod instead of classmethod? (embray)
+    # http://docs.astropy.org/en/v1.0.5/api/astropy.utils.decorators.sharedmethod.html#astropy.utils.decorators.sharedmethod
+    # But that only allows for one documentation and we need the first operand.
+    # Also it doesn't allow sphinx to build two documentations one for the
+    # classmethod and one of the instance method and since creating one
+    # doc that applies to both is not-trivial I set this option back for now.
+    # So I decided to temporarly alter the name that there are not too obvious
+    # name clashes by adding a 'ic_' prefix that stands for 'interclass'
+    # arithmetic operations
 
-        .. warning::
-            Do not override this method in subclasses.
+    @classmethod
+    @format_doc(_arit_cls_doc, 'add')
+    def ic_addition(cls, operand1, operand2, **kwargs):
+        # Convert the first operand to the implicit passed class (cls)
+        # this allows for reverse operations.
+        operand1 = cls(operand1)
+        # Call the instance function for addition to proceed
+        return operand1.add(operand2, **kwargs)
 
-        This method checks if it was called as instance or as class method and
-        then wraps the operands and the result from ``_arithmetics`` in the
-        appropriate subclass.
+    @classmethod
+    @format_doc(_arit_cls_doc, 'subtract')
+    def ic_subtraction(cls, operand1, operand2, **kwargs):
+        operand1 = cls(operand1)
+        return operand1.subtract(operand2, **kwargs)
 
-        Parameters
-        ----------
-        self_or_cls : instance or class
-            ``sharedmethod`` behaves like a normal method if called on the
-            instance (then this parameter is ``self``) but like a classmethod
-            when called on the class (then this parameter is ``cls``).
+    @classmethod
+    @format_doc(_arit_cls_doc, 'multiply')
+    def ic_multiplication(cls, operand1, operand2, **kwargs):
+        operand1 = cls(operand1)
+        return operand1.multiply(operand2, **kwargs)
 
-        operations : callable
-            The operation (normally a numpy-ufunc) that represents the
-            appropriate action.
-
-        operand, operand2, kwargs :
-            See for example ``add``.
-
-        Result
-        ------
-        result : `~astropy.nddata.NDData`-like
-            Depending how this method was called either ``self_or_cls``
-            (called on class) or ``self_or_cls.__class__`` (called on instance)
-            is the NDData-subclass that is used as wrapper for the result.
-        """
-        # DO NOT OVERRIDE THIS METHOD IN SUBCLASSES.
-
-        if isinstance(self_or_cls, NDArithmeticMixin):
-            # True means it was called on the instance, so self_or_cls is
-            # a reference to self
-            cls = self_or_cls.__class__
-
-            if operand2 is None:
-                # Only one operand was given. Set operand2 to operand and
-                # operand to self so that we call the appropriate method of the
-                # operand.
-                operand2 = operand
-                operand = self_or_cls
-            else:
-                # Convert the first operand to the class of this method.
-                # This is important so that always the correct _arithmetics is
-                # called later that method.
-                operand = cls(operand)
-
-        else:
-            # It was used as classmethod so self_or_cls represents the cls
-            cls = self_or_cls
-
-            # It was called on the class so we expect two operands!
-            if operand2 is None:
-                raise TypeError("operand2 must be given when the method isn't "
-                                "called on an instance.")
-
-            # Convert to this class. See above comment why.
-            operand = cls(operand)
-
-        # At this point operand, operand2, kwargs and cls are determined.
-
-        # Let's try to convert operand2 to the class of operand to allows for
-        # arithmetic operations with numbers, lists, numpy arrays, numpy masked
-        # arrays, astropy quantities, masked quantities and of other subclasses
-        # of NDData.
-        operand2 = cls(operand2)
-
-        # Now call the _arithmetics method to do the arithmetics.
-        result, init_kwds = operand._arithmetic(operation, operand2, **kwargs)
-
-        # Return a new class based on the result
-        return cls(result, **init_kwds)
+    @classmethod
+    @format_doc(_arit_cls_doc, 'divide')
+    def ic_division(cls, operand1, operand2, **kwargs):
+        operand1 = cls(operand1)
+        return operand1.divide(operand2, **kwargs)
