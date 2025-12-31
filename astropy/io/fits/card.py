@@ -321,11 +321,7 @@ class Card(_Verify):
                            np.bool_)):
             raise ValueError(f'Illegal value: {value!r}.')
 
-        if isinstance(value, float) and (np.isnan(value) or np.isinf(value)):
-            raise ValueError("Floating point {!r} values are not allowed "
-                             "in FITS headers.".format(value))
-
-        elif isinstance(value, str):
+        if isinstance(value, str):
             m = self._ascii_text_re.match(value)
             if not m:
                 raise ValueError(
