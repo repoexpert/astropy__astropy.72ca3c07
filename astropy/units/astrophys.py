@@ -51,14 +51,7 @@ def_unit(['lyr', 'lightyear'], (_si.c * si.yr).to(si.m),
 def_unit(['solMass', 'M_sun', 'Msun'], _si.M_sun, namespace=_ns,
          prefixes=False, doc="Solar mass",
          format={'latex': r'M_{\odot}', 'unicode': 'M⊙'})
-def_unit(['jupiterMass', 'M_jup', 'Mjup', 'M_jupiter', 'Mjupiter'],
-         _si.M_jup, namespace=_ns, prefixes=False, doc="Jupiter mass",
-         # LaTeX jupiter symbol requires wasysym
-         format={'latex': r'M_{\rm J}', 'unicode': 'M♃'})
-def_unit(['earthMass', 'M_earth', 'Mearth'], _si.M_earth, namespace=_ns,
-         prefixes=False, doc="Earth mass",
-         # LaTeX earth symbol requires wasysym
-         format={'latex': r'M_{\oplus}', 'unicode': 'M⊕'})
+
 
 ##########################################################################
 # ENERGY
