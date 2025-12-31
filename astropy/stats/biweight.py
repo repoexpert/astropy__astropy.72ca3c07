@@ -110,7 +110,7 @@ def biweight_location(data, c=6.0, M=None, axis=None, *, ignore_nan=False):
     if isinstance(data, np.ma.MaskedArray) and ignore_nan:
         data = np.ma.masked_where(np.isnan(data), data, copy=True)
 
-    data = np.asanyarray(data).astype(np.float64)
+    data = np.asanyarray(data)
 
     if M is None:
         M = median_func(data, axis=axis)
@@ -382,7 +382,7 @@ def biweight_midvariance(data, c=9.0, M=None, axis=None,
     if isinstance(data, np.ma.MaskedArray) and ignore_nan:
         data = np.ma.masked_where(np.isnan(data), data, copy=True)
 
-    data = np.asanyarray(data).astype(np.float64)
+    data = np.asanyarray(data)
 
     if M is None:
         M = median_func(data, axis=axis)
@@ -606,7 +606,7 @@ def biweight_midcovariance(data, c=9.0, M=None, modify_sample_size=False):
     [ 0.90820237  3.13091961]
     """
 
-    data = np.asanyarray(data).astype(np.float64)
+    data = np.asanyarray(data)
 
     # ensure data is 2D
     if data.ndim == 1:
