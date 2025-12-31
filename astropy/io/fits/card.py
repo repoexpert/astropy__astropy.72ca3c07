@@ -1016,6 +1016,7 @@ class Card(_Verify):
         output = []
 
         # do the value string
+        value_format = "'{}&'"
         value = self._value.replace("'", "''")
         words = _words_group(value, value_length)
         for idx, word in enumerate(words):
@@ -1023,12 +1024,6 @@ class Card(_Verify):
                 headstr = '{:{len}}= '.format(self.keyword, len=KEYWORD_LENGTH)
             else:
                 headstr = 'CONTINUE  '
-
-            # If this is the final CONTINUE remove the '&'
-            if not self.comment and idx == len(words) - 1:
-                value_format = "'{}'"
-            else:
-                value_format = "'{}&'"
 
             value = value_format.format(word)
 
@@ -1039,14 +1034,8 @@ class Card(_Verify):
 
         if self.comment:
             words = _words_group(self.comment, comment_length)
-            for idx, word in enumerate(words):
-                # If this is the final CONTINUE remove the '&'
-                if idx == len(words) - 1:
-                    headstr = "CONTINUE  '' / "
-                else:
-                    headstr = "CONTINUE  '&' / "
-
-                comment = headstr + comment_format.format(word)
+            for word in words:
+                comment = "CONTINUE  '&' / " + comment_format.format(word)
                 output.append(f'{comment:80}')
 
         return ''.join(output)
