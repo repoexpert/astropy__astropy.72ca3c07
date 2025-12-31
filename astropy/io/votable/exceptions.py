@@ -167,7 +167,7 @@ def parse_vowarning(line):
             result['is_warning'] = (warning[0].upper() == 'W')
             result['is_exception'] = not result['is_warning']
             result['number'] = int(match.group('warning')[1:])
-            result['doc_url'] = f"io/votable/api_exceptions.html#{warning.lower()}"
+            result['doc_url'] = "vo/api_exceptions.html#%s" % warning.lower()
         else:
             result['is_warning'] = False
             result['is_exception'] = False

@@ -8,7 +8,7 @@ import re
 
 # ASTROPY
 from astropy.utils.xml.writer import XMLWriter, xml_escape
-from astropy import online_docs_root
+from astropy.utils import online_docs_root
 
 # VO
 from astropy.io.votable import exceptions

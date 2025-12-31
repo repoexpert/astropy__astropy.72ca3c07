@@ -31,14 +31,6 @@ def _is_astropy_source(path=None):
     return os.path.exists(os.path.join(source_dir, '.astropy-root'))
 
 
-# The location of the online documentation for astropy
-# This location will normally point to the current released version of astropy
-if 'dev' in __version__:
-    online_docs_root = 'https://docs.astropy.org/en/latest/'
-else:
-    online_docs_root = f'https://docs.astropy.org/en/{__version__}/'
-
-
 from . import config as _config  # noqa: E402
 
 
@@ -131,43 +123,6 @@ class astronomical_constants(base_constants_version):
                      astropyconst13='iau2012')
 
 
-# Create the test() function
-from .tests.runner import TestRunner  # noqa: E402
-test = TestRunner.make_test_runner_in(__path__[0])
-
-
-# if we are *not* in setup mode, import the logger and possibly populate the
-# configuration file with the defaults
-def _initialize_astropy():
-
-    from . import config
-
-    try:
-        from .utils import _compiler  # noqa: F401
-    except ImportError:
-        if _is_astropy_source():
-            raise ImportError('You appear to be trying to import astropy from '
-                              'within a source checkout or from an editable '
-                              'installation without building the extension '
-                              'modules first. Either run:\n\n'
-                              '  pip install -e .\n\nor\n\n'
-                              '  python setup.py build_ext --inplace\n\n'
-                              'to make sure the extension modules are built ')
-        else:
-            # Outright broken installation, just raise standard error
-            raise
-
-    # add these here so we only need to cleanup the namespace at the end
-    config_dir = os.path.dirname(__file__)
-
-    try:
-        config.configuration.update_default_config(__package__, config_dir)
-    except config.configuration.ConfigurationDefaultMissingError as e:
-        wmsg = (e.args[0] + " Cannot install default profile. If you are "
-                "importing from source, this is expected.")
-        warn(config.configuration.ConfigurationDefaultMissingWarning(wmsg))
-
-
 # Set the bibtex entry to the article referenced in CITATION.
 def _get_bibtex():
     citation_file = os.path.join(os.path.dirname(__file__), 'CITATION')
@@ -191,7 +146,6 @@ from .logger import _init_log, _teardown_log  # noqa: E402, F401
 
 log = _init_log()
 
-_initialize_astropy()
 
 from .utils.misc import find_api_page  # noqa: E402, F401
 

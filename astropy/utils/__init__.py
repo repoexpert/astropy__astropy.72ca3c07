@@ -18,4 +18,8 @@ from .codegen import *  # noqa
 from .decorators import *  # noqa
 from .introspection import *  # noqa
 from .misc import *  # noqa
+
+# The location of the online documentation for astropy
+# This location will normally point to the current released version of astropy
+online_docs_root = 'http://docs.astropy.org'
 from .shapes import *  # noqa
