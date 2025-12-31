@@ -352,10 +352,8 @@ class ConfigItem:
         """
         initval = self()
         self.set(value)
-        try:
-            yield
-        finally:
-            self.set(initval)
+        yield
+        self.set(initval)
 
     def reload(self):
         """ Reloads the value of this ``ConfigItem`` from the relevant
