@@ -338,7 +338,7 @@ class HTML(core.BaseReader):
         """
 
         self.outputter = HTMLOutputter()
-        return super().read(table)
+        return core.BaseReader.read(self, table)
 
     def write(self, table):
         """

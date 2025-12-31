@@ -310,9 +310,8 @@ def read(table, guess=None, **kwargs):
         # which case the original `table` as the data filename must be left
         # intact.
         if 'readme' not in new_kwargs:
-            encoding = kwargs.get('encoding')
             try:
-                with get_readable_fileobj(table, encoding=encoding) as fileobj:
+                with get_readable_fileobj(table) as fileobj:
                     table = fileobj.read()
             except ValueError:  # unreadable or invalid binary file
                 raise
