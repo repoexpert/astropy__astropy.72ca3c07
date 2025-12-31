@@ -20,7 +20,7 @@ __all__ = [
     ]
 
 
-def check_id(ID, name='ID', config=None, pos=None):
+def check_id(ID, name='ID', config={}, pos=None):
     """
     Raises a `~astropy.io.votable.exceptions.VOTableSpecError` if *ID*
     is not a valid XML ID_.
@@ -34,7 +34,7 @@ def check_id(ID, name='ID', config=None, pos=None):
     return True
 
 
-def fix_id(ID, config=None, pos=None):
+def fix_id(ID, config={}, pos=None):
     """
     Given an arbitrary string, create one that can be used as an xml id.
 
@@ -52,7 +52,7 @@ def fix_id(ID, config=None, pos=None):
 _token_regex = r"(?![\r\l\t ])[^\r\l\t]*(?![\r\l\t ])"
 
 
-def check_token(token, attr_name, config=None, pos=None):
+def check_token(token, attr_name, config={}, pos=None):
     """
     Raises a `ValueError` if *token* is not a valid XML token.
 
@@ -63,7 +63,7 @@ def check_token(token, attr_name, config=None, pos=None):
     return True
 
 
-def check_mime_content_type(content_type, config=None, pos=None):
+def check_mime_content_type(content_type, config={}, pos=None):
     """
     Raises a `~astropy.io.votable.exceptions.VOTableSpecError` if
     *content_type* is not a valid MIME content type.
@@ -77,7 +77,7 @@ def check_mime_content_type(content_type, config=None, pos=None):
     return True
 
 
-def check_anyuri(uri, config=None, pos=None):
+def check_anyuri(uri, config={}, pos=None):
     """
     Raises a `~astropy.io.votable.exceptions.VOTableSpecError` if
     *uri* is not a valid URI.
