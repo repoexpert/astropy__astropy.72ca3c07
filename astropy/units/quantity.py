@@ -1308,16 +1308,13 @@ class Quantity(np.ndarray):
 
         """
 
-        new_unit = self.unit.decompose(bases=bases)
+        newu = self.unit.decompose(bases=bases)
+        newval = self.value
+        if not allowscaledunits and hasattr(newu, 'scale'):
+            newval *= newu.scale
+            newu = newu / newu.scale
 
-        # Be careful here because self.value usually is a view of self;
-        # be sure that the original value is not being modified.
-        if not allowscaledunits and hasattr(new_unit, 'scale'):
-            new_value = self.value * new_unit.scale
-            new_unit = new_unit / new_unit.scale
-            return self._new_view(new_value, new_unit)
-        else:
-            return self._new_view(self.copy(), new_unit)
+        return self._new_view(newval, newu)
 
     # These functions need to be overridden to take into account the units
     # Array conversion
