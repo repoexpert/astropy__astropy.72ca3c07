@@ -1086,7 +1086,7 @@ def _download_file_from_source(source_url, show_progress=True, timeout=None,
         if show_progress and sys.stdout.isatty():
             progress_stream = sys.stdout
         else:
-            progress_stream = io.StringIO()
+            progress_stream = io.BytesIO()
 
         if source_url == remote_url:
             dlmsg = f"Downloading {remote_url}"
