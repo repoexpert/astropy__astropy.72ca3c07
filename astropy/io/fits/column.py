@@ -1470,17 +1470,16 @@ class ColDefs(NotifierMixin):
         # go through header keywords to pick out column definition keywords
         # definition dictionaries for each field
         col_keywords = [{} for i in range(nfields)]
-        for keyword in hdr:
+        for keyword, value in hdr.items():
             key = TDEF_RE.match(keyword)
             try:
-                label = key.group('label')
+                keyword = key.group('label')
             except Exception:
                 continue  # skip if there is no match
-            if label in KEYWORD_NAMES:
+            if keyword in KEYWORD_NAMES:
                 col = int(key.group('num'))
                 if 0 < col <= nfields:
-                    attr = KEYWORD_TO_ATTRIBUTE[label]
-                    value = hdr[keyword]
+                    attr = KEYWORD_TO_ATTRIBUTE[keyword]
                     if attr == 'format':
                         # Go ahead and convert the format value to the
                         # appropriate ColumnFormat container now
