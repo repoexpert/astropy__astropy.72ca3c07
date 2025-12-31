@@ -842,12 +842,6 @@ class Linear1D(Fittable1DModel):
         return [d_slope, d_intercept]
 
     @property
-    def inverse(self):
-        new_slope = self.slope ** -1
-        new_intercept = -self.intercept / self.slope
-        return self.__class__(slope=new_slope, intercept=new_intercept)
-
-    @property
     def input_units(self):
         if self.intercept.unit is None and self.slope.unit is None:
             return None
