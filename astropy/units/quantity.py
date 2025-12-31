@@ -864,26 +864,21 @@ class Quantity(np.ndarray):
     # hand, for structured arrays, the ufunc does not work, so we do use
     # __eq__ and live with the warnings.
     def __eq__(self, other):
-        try:
-            if self.dtype.kind == 'V':
-                return super().__eq__(other)
+        if isinstance(other, UnitBase):
+            if self.value == 1:
+                return self.unit == other
             else:
-                return np.equal(self, other)
-        except UnitsError:
-            return False
-        except TypeError:
-            return NotImplemented
+                raise TypeError("Quantity object cannot be compared to an object of type {0}".format(other.__class__))
+        elif isinstance(other, Quantity):
+            return self.value == other.to(self.unit).value
+        else:
+            raise TypeError("Quantity object cannot be compared to an object of type {0}".format(other.__class__))
 
     def __ne__(self, other):
-        try:
-            if self.dtype.kind == 'V':
-                return super().__ne__(other)
-            else:
-                return np.not_equal(self, other)
-        except UnitsError:
-            return True
-        except TypeError:
-            return NotImplemented
+        if isinstance(other, Quantity):
+            return self.value != other.to(self.unit).value
+        else:
+            raise TypeError("Quantity object cannot be compared to an object of type {0}".format(other.__class__))
 
     # Unit conversion operator (<<).
     def __lshift__(self, other):
