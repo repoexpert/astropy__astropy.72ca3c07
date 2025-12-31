@@ -484,19 +484,15 @@ class GroupsHDU(PrimaryHDU, _TableLikeHDU):
                 byteorder = self.data.dtype.fields[fname][0].str[0]
                 should_swap = (byteorder in swap_types)
 
-            if should_swap:
-                if output.flags.writeable:
+            if not fileobj.simulateonly:
+                if should_swap:
                     output.byteswap(True)
                     try:
                         fileobj.writearray(output)
                     finally:
                         output.byteswap(True)
                 else:
-                    # For read-only arrays, there is no way around making
-                    # a byteswapped copy of the data.
-                    fileobj.writearray(output.byteswap(False))
-            else:
-                fileobj.writearray(output)
+                    fileobj.writearray(output)
 
             size += output.size * output.itemsize
         return size
@@ -526,9 +522,7 @@ class GroupsHDU(PrimaryHDU, _TableLikeHDU):
         """
 
         if self._has_data:
-
             # We have the data to be used.
-
             # Check the byte order of the data.  If it is little endian we
             # must swap it before calculating the datasum.
             # TODO: Maybe check this on a per-field basis instead of assuming
@@ -537,16 +531,9 @@ class GroupsHDU(PrimaryHDU, _TableLikeHDU):
                 self.data.dtype.fields[self.data.dtype.names[0]][0].str[0]
 
             if byteorder != '>':
-                if self.data.flags.writeable:
-                    byteswapped = True
-                    d = self.data.byteswap(True)
-                    d.dtype = d.dtype.newbyteorder('>')
-                else:
-                    # If the data is not writeable, we just make a byteswapped
-                    # copy and don't bother changing it back after
-                    d = self.data.byteswap(False)
-                    d.dtype = d.dtype.newbyteorder('>')
-                    byteswapped = False
+                byteswapped = True
+                d = self.data.byteswap(True)
+                d.dtype = d.dtype.newbyteorder('>')
             else:
                 byteswapped = False
                 d = self.data
