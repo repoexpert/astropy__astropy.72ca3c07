@@ -161,13 +161,6 @@ class NDUncertainty(metaclass=ABCMeta):
             self._unit = value
 
     @property
-    def quantity(self):
-        """
-        This uncertainty as an `~astropy.units.Quantity` object.
-        """
-        return Quantity(self.array, self.unit, copy=False, dtype=self.array.dtype)
-
-    @property
     def parent_nddata(self):
         """`NDData` : reference to `NDData` instance with this uncertainty.
 
