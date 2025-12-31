@@ -1110,10 +1110,10 @@ class Values(Element, _IDProperty):
         column.meta['values'] = meta
 
     def from_table_column(self, column):
-        if column.info.meta is None or 'values' not in column.info.meta:
+        if 'values' not in column.meta:
             return
 
-        meta = column.info.meta['values']
+        meta = column.meta['values']
         for key in ['ID', 'null']:
             val = meta.get(key, None)
             if val is not None:
@@ -1550,26 +1550,24 @@ class Field(SimpleElement, _IDProperty, _NameProperty, _XtypeProperty,
         `astropy.table.Column` instance.
         """
         kwargs = {}
-        meta = column.info.meta
-        if meta:
-            for key in ['ucd', 'width', 'precision', 'utype', 'xtype']:
-                val = meta.get(key, None)
-                if val is not None:
-                    kwargs[key] = val
+        for key in ['ucd', 'width', 'precision', 'utype', 'xtype']:
+            val = column.meta.get(key, None)
+            if val is not None:
+                kwargs[key] = val
         # TODO: Use the unit framework when available
-        if column.info.unit is not None:
-            kwargs['unit'] = column.info.unit
-        kwargs['name'] = column.info.name
+        if column.unit is not None:
+            kwargs['unit'] = column.unit
+        kwargs['name'] = column.name
         result = converters.table_column_to_votable_datatype(column)
         kwargs.update(result)
 
         field = cls(votable, **kwargs)
 
-        if column.info.description is not None:
-            field.description = column.info.description
+        if column.description is not None:
+            field.description = column.description
         field.values.from_table_column(column)
-        if meta and 'links' in meta:
-            for link in meta['links']:
+        if 'links' in column.meta:
+            for link in column.meta['links']:
                 field.links.append(Link.from_table_column(link))
 
         # TODO: Parse format into precision and width
@@ -1973,7 +1971,7 @@ class ParamRef(SimpleElement, _UtypeProperty, _UcdProperty):
 
     def get_ref(self):
         """
-        Lookup the :class:`Param` instance that this :class:``PARAMref``
+        Lookup the :class:`Param` instance that this class:``PARAMref``
         references.
         """
         for param in self._table._votable.iter_fields_and_params():
