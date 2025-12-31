@@ -100,7 +100,7 @@ def _copy_input_if_needed(input, dtype=float, order='C', nan_treatment=None,
 @support_nddata(data='array')
 def convolve(array, kernel, boundary='fill', fill_value=0.,
              nan_treatment='interpolate', normalize_kernel=True, mask=None,
-             preserve_nan=False, normalization_zero_tol=1e-8):
+             preserve_nan=False):
     """
     Convolve an array with a kernel.
 
@@ -155,10 +155,6 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
         `None`, no masking will be performed unless ``array`` is a masked array.
         If ``mask`` is not `None` *and* ``array`` is a masked array, a pixel is
         masked of it is masked in either ``mask`` *or* ``array.mask``.
-    normalization_zero_tol: float, optional
-        The absolute tolerance on whether the kernel is different than zero.
-        If the kernel sums to zero to within this precision, it cannot be
-        normalized. Default is "1e-8".
 
     Returns
     -------
@@ -272,14 +268,15 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
     nan_interpolate = (nan_treatment == 'interpolate') and np.isnan(array_internal.sum())
 
     # Check if kernel is normalizable
-    if normalize_kernel or nan_interpolate:
-        kernel_sum = kernel_internal.sum()
-        kernel_sums_to_zero = np.isclose(kernel_sum, 0, atol=normalization_zero_tol)
+    # explicitly normalize the kernel here, and then scale the image at the
+    # end if normalization was not requested.
+    kernel_sum = kernel_internal.sum()
+    kernel_sums_to_zero = np.isclose(kernel_sum, 0, atol=1e-8)
 
-        if kernel_sum < 1. / MAX_NORMALIZATION or kernel_sums_to_zero:
-            raise ValueError("The kernel can't be normalized, because its sum is "
-                             "close to zero. The sum of the given kernel is < {}"
-                             .format(1. / MAX_NORMALIZATION))
+    if (kernel_sum < 1. / MAX_NORMALIZATION or kernel_sums_to_zero) and normalize_kernel:
+        raise Exception("The kernel can't be normalized, because its sum is "
+                        "close to zero. The sum of the given kernel is < {}"
+                        .format(1. / MAX_NORMALIZATION))
 
     # Mark the NaN values so we can replace them later if interpolate_nan is
     # not set
@@ -382,7 +379,6 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
 @support_nddata(data='array')
 def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
                  nan_treatment='interpolate', normalize_kernel=True,
-                 normalization_zero_tol=1e-8,
                  preserve_nan=False, mask=None, crop=True, return_fft=False,
                  fft_pad=None, psf_pad=None, min_wt=0.0, allow_huge=False,
                  fftn=np.fft.fftn, ifftn=np.fft.ifftn,
@@ -445,10 +441,6 @@ def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
         e.g., ``normalize_kernel=np.sum`` means that kernel will be modified to be:
         ``kernel = kernel / np.sum(kernel)``.  If True, defaults to
         ``normalize_kernel = np.sum``.
-    normalization_zero_tol: float, optional
-        The absolute tolerance on whether the kernel is different than zero.
-        If the kernel sums to zero to within this precision, it cannot be
-        normalized. Default is "1e-8".
     preserve_nan : bool
         After performing convolution, should pixels that were originally NaN
         again become NaN?
@@ -621,17 +613,19 @@ def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
         normalized_kernel = kernel / kernel_scale
     else:
         kernel_scale = kernel.sum()
-        if np.abs(kernel_scale) < normalization_zero_tol:
-            if nan_treatment == 'interpolate':
-                raise ValueError('Cannot interpolate NaNs with an unnormalizable kernel')
-            else:
-                # the kernel's sum is near-zero, so it can't be scaled
-                kernel_scale = 1
-                normalized_kernel = kernel
+        if np.abs(kernel_scale - 1) < 1e-8:
+            kernel_scale = 1
+            normalized_kernel = kernel
         else:
-            # the kernel is normalizable; we'll temporarily normalize it
-            # now and undo the normalization later.
-            normalized_kernel = kernel / kernel_scale
+            if np.abs(kernel.sum()) < 1e-8:
+                if nan_treatment == 'interpolate':
+                    raise ValueError('Cannot interpolate NaNs with an unnormalizable kernel')
+                else:
+                    # the kernel's sum is near-zero, so it can't be scaled
+                    kernel_scale = 1
+                    normalized_kernel = kernel
+            else:
+                normalized_kernel = kernel / kernel_scale
 
     if boundary is None:
         warnings.warn("The convolve_fft version of boundary=None is "
