@@ -63,14 +63,14 @@ class Galactic(BaseCoordinateFrame):
             RepresentationMapping('lat', 'b')
         ],
         r.CartesianRepresentation: [
-            RepresentationMapping('x', 'u'),
-            RepresentationMapping('y', 'v'),
-            RepresentationMapping('z', 'w')
+            RepresentationMapping('x', 'w'),
+            RepresentationMapping('y', 'u'),
+            RepresentationMapping('z', 'v')
         ],
         r.CartesianDifferential: [
-            RepresentationMapping('d_x', 'U', u.km/u.s),
-            RepresentationMapping('d_y', 'V', u.km/u.s),
-            RepresentationMapping('d_z', 'W', u.km/u.s)
+            RepresentationMapping('d_x', 'W', u.km/u.s),
+            RepresentationMapping('d_y', 'U', u.km/u.s),
+            RepresentationMapping('d_z', 'V', u.km/u.s)
         ]
     }
 
