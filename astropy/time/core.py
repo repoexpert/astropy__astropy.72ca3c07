@@ -458,39 +458,8 @@ class TimeBase(ShapedLikeNDArray):
 
     @property
     def format(self):
-        """
-        Get or set time format.
-
-        The format defines the way times are represented when accessed via the
-        ``.value`` attribute.  By default it is the same as the format used for
-        initializing the `Time` instance, but it can be set to any other value
-        that could be used for initialization.  These can be listed with::
-
-          >>> list(Time.FORMATS)
-          ['jd', 'mjd', 'decimalyear', 'unix', 'unix_tai', 'unix_ptp', 'cxcsec',
-           'gps', 'plot_date', 'stardate', 'datetime', 'ymdhms', 'iso', 'isot',
-           'yday', 'datetime64', 'fits', 'byear', 'jyear', 'byear_str', 'jyear_str']
-        """
+        """Time format"""
         return self._format
-
-    @format.setter
-    def format(self, format):
-        """Set time format"""
-        if format not in self.FORMATS:
-            raise ValueError(f'format must be one of {list(self.FORMATS)}')
-        format_cls = self.FORMATS[format]
-
-        # Get the new TimeFormat object to contain time in new format.  Possibly
-        # coerce in/out_subfmt to '*' (default) if existing subfmt values are
-        # not valid in the new format.
-        self._time = format_cls(
-            self._time.jd1, self._time.jd2,
-            self._time._scale, self.precision,
-            in_subfmt=format_cls._get_allowed_subfmt(self.in_subfmt),
-            out_subfmt=format_cls._get_allowed_subfmt(self.out_subfmt),
-            from_jd=True)
-
-        self._format = format
 
     def __repr__(self):
         return ("<{} object: scale='{}' format='{}' value={}>"
@@ -1094,13 +1063,20 @@ class TimeBase(ShapedLikeNDArray):
 
         NewFormat = tm.FORMATS[new_format]
 
-        tm._time = NewFormat(
-            tm._time.jd1, tm._time.jd2,
-            tm._time._scale,
-            precision=self.precision,
-            in_subfmt=NewFormat._get_allowed_subfmt(self.in_subfmt),
-            out_subfmt=NewFormat._get_allowed_subfmt(self.out_subfmt),
-            from_jd=True)
+        # If the new format class has a "scale" class attr then that scale is
+        # required and the input jd1,2 has to be converted first.
+        if hasattr(NewFormat, 'required_scale'):
+            scale = NewFormat.required_scale
+            new = getattr(tm, scale)  # self JDs converted to scale
+            tm._time = NewFormat(new._time.jd1, new._time.jd2, scale,
+                                 tm.precision,
+                                 tm.in_subfmt, tm.out_subfmt,
+                                 from_jd=True)
+        else:
+            tm._time = NewFormat(tm._time.jd1, tm._time.jd2,
+                                 tm._time._scale, tm.precision,
+                                 tm.in_subfmt, tm.out_subfmt,
+                                 from_jd=True)
         tm._format = new_format
         tm.SCALES = self.SCALES
 
