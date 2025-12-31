@@ -446,10 +446,11 @@ class DefaultSplitter(BaseSplitter):
         if self.process_line:
             lines = [self.process_line(x) for x in lines]
 
-        delimiter = ' ' if self.delimiter == r'\s' else self.delimiter
+        if self.delimiter == r'\s':
+            self.delimiter = ' '
 
         csv_reader = csv.reader(lines,
-                                delimiter=delimiter,
+                                delimiter=self.delimiter,
                                 doublequote=self.doublequote,
                                 escapechar=self.escapechar,
                                 quotechar=self.quotechar,
