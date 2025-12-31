@@ -8,6 +8,7 @@ Ported from the astroML project: https://www.astroml.org/
 
 import numpy as np
 from . import bayesian_blocks
+from . import median_absolute_deviation
 
 __all__ = ['histogram', 'scott_bin_width', 'freedman_bin_width',
            'knuth_bin_width', 'calculate_bin_edges']
@@ -255,18 +256,12 @@ def freedman_bin_width(data, return_bins=False):
 
     if return_bins:
         dmin, dmax = data.min(), data.max()
+        if dx < 1e-6:
+            dx = median_absolute_deviation(data)
+        if dx < 1e-6:
+            raise ValueError("data has too small IQR and median_absolute_deviation values")
         Nbins = max(1, np.ceil((dmax - dmin) / dx))
-        try:
-            bins = dmin + dx * np.arange(Nbins + 1)
-        except ValueError as e:
-            if 'Maximum allowed size exceeded' in str(e):
-                raise ValueError(
-                    'The inter-quartile range of the data is too small: '
-                    'failed to construct histogram with {} bins. '
-                    'Please use another bin method, such as '
-                    'bins="scott"'.format(Nbins + 1))
-            else:  # Something else  # pragma: no cover
-                raise
+        bins = dmin + dx * np.arange(Nbins + 1)
         return dx, bins
     else:
         return dx
