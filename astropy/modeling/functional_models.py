@@ -456,12 +456,6 @@ class Shift(Fittable1DModel):
     linear = True
 
     @property
-    def input_units(self):
-        if self.offset.unit is None:
-            return None
-        return {self.inputs[0]: self.offset.unit}
-
-    @property
     def inverse(self):
         """One dimensional inverse Shift model function"""
         inv = self.copy()
@@ -510,15 +504,6 @@ class Scale(Fittable1DModel):
     linear = True
     fittable = True
 
-    _input_units_strict = True
-    _input_units_allow_dimensionless = True
-
-    @property
-    def input_units(self):
-        if self.factor.unit is None:
-            return None
-        return {self.inputs[0]: self.factor.unit}
-
     @property
     def inverse(self):
         """One dimensional inverse Scale model function"""
@@ -529,9 +514,6 @@ class Scale(Fittable1DModel):
     @staticmethod
     def evaluate(x, factor):
         """One dimensional Scale model function"""
-        if isinstance(factor, u.Quantity):
-            factor = factor.value
-
         return factor * x
 
     @staticmethod

@@ -2290,13 +2290,8 @@ class Model(metaclass=_ModelMeta):
                 # consistency
                 value = np.array([value])
 
-            if units:
-                if raw and param.internal_unit is not None:
-                    unit = param.internal_unit
-                else:
-                    unit = param.unit
-                if unit is not None:
-                    value = Quantity(value, unit)
+            if units and param.unit is not None:
+                value = Quantity(value, param.unit)
 
             values.append(value)
 

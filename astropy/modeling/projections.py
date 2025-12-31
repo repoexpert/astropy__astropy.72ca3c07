@@ -6,7 +6,7 @@ Implements projections--particularly sky projections defined in WCS Paper II
 [1]_.
 
 All angles are set and and displayed in degrees but internally computations are
-performed in radians. All functions expect inputs and outputs degrees.
+performed in radians.
 
 References
 ----------
@@ -23,7 +23,6 @@ from astropy import units as u
 from .core import Model
 from .parameters import Parameter, InputParameterError
 from . import _projections
-from .utils import _to_radian, _to_orig_unit
 
 
 projcodes = [
@@ -101,14 +100,12 @@ __all__ = ['Projection', 'Pix2SkyProjection', 'Sky2PixProjection',
 class Projection(Model):
     """Base class for all sky projections."""
 
-    # Radius of the generating sphere.
-    # This sets the circumference to 360 deg so that arc length is measured in deg.
-    r0 = 180 * u.deg / np.pi
+    # the radius of the projection sphere, by which x,y are scaled
+    r0 = 180 / np.pi
 
     _separable = False
 
-    @property
-    @abc.abstractmethod
+    @abc.abstractproperty
     def inverse(self):
         """
         Inverse projection--all projection models must provide an inverse.
@@ -131,8 +128,7 @@ class Pix2SkyProjection(Projection):
 
     @property
     def input_units(self):
-        return {self.inputs[0]: u.deg,
-                self.inputs[1]: u.deg}
+        return {'x': u.pixel, 'y': u.pixel}
 
     @property
     def return_units(self):
@@ -161,8 +157,7 @@ class Sky2PixProjection(Projection):
 
     @property
     def return_units(self):
-        return {self.outputs[0]: u.deg,
-                self.outputs[1]: u.deg}
+        return {'x': u.pixel, 'y': u.pixel}
 
 
 class Zenithal(Projection):
@@ -217,7 +212,7 @@ class Pix2Sky_ZenithalPerspective(Pix2SkyProjection, Zenithal):
     """
 
     mu = Parameter(default=0.0)
-    gamma = Parameter(default=0.0, getter=_to_orig_unit, setter=_to_radian)
+    gamma = Parameter(default=0.0, getter=np.rad2deg, setter=np.deg2rad)
 
     def __init__(self, mu=mu.default, gamma=gamma.default, **kwargs):
         # units : mu - in spherical radii, gamma - in deg
@@ -235,7 +230,7 @@ class Pix2Sky_ZenithalPerspective(Pix2SkyProjection, Zenithal):
 
     @classmethod
     def evaluate(cls, x, y, mu, gamma):
-        return _projections.azpx2s(x, y, mu, _to_orig_unit(gamma))
+        return _projections.azpx2s(x, y, mu, np.rad2deg(gamma))
 
 
 Pix2Sky_AZP = Pix2Sky_ZenithalPerspective
@@ -267,7 +262,7 @@ class Sky2Pix_ZenithalPerspective(Sky2PixProjection, Zenithal):
     """
 
     mu = Parameter(default=0.0)
-    gamma = Parameter(default=0.0, getter=_to_orig_unit, setter=_to_radian)
+    gamma = Parameter(default=0.0, getter=np.rad2deg, setter=np.deg2rad)
 
     @mu.validator
     def mu(self, value):
@@ -282,7 +277,7 @@ class Sky2Pix_ZenithalPerspective(Sky2PixProjection, Zenithal):
     @classmethod
     def evaluate(cls, phi, theta, mu, gamma):
         return _projections.azps2x(
-            phi, theta, mu, _to_orig_unit(gamma))
+            phi, theta, mu, np.rad2deg(gamma))
 
 
 Sky2Pix_AZP = Sky2Pix_ZenithalPerspective
@@ -316,8 +311,8 @@ class Pix2Sky_SlantZenithalPerspective(Pix2SkyProjection, Zenithal):
         return mu
 
     mu = Parameter(default=0.0, setter=_validate_mu)
-    phi0 = Parameter(default=0.0, getter=_to_orig_unit, setter=_to_radian)
-    theta0 = Parameter(default=90.0, getter=_to_orig_unit, setter=_to_radian)
+    phi0 = Parameter(default=0.0, getter=np.rad2deg, setter=np.deg2rad)
+    theta0 = Parameter(default=90.0, getter=np.rad2deg, setter=np.deg2rad)
 
     @property
     def inverse(self):
@@ -327,7 +322,7 @@ class Pix2Sky_SlantZenithalPerspective(Pix2SkyProjection, Zenithal):
     @classmethod
     def evaluate(cls, x, y, mu, phi0, theta0):
         return _projections.szpx2s(
-            x, y, mu, _to_orig_unit(phi0), _to_orig_unit(theta0))
+            x, y, mu, np.rad2deg(phi0), np.rad2deg(theta0))
 
 
 Pix2Sky_SZP = Pix2Sky_SlantZenithalPerspective
@@ -360,8 +355,8 @@ class Sky2Pix_SlantZenithalPerspective(Sky2PixProjection, Zenithal):
         return mu
 
     mu = Parameter(default=0.0, setter=_validate_mu)
-    phi0 = Parameter(default=0.0, getter=_to_orig_unit, setter=_to_radian)
-    theta0 = Parameter(default=0.0, getter=_to_orig_unit, setter=_to_radian)
+    phi0 = Parameter(default=0.0, getter=np.rad2deg, setter=np.deg2rad)
+    theta0 = Parameter(default=0.0, getter=np.rad2deg, setter=np.deg2rad)
 
     @property
     def inverse(self):
@@ -371,7 +366,7 @@ class Sky2Pix_SlantZenithalPerspective(Sky2PixProjection, Zenithal):
     @classmethod
     def evaluate(cls, phi, theta, mu, phi0, theta0):
         return _projections.szps2x(
-            phi, theta, mu, _to_orig_unit(phi0), _to_orig_unit(theta0))
+            phi, theta, mu, np.rad2deg(phi0), np.rad2deg(theta0))
 
 
 Sky2Pix_SZP = Sky2Pix_SlantZenithalPerspective
@@ -1224,8 +1219,8 @@ class Conic(Projection):
     .. math::
         C = \frac{180^\circ \cos \theta}{\pi R_\theta}
     """
-    sigma = Parameter(default=90.0, getter=_to_orig_unit, setter=_to_radian)
-    delta = Parameter(default=0.0, getter=_to_orig_unit, setter=_to_radian)
+    sigma = Parameter(default=90.0, getter=np.rad2deg, setter=np.deg2rad)
+    delta = Parameter(default=0.0, getter=np.rad2deg, setter=np.deg2rad)
 
     _separable = False
 
@@ -1263,7 +1258,7 @@ class Pix2Sky_ConicPerspective(Pix2SkyProjection, Conic):
 
     @classmethod
     def evaluate(cls, x, y, sigma, delta):
-        return _projections.copx2s(x, y, _to_orig_unit(sigma), _to_orig_unit(delta))
+        return _projections.copx2s(x, y, np.rad2deg(sigma), np.rad2deg(delta))
 
 
 Pix2Sky_COP = Pix2Sky_ConicPerspective
@@ -1303,7 +1298,7 @@ class Sky2Pix_ConicPerspective(Sky2PixProjection, Conic):
     @classmethod
     def evaluate(cls, phi, theta, sigma, delta):
         return _projections.cops2x(phi, theta,
-                                   _to_orig_unit(sigma), _to_orig_unit(delta))
+                                   np.rad2deg(sigma), np.rad2deg(delta))
 
 
 Sky2Pix_COP = Sky2Pix_ConicPerspective
@@ -1347,7 +1342,7 @@ class Pix2Sky_ConicEqualArea(Pix2SkyProjection, Conic):
 
     @classmethod
     def evaluate(cls, x, y, sigma, delta):
-        return _projections.coex2s(x, y, _to_orig_unit(sigma), _to_orig_unit(delta))
+        return _projections.coex2s(x, y, np.rad2deg(sigma), np.rad2deg(delta))
 
 
 Pix2Sky_COE = Pix2Sky_ConicEqualArea
@@ -1392,7 +1387,7 @@ class Sky2Pix_ConicEqualArea(Sky2PixProjection, Conic):
     @classmethod
     def evaluate(cls, phi, theta, sigma, delta):
         return _projections.coes2x(phi, theta,
-                                   _to_orig_unit(sigma), _to_orig_unit(delta))
+                                   np.rad2deg(sigma), np.rad2deg(delta))
 
 
 Sky2Pix_COE = Sky2Pix_ConicEqualArea
@@ -1432,7 +1427,7 @@ class Pix2Sky_ConicEquidistant(Pix2SkyProjection, Conic):
 
     @classmethod
     def evaluate(cls, x, y, sigma, delta):
-        return _projections.codx2s(x, y, _to_orig_unit(sigma), _to_orig_unit(delta))
+        return _projections.codx2s(x, y, np.rad2deg(sigma), np.rad2deg(delta))
 
 
 Pix2Sky_COD = Pix2Sky_ConicEquidistant
@@ -1473,7 +1468,7 @@ class Sky2Pix_ConicEquidistant(Sky2PixProjection, Conic):
     @classmethod
     def evaluate(cls, phi, theta, sigma, delta):
         return _projections.cods2x(phi, theta,
-                                   _to_orig_unit(sigma), _to_orig_unit(delta))
+                                   np.rad2deg(sigma), np.rad2deg(delta))
 
 
 Sky2Pix_COD = Sky2Pix_ConicEquidistant
@@ -1522,7 +1517,7 @@ class Pix2Sky_ConicOrthomorphic(Pix2SkyProjection, Conic):
 
     @classmethod
     def evaluate(cls, x, y, sigma, delta):
-        return _projections.coox2s(x, y, _to_orig_unit(sigma), _to_orig_unit(delta))
+        return _projections.coox2s(x, y, np.rad2deg(sigma), np.rad2deg(delta))
 
 
 Pix2Sky_COO = Pix2Sky_ConicOrthomorphic
@@ -1572,7 +1567,7 @@ class Sky2Pix_ConicOrthomorphic(Sky2PixProjection, Conic):
     @classmethod
     def evaluate(cls, phi, theta, sigma, delta):
         return _projections.coos2x(phi, theta,
-                                   _to_orig_unit(sigma), _to_orig_unit(delta))
+                                   np.rad2deg(sigma), np.rad2deg(delta))
 
 
 Sky2Pix_COO = Sky2Pix_ConicOrthomorphic
@@ -1608,8 +1603,7 @@ class Pix2Sky_BonneEqualArea(Pix2SkyProjection, PseudoConic):
     theta1 : float
         Bonne conformal latitude, in degrees.
     """
-    theta1 = Parameter(default=0.0, getter=_to_orig_unit, setter=_to_radian)
-    _separable = True
+    theta1 = Parameter(default=0.0, getter=np.rad2deg, setter=np.deg2rad)
 
     @property
     def inverse(self):
@@ -1617,7 +1611,7 @@ class Pix2Sky_BonneEqualArea(Pix2SkyProjection, PseudoConic):
 
     @classmethod
     def evaluate(cls, x, y, theta1):
-        return _projections.bonx2s(x, y, _to_orig_unit(theta1))
+        return _projections.bonx2s(x, y, np.rad2deg(theta1))
 
 
 Pix2Sky_BON = Pix2Sky_BonneEqualArea
@@ -1645,8 +1639,7 @@ class Sky2Pix_BonneEqualArea(Sky2PixProjection, PseudoConic):
     theta1 : float
         Bonne conformal latitude, in degrees.
     """
-    theta1 = Parameter(default=0.0, getter=_to_orig_unit, setter=_to_radian)
-    _separable = True
+    theta1 = Parameter(default=0.0, getter=np.rad2deg, setter=np.deg2rad)
 
     @property
     def inverse(self):
@@ -1655,7 +1648,7 @@ class Sky2Pix_BonneEqualArea(Sky2PixProjection, PseudoConic):
     @classmethod
     def evaluate(cls, phi, theta, theta1):
         return _projections.bons2x(phi, theta,
-                                   _to_orig_unit(theta1))
+                                   np.rad2deg(theta1))
 
 
 Sky2Pix_BON = Sky2Pix_BonneEqualArea

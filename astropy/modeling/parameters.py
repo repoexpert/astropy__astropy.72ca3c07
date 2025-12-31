@@ -716,5 +716,12 @@ def param_repr_oneline(param):
 
     out = array_repr_oneline(param.value)
     if param.unit is not None:
-        out = f'{out} {param.unit!s}'
+        if param._getter is None:
+            out = '{0} {1!s}'.format(out, param.unit)
+        else:
+            # Get the original parameter unit by passing the raw value with the
+            # unit through the getter. Otherwise it's inconsistent - ``value`` is the
+            # output of the getter while ``unit`` is the output of the setter.
+            q = param._getter(param._raw_value * param.unit)
+            out = '{0} {1!s}'.format(out, q.unit)
     return out
