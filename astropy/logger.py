@@ -190,12 +190,7 @@ class AstropyLogger(Logger):
         mod_name = None
         mod_path, ext = os.path.splitext(mod_path)
         for name, mod in list(sys.modules.items()):
-            try:
-                # Believe it or not this can fail in some cases:
-                # https://github.com/astropy/astropy/issues/2671
-                path = os.path.splitext(getattr(mod, '__file__', ''))[0]
-            except Exception:
-                continue
+            path = os.path.splitext(getattr(mod, '__file__', ''))[0]
             if path == mod_path:
                 mod_name = mod.__name__
                 break
