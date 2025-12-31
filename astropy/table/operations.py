@@ -10,16 +10,17 @@ High-level table operations:
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 
 from copy import deepcopy
+import warnings
 import collections
 import itertools
 from collections import OrderedDict, Counter
 from collections.abc import Mapping, Sequence
 
 import numpy as np
+from numpy import ma
 
-from astropy.utils import metadata
-from .table import Table, QTable, Row, Column, MaskedColumn
-from astropy.units import Quantity
+from ..utils import metadata
+from .column import Column
 
 from . import _np_utils
 from .np_utils import fix_column_name, TableMergeError
@@ -42,29 +43,18 @@ def _get_list_of_tables(tables):
     Check that tables is a Table or sequence of Tables.  Returns the
     corresponding list of Tables.
     """
+    from .table import Table, Row
 
     # Make sure we have a list of things
-    if not isinstance(tables, Sequence):
+    if not isinstance(tables, collections.Sequence):
         tables = [tables]
 
-    # Make sure there is something to stack
-    if len(tables) == 0:
-        raise ValueError('no values provided to stack.')
+    # Make sure each thing is a Table or Row
+    if any(not isinstance(x, (Table, Row)) for x in tables) or len(tables) == 0:
+        raise TypeError('`tables` arg must be a Table or sequence of Tables or Rows')
 
-    # Convert inputs (Table, Row, or anything column-like) to Tables.
-    # Special case that Quantity converts to a QTable.
-    for ii, val in enumerate(tables):
-        if isinstance(val, Table):
-            pass
-        elif isinstance(val, Row):
-            tables[ii] = Table(val)
-        elif isinstance(val, Quantity):
-            tables[ii] = QTable([val])
-        else:
-            try:
-                tables[ii] = Table([val])
-            except (ValueError, TypeError):
-                raise TypeError(f'cannot convert {val} to table column.')
+    # Convert any Rows to Tables
+    tables = [(x if isinstance(x, Table) else Table(x)) for x in tables]
 
     return tables
 
@@ -372,6 +362,7 @@ def join(left, right, keys=None, join_type='inner',
     joined_table : `~astropy.table.Table` object
         New table containing the result of the join operation.
     """
+    from .table import Table
 
     # Try converting inputs to Table as needed
     if not isinstance(left, Table):
