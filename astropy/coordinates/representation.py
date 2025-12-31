@@ -482,11 +482,12 @@ class BaseRepresentationOrDifferential(ShapedLikeNDArray):
 
         The record array fields will have the component names.
         """
-        coo_items = [(c, getattr(self, c)) for c in self.components]
-        result = np.empty(self.shape, [(c, coo.dtype) for c, coo in coo_items])
-        for c, coo in coo_items:
-            result[c] = coo.value
-        return result
+        allcomp = np.array([getattr(self, component).value
+                            for component in self.components])
+        dtype = np.dtype([(str(component), np.float)
+                          for component in self.components])
+        return (np.rollaxis(allcomp, 0, len(allcomp.shape))
+                .copy().view(dtype).squeeze())
 
     @property
     def _units(self):
