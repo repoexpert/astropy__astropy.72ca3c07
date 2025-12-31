@@ -68,14 +68,37 @@ class CDS(Base):
 
     @staticmethod
     def _generate_unit_names():
-        from astropy.units import cds
+        import keyword
         from astropy import units as u
 
         names = {}
 
-        for key, val in cds.__dict__.items():
-            if isinstance(val, u.UnitBase):
-                names[key] = val
+        names['%'] = u.Unit(0.01)
+
+        bases = [
+            'A', 'C', 'cd', 'eV', 'F', 'g', 'H', 'Hz', 'J', 'K',
+            'lm', 'lx', 'm', 'mol', 'N', 'Ohm', 'Pa', 'rad', 's', 'S',
+            'sr', 'T', 'V', 'W', 'Wb']
+
+        prefixes = [
+            'y', 'z', 'a', 'f', 'p', 'n', 'u', 'm', 'c', 'd',
+            '', 'da', 'h', 'k', 'M', 'G', 'T', 'P', 'E', 'Z', 'Y']
+
+        for base in bases:
+            for prefix in prefixes:
+                key = prefix + base
+                if keyword.iskeyword(key):
+                    continue
+                names[key] = getattr(u, key)
+
+        simple_bases = [
+            'a', 'AU', 'arcmin', 'arcsec', 'barn', 'bit',
+            'byte', 'ct', 'D', 'd', 'deg', 'h', 'Jy', 'mag', 'mas',
+            'min', 'pc', 'pix', 'Ry', 'solLum', 'solMass', 'solRad',
+            'Sun', 'yr']
+
+        for base in simple_bases:
+            names[base] = getattr(u, base)
 
         return names
 
