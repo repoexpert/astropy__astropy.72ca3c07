@@ -3093,7 +3093,7 @@ class Table:
 
         # use index sorted order if possible
         if keys is not None:
-            index = get_index(self, names=keys)
+            index = get_index(self, self[keys])
             if index is not None:
                 idx = np.asarray(index.sorted_data())
                 return idx[::-1] if reverse else idx
@@ -3108,7 +3108,7 @@ class Table:
             # object arrays.
             if len(keys) > 1:
                 kwargs['order'] = keys
-                data = self.as_array(names=keys)
+                data = self[keys].as_array()
             else:
                 data = self[keys[0]]
         else:
