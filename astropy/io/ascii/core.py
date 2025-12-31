@@ -467,12 +467,12 @@ class DefaultSplitter(BaseSplitter):
         delimiter = ' ' if self.delimiter is None else str(self.delimiter)
 
         if self.csv_writer is None:
-            self.csv_writer = CsvWriter(delimiter=delimiter,
-                                        doublequote=self.doublequote,
-                                        escapechar=self.escapechar,
-                                        quotechar=self.quotechar,
-                                        quoting=self.quoting,
-                                        lineterminator='')
+            self.csv_writer = CsvWriter(delimiter = self.delimiter,
+                                        doublequote = self.doublequote,
+                                        escapechar = self.escapechar,
+                                        quotechar = self.quotechar,
+                                        quoting = self.quoting,
+                                        lineterminator = '')
         if self.process_val:
             vals = [self.process_val(x) for x in vals]
         out = self.csv_writer.writerow(vals)
