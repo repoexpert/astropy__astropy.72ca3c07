@@ -33,10 +33,21 @@ def _get_first_sentence(s):
     return s.replace('\n', ' ')
 
 
-def _iter_unit_summary(namespace):
+def generate_unit_summary(namespace):
     """
-    Generates the ``(unit, doc, represents, aliases, prefixes)``
-    tuple used to format the unit summary docs in `generate_unit_summary`.
+    Generates a summary of units from a given namespace.  This is used
+    to generate the docstring for the modules that define the actual
+    units.
+
+    Parameters
+    ----------
+    namespace : dict
+        A namespace containing units.
+
+    Returns
+    -------
+    docstring : str
+        A docstring containing a summary table of the units.
     """
 
     from . import core
@@ -55,41 +66,16 @@ def _iter_unit_summary(namespace):
             continue
 
         if isinstance(val, core.PrefixUnit):
-            # This will return the root unit that is scaled by the prefix
-            # attached to it
-            has_prefixes.add(val._represents.bases[0].name)
+            decomposed = val.decompose()
+            if len(decomposed.bases):
+                has_prefixes.add(val.decompose().bases[0].name)
+            else:
+                has_prefixes.add('dimensionless')
         else:
             units.append(val)
 
     # Sort alphabetically, case insensitive
     units.sort(key=lambda x: x.name.lower())
-
-    for unit in units:
-        doc = _get_first_sentence(unit.__doc__).strip()
-        represents = ''
-        if isinstance(unit, core.Unit):
-            represents = f":math:`{unit._represents.to_string('latex')[1:-1]}`"
-        aliases = ', '.join(f'``{x}``' for x in unit.aliases)
-
-        yield (unit, doc, represents, aliases, 'Yes' if unit.name in has_prefixes else 'No')
-
-
-def generate_unit_summary(namespace):
-    """
-    Generates a summary of units from a given namespace.  This is used
-    to generate the docstring for the modules that define the actual
-    units.
-
-    Parameters
-    ----------
-    namespace : dict
-        A namespace containing units.
-
-    Returns
-    -------
-    docstring : str
-        A docstring containing a summary table of the units.
-    """
 
     docstring = io.StringIO()
 
@@ -105,14 +91,24 @@ def generate_unit_summary(namespace):
      - SI Prefixes
 """)
 
-    for unit_summary in _iter_unit_summary(namespace):
+    for unit in units:
+        if unit.name in has_prefixes:
+            unit_has_prefixes = 'Y'
+        else:
+            unit_has_prefixes = 'N'
+        doc = _get_first_sentence(unit.__doc__).strip()
+        represents = ''
+        if isinstance(unit, core.Unit):
+            represents = ":math:`{0}`".format(
+                unit._represents.to_string('latex')[1:-1])
+        aliases = ', '.join('``{0}``'.format(x) for x in unit.aliases)
         docstring.write("""
-   * - ``{}``
-     - {}
-     - {}
-     - {}
-     - {}
-""".format(*unit_summary))
+   * - ``{0}``
+     - {1}
+     - {2}
+     - {3}
+     - {4}
+""".format(unit, doc, represents, aliases, unit_has_prefixes))
 
     return docstring.getvalue()
 
