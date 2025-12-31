@@ -206,7 +206,7 @@ def _update__doc__(data_class, readwrite):
 
 
 def register_reader(data_format, data_class, function, force=False):
-    """
+    '''
     Register a reader function.
 
     Parameters
@@ -221,14 +221,12 @@ def register_reader(data_format, data_class, function, force=False):
     force : bool, optional
         Whether to override any existing function if already present.
         Default is ``False``.
-    """
+    '''
 
     if not (data_format, data_class) in _readers or force:
         _readers[(data_format, data_class)] = function
     else:
-        raise IORegistryError("Reader for format '{}' and class '{}' is "
-                              'already defined'
-                              ''.format(data_format, data_class.__name__))
+        raise Exception("Reader for format '{0:s}' and class '{1:s}' is already defined".format(data_format, data_class.__name__))
 
     if data_class not in _delayed_docs_classes:
         _update__doc__(data_class, 'read')
@@ -257,7 +255,7 @@ def unregister_reader(data_format, data_class):
 
 
 def register_writer(data_format, data_class, function, force=False):
-    """
+    '''
     Register a table writer function.
 
     Parameters
@@ -272,14 +270,12 @@ def register_writer(data_format, data_class, function, force=False):
     force : bool, optional
         Whether to override any existing function if already present.
         Default is ``False``.
-    """
+    '''
 
     if not (data_format, data_class) in _writers or force:
         _writers[(data_format, data_class)] = function
     else:
-        raise IORegistryError("Writer for format '{}' and class '{}' is "
-                              'already defined'
-                              ''.format(data_format, data_class.__name__))
+        raise Exception("Writer for format '{0:s}' and class '{1:s}' is already defined".format(data_format, data_class.__name__))
 
     if data_class not in _delayed_docs_classes:
         _update__doc__(data_class, 'write')
@@ -308,7 +304,7 @@ def unregister_writer(data_format, data_class):
 
 
 def register_identifier(data_format, data_class, identifier, force=False):
-    """
+    '''
     Associate an identifier function with a specific data type.
 
     Parameters
@@ -347,17 +343,13 @@ def register_identifier(data_format, data_class, identifier, force=False):
     To set the identifier based on extensions, for formats that take a
     filename as a first argument, you can do for example::
 
-        >>> def my_identifier(*args, **kwargs):
-        ...     return isinstance(args[0], str) and args[0].endswith('.tbl')
-        >>> register_identifier('ipac', Table, my_identifier)
-    """
+        >>> register_identifier('ipac', Table, lambda *args, **kwargs: isinstance(args[0], basestring) and args[0].endswith('.tbl'))
+    '''
 
     if not (data_format, data_class) in _identifiers or force:
         _identifiers[(data_format, data_class)] = identifier
     else:
-        raise IORegistryError("Identifier for format '{}' and class '{}' is "
-                              'already defined'.format(data_format,
-                                                       data_class.__name__))
+        raise Exception("Identifier for format '{0:s}' and class '{1:s}' is already defined".format(data_format, data_class.__name__))
 
 
 def unregister_identifier(data_format, data_class):
@@ -379,7 +371,7 @@ def unregister_identifier(data_format, data_class):
                               " '{}'".format(data_format, data_class.__name__))
 
 
-def identify_format(origin, data_class_required, path, fileobj, args, kwargs):
+def identify_format(origin, data_class_required, fileobj, *args, **kwargs):
     """Loop through identifiers to see which formats match.
 
     Parameters
@@ -410,9 +402,8 @@ def identify_format(origin, data_class_required, path, fileobj, args, kwargs):
     valid_formats = []
     for data_format, data_class in _identifiers:
         if _is_best_match(data_class_required, data_class, _identifiers):
-            if _identifiers[(data_format, data_class)](
-                    origin, path, fileobj, *args, **kwargs):
-                valid_formats.append(data_format)
+            if _identifiers[(data_format, data_class)](origin, fileobj, *args, **kwargs):
+                valid_formats.append((data_format, args))
 
     return valid_formats
 
@@ -440,16 +431,10 @@ def get_reader(data_format, data_class):
     reader : callable
         The registered reader function for this format and class.
     """
-    readers = [(fmt, cls) for fmt, cls in _readers if fmt == data_format]
-    for reader_format, reader_class in readers:
-        if _is_best_match(data_class, reader_class, readers):
-            return _readers[(reader_format, reader_class)]
+    if (data_format, data_class) in _readers:
+        return _readers[(data_format, data_class)]
     else:
-        format_table_str = _get_format_table_str(data_class, 'Read')
-        raise IORegistryError(
-            "No reader defined for format '{}' and class '{}'.\n\nThe "
-            "available formats are:\n\n{}".format(
-                data_format, data_class.__name__, format_table_str))
+        raise Exception("No reader defined for format '{0}' and class '{1}'".format(data_format, data_class.__name__))
 
 
 def get_writer(data_format, data_class):
@@ -468,96 +453,97 @@ def get_writer(data_format, data_class):
     writer : callable
         The registered writer function for this format and class.
     """
-    writers = [(fmt, cls) for fmt, cls in _writers if fmt == data_format]
-    for writer_format, writer_class in writers:
-        if _is_best_match(data_class, writer_class, writers):
-            return _writers[(writer_format, writer_class)]
+    if (data_format, data_class) in _writers:
+        return _writers[(data_format, data_class)]
     else:
-        format_table_str = _get_format_table_str(data_class, 'Write')
-        raise IORegistryError(
-            "No writer defined for format '{}' and class '{}'.\n\nThe "
-            "available formats are:\n\n{}".format(
-                data_format, data_class.__name__, format_table_str))
+        raise Exception("No writer defined for format '{0}' and class '{1}'".format(data_format, data_class.__name__))
 
 
-def read(cls, *args, format=None, cache=False, **kwargs):
-    """
-    Read in data.
+def read(cls, *args, **kwargs):
+    '''
+    Read in data
 
-    The arguments passed to this method depend on the format.
-    """
+    The arguments passed to this method depend on the format
+    '''
 
     ctx = None
     try:
-        if format is None:
-            path = None
-            fileobj = None
+        if 'format' in kwargs:
+            format = kwargs.pop('format')
+        else:
+            format = None
 
+        if format is None:
             if len(args):
                 if isinstance(args[0], PATH_TYPES) and not os.path.isdir(args[0]):
                     from astropy.utils.data import get_readable_fileobj
                     # path might be a pathlib.Path object
                     if isinstance(args[0], pathlib.Path):
                         args = (str(args[0]),) + args[1:]
-                    path = args[0]
                     try:
-                        ctx = get_readable_fileobj(args[0], encoding='binary', cache=cache)
+                        ctx = get_readable_fileobj(args[0], encoding='binary')
                         fileobj = ctx.__enter__()
-                    except OSError:
-                        raise
                     except Exception:
                         fileobj = None
                     else:
                         args = [fileobj] + list(args[1:])
                 elif hasattr(args[0], 'read'):
-                    path = None
                     fileobj = args[0]
+            else:
+                fileobj = None
 
-            format = _get_valid_format(
-                'read', cls, path, fileobj, args, kwargs)
+            valid_formats = identify_format('read', cls, fileobj, *args, **kwargs)
+
+            if len(valid_formats) == 0:
+                raise Exception("Format could not be identified")
+            elif len(valid_formats) > 1:
+                raise Exception(
+                    "Format is ambiguous - options are: {0:s}".format(
+                        ', '.join(sorted(x[0] for x in valid_formats))))
+            else:
+                format, args = valid_formats[0]
 
         reader = get_reader(format, cls)
-        data = reader(*args, **kwargs)
+        if fileobj is not None:
+            # Special case for readers that take a file object as the first argument
+            table = reader(fileobj, *args[1:], **kwargs)
+        else:
+            table = reader(*args, **kwargs)
 
-        if not isinstance(data, cls):
-            # User has read with a subclass where only the parent class is
-            # registered.  This returns the parent class, so try coercing
-            # to desired subclass.
-            try:
-                data = cls(data)
-            except Exception:
-                raise TypeError('could not convert reader output to {} '
-                                'class.'.format(cls.__name__))
+        if not isinstance(table, cls):
+            raise TypeError(
+                "reader should return a {0:s} instance".format(cls.__name__))
     finally:
         if ctx is not None:
             ctx.__exit__(*sys.exc_info())
 
-    return data
+    return table
 
 
-def write(data, *args, format=None, **kwargs):
-    """
-    Write out data.
+def write(data, *args, **kwargs):
+    '''
+    Write out data
 
-    The arguments passed to this method depend on the format.
-    """
+    The arguments passed to this method depend on the format
+    '''
+
+    if 'format' in kwargs:
+        format = kwargs.pop('format')
+    else:
+        format = None
 
     if format is None:
-        path = None
-        fileobj = None
-        if len(args):
-            if isinstance(args[0], PATH_TYPES):
-                # path might be a pathlib.Path object
-                if isinstance(args[0], pathlib.Path):
-                    args = (str(args[0]),) + args[1:]
-                path = args[0]
-                fileobj = None
-            elif hasattr(args[0], 'read'):
-                path = None
-                fileobj = args[0]
 
-        format = _get_valid_format(
-            'write', data.__class__, path, fileobj, args, kwargs)
+        valid_formats = identify_format('write', data.__class__, None, *args, **kwargs)
+
+        if len(valid_formats) == 0:
+            raise Exception("Format could not be identified")
+        elif len(valid_formats) > 1:
+            raise Exception(
+                "Format is ambiguous - options are: {0:s}".format(
+                    ', '.join(sorted(x[0] for x in valid_formats))))
+        else:
+            format, args = valid_formats[0]
 
     writer = get_writer(format, data.__class__)
     writer(data, *args, **kwargs)
@@ -581,29 +567,6 @@ def _is_best_match(class1, class2, format_classes):
             if parent in classes:  # class2 was superceded
                 return False
     return False
-
-
-def _get_valid_format(mode, cls, path, fileobj, args, kwargs):
-    """
-    Returns the first valid format that can be used to read/write the data in
-    question.  Mode can be either 'read' or 'write'.
-    """
-
-    valid_formats = identify_format(mode, cls, path, fileobj, args, kwargs)
-
-    if len(valid_formats) == 0:
-        format_table_str = _get_format_table_str(cls, mode.capitalize())
-        raise IORegistryError("Format could not be identified based on the"
-                              " file name or contents, please provide a"
-                              " 'format' argument.\n"
-                              "The available formats are:\n"
-                              "{}".format(format_table_str))
-    elif len(valid_formats) > 1:
-        raise IORegistryError(
-            "Format is ambiguous - options are: {}".format(
-                ', '.join(sorted(valid_formats, key=itemgetter(0)))))
-
-    return valid_formats[0]
 
 
 class UnifiedReadWrite:
