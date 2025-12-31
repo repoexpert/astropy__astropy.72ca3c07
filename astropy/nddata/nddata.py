@@ -7,7 +7,6 @@ from copy import deepcopy
 
 from .nddata_base import NDDataBase
 from .nduncertainty import NDUncertainty, UnknownUncertainty
-from astropy import log
 from astropy.units import Unit, Quantity
 from astropy.utils.metadata import MetaData
 from astropy.wcs.wcsapi import (BaseLowLevelWCS, BaseHighLevelWCS,
@@ -33,7 +32,7 @@ class NDData(NDDataBase):
 
     Parameters
     -----------
-    data : `numpy.ndarray`-like or `NDData`-like
+    data : `numpy.ndarray`-like
         The dataset.
 
     uncertainty : any type, optional
@@ -127,72 +126,24 @@ class NDData(NDDataBase):
 
         # Check if data is any type from which to collect some implicitly
         # passed parameters.
-        if isinstance(data, NDData):  # don't use self.__class__ (issue #4137)
-            # Of course we need to check the data because subclasses with other
-            # init-logic might be passed in here. We could skip these
-            # tests if we compared for self.__class__ but that has other
-            # drawbacks.
-
-            # Comparing if there is an explicit and an implicit unit parameter.
-            # If that is the case use the explicit one and issue a warning
-            # that there might be a conflict. In case there is no explicit
-            # unit just overwrite the unit parameter with the NDData.unit
-            # and proceed as if that one was given as parameter. Same for the
-            # other parameters.
-            if (unit is not None and data.unit is not None and
-                    unit != data.unit):
-                log.info("overwriting NDData's current "
-                         "unit with specified unit.")
-            elif data.unit is not None:
-                unit = data.unit
-
-            if uncertainty is not None and data.uncertainty is not None:
-                log.info("overwriting NDData's current "
-                         "uncertainty with specified uncertainty.")
-            elif data.uncertainty is not None:
-                uncertainty = data.uncertainty
-
-            if mask is not None and data.mask is not None:
-                log.info("overwriting NDData's current "
-                         "mask with specified mask.")
-            elif data.mask is not None:
+        if hasattr(data, 'mask') and hasattr(data, 'data'):
+            # Separating data and mask
+            if mask is not None:
+                pass
+            else:
                 mask = data.mask
 
-            if wcs is not None and data.wcs is not None:
-                log.info("overwriting NDData's current "
-                         "wcs with specified wcs.")
-            elif data.wcs is not None:
-                wcs = data.wcs
-
-            if meta is not None and data.meta is not None:
-                log.info("overwriting NDData's current "
-                         "meta with specified meta.")
-            elif data.meta is not None:
-                meta = data.meta
-
+            # Just save the data for further processing, we could be given
+            # a masked Quantity or something else entirely. Better to check
+            # it first.
             data = data.data
 
-        else:
-            if hasattr(data, 'mask') and hasattr(data, 'data'):
-                # Separating data and mask
-                if mask is not None:
-                    log.info("overwriting Masked Objects's current "
-                             "mask with specified mask.")
-                else:
-                    mask = data.mask
-
-                # Just save the data for further processing, we could be given
-                # a masked Quantity or something else entirely. Better to check
-                # it first.
-                data = data.data
-
-            if isinstance(data, Quantity):
-                if unit is not None and unit != data.unit:
-                    log.info("overwriting Quantity's current "
-                             "unit with specified unit.")
-                else:
-                    unit = data.unit
-                data = data.value
+        if isinstance(data, Quantity):
+            if unit is not None and unit != data.unit:
+                pass
+            else:
+                unit = data.unit
+            data = data.value
 
         # Quick check on the parameters if they match the requirements.
         if (not hasattr(data, 'shape') or not hasattr(data, '__getitem__') or
@@ -309,7 +260,6 @@ class NDData(NDDataBase):
             # If it does not match this requirement convert it to an unknown
             # uncertainty.
             if not hasattr(value, 'uncertainty_type'):
-                log.info('uncertainty should have attribute uncertainty_type.')
                 value = UnknownUncertainty(value, copy=False)
 
             # If it is a subclass of NDUncertainty we must set the
