@@ -18,220 +18,146 @@ __all__ = ['NDData']
 _meta_doc = """`dict`-like : Additional meta information about the dataset."""
 
 
-class NDData(NDDataBase):
+class NDData(object):
     """
-    A container for `numpy.ndarray`-based datasets, using the
-    `~astropy.nddata.NDDataBase` interface.
+    A container for gridded data and associated metadata.
 
-    The key distinction from raw `numpy.ndarray` is the presence of
-    additional metadata such as uncertainty, mask, unit, a coordinate system
-    and/or a dictionary containing further meta information. This class *only*
-    provides a container for *storing* such datasets. For further functionality
-    take a look at the ``See also`` section.
-
-    See also: https://docs.astropy.org/en/stable/nddata/
+    This class is intended to be the base for all gridded data in Astropy.
 
     Parameters
-    -----------
-    data : `numpy.ndarray`-like or `NDData`-like
-        The dataset.
+    ----------
+    data : `~numpy.ndarray`
+        The data.
 
-    uncertainty : any type, optional
-        Uncertainty in the dataset.
-        Should have an attribute ``uncertainty_type`` that defines what kind of
-        uncertainty is stored, for example ``"std"`` for standard deviation or
-        ``"var"`` for variance. A metaclass defining such an interface is
-        `NDUncertainty` - but isn't mandatory. If the uncertainty has no such
-        attribute the uncertainty is stored as `UnknownUncertainty`.
-        Defaults to ``None``.
+    error : `~numpy.ndarray`, optional
+        The uncertainty in the data.
 
-    mask : any type, optional
-        Mask for the dataset. Masks should follow the ``numpy`` convention that
-        **valid** data points are marked by ``False`` and **invalid** ones with
-        ``True``.
-        Defaults to ``None``.
+    mask : `~numpy.ndarray`, optional
+        Masking of the data; Should be False/0 (or the empty string) where the
+        data is *valid*.  All other values indicate that the value should be
+        masked. Must be a shape that can be broadcast onto `data`.
 
-    wcs : any type, optional
-        World coordinate system (WCS) for the dataset.
-        Default is ``None``.
+    wcs : undefined, optional
+        WCS-object containing the world coordinate system for the data.
 
-    meta : `dict`-like object, optional
-        Additional meta information about the dataset. If no meta is provided
-        an empty `collections.OrderedDict` is created.
-        Default is ``None``.
+    meta : `dict`, optional
+        A dictionary of metadata.
 
-    unit : `~astropy.units.Unit`-like or str, optional
-        Unit for the dataset. Strings that can be converted to a
-        `~astropy.units.Unit` are allowed.
-        Default is ``None``.
+    units : `str` or `~astropy.units.Unit`, optional
+        The units of the data.
 
     copy : `bool`, optional
-        Indicates whether to save the arguments as copy. ``True`` copies
-        every attribute before saving it while ``False`` tries to save every
-        parameter as reference.
-        Note however that it is not always possible to save the input as
-        reference.
-        Default is ``False``.
+        If True, the data and error arrays are copied. If False,
+        it will be referenced if possible (see `numpy.array` :attr:`copy`
+        argument for details).
 
-        .. versionadded:: 1.2
+    validate : bool, optional
+        If False, no type or shape-checking or array conversion will occur.
+        Note that if `validate` is False, :attr:`copy` will be ignored.
 
     Raises
     ------
-    TypeError
-        In case ``data`` or ``meta`` don't meet the restrictions.
+    ValueError
+        If the `error` or `mask` arrays do not have the same shape as
+        the `data` array.
 
     Notes
     -----
-    Each attribute can be accessed through the homonymous instance attribute:
-    ``data`` in a `NDData` object can be accessed through the `data`
-    attribute::
+    This class is intended to be used as a container, and not for computation.
+    The data can be accessed through the `data` attribute.  For a more
+    functional class, see `~astropy.nddata.nddata_base.NDDataBase`.
 
-        >>> from astropy.nddata import NDData
-        >>> nd = NDData([1,2,3])
-        >>> nd.data
-        array([1, 2, 3])
+    For example, to display the data with `matplotlib.pyplot.imshow`::
 
-    Given a conflicting implicit and an explicit parameter during
-    initialization, for example the ``data`` is a `~astropy.units.Quantity` and
-    the unit parameter is not ``None``, then the implicit parameter is replaced
-    (without conversion) by the explicit one and a warning is issued::
-
-        >>> import numpy as np
-        >>> import astropy.units as u
-        >>> q = np.array([1,2,3,4]) * u.m
-        >>> nd2 = NDData(q, unit=u.cm)
-        INFO: overwriting Quantity's current unit with specified unit. [astropy.nddata.nddata]
-        >>> nd2.data  # doctest: +FLOAT_CMP
-        array([1., 2., 3., 4.])
-        >>> nd2.unit
-        Unit("cm")
-
-    See also
-    --------
-    NDDataRef
-    NDDataArray
+        >>> from astropy.nddata.nddata import NDData
+        >>> import matplotlib.pyplot as plt
+        >>> x = NDData([[1,2,3], [4,5,6]])
+        >>> plt.imshow(x)
     """
+    def __init__(self, data, error=None, mask=None, wcs=None, meta=None,
+                 units=None, copy=True, validate=True):
+        if validate:
+            self.data = np.array(data, subok=True, copy=copy)
 
-    # Instead of a custom property use the MetaData descriptor also used for
-    # Tables. It will check if the meta is dict-like or raise an exception.
-    meta = MetaData(doc=_meta_doc, copy=False)
+            if error is None:
+                self.error = None
+            else:
+                self.error = np.array(error, subok=True, copy=copy)
 
-    def __init__(self, data, uncertainty=None, mask=None, wcs=None,
-                 meta=None, unit=None, copy=False):
+            if mask is None:
+                self.mask = None
+            else:
+                self.mask = np.array(mask, subok=True, copy=copy)
 
-        # Rather pointless since the NDDataBase does not implement any setting
-        # but before the NDDataBase did call the uncertainty
-        # setter. But if anyone wants to alter this behavior again the call
-        # to the superclass NDDataBase should be in here.
-        super().__init__()
+            self._validate_mask_and_error()
 
-        # Check if data is any type from which to collect some implicitly
-        # passed parameters.
-        if isinstance(data, NDData):  # don't use self.__class__ (issue #4137)
-            # Of course we need to check the data because subclasses with other
-            # init-logic might be passed in here. We could skip these
-            # tests if we compared for self.__class__ but that has other
-            # drawbacks.
-
-            # Comparing if there is an explicit and an implicit unit parameter.
-            # If that is the case use the explicit one and issue a warning
-            # that there might be a conflict. In case there is no explicit
-            # unit just overwrite the unit parameter with the NDData.unit
-            # and proceed as if that one was given as parameter. Same for the
-            # other parameters.
-            if (unit is not None and data.unit is not None and
-                    unit != data.unit):
-                log.info("overwriting NDData's current "
-                         "unit with specified unit.")
-            elif data.unit is not None:
-                unit = data.unit
-
-            if uncertainty is not None and data.uncertainty is not None:
-                log.info("overwriting NDData's current "
-                         "uncertainty with specified uncertainty.")
-            elif data.uncertainty is not None:
-                uncertainty = data.uncertainty
-
-            if mask is not None and data.mask is not None:
-                log.info("overwriting NDData's current "
-                         "mask with specified mask.")
-            elif data.mask is not None:
-                mask = data.mask
-
-            if wcs is not None and data.wcs is not None:
-                log.info("overwriting NDData's current "
-                         "wcs with specified wcs.")
-            elif data.wcs is not None:
-                wcs = data.wcs
-
-            if meta is not None and data.meta is not None:
-                log.info("overwriting NDData's current "
-                         "meta with specified meta.")
-            elif data.meta is not None:
-                meta = data.meta
-
-            data = data.data
-
+            self.wcs = wcs
+            self.units = units
+            if meta is None:
+                self.meta = {}
+            else:
+                self.meta = dict(meta)  # makes a *copy* of the passed-in meta
         else:
-            if hasattr(data, 'mask') and hasattr(data, 'data'):
-                # Separating data and mask
-                if mask is not None:
-                    log.info("overwriting Masked Objects's current "
-                             "mask with specified mask.")
-                else:
-                    mask = data.mask
+            self.data = data
+            self.error = error
+            self.mask = mask
+            self.wcs = wcs
+            self.meta = meta
+            self.units = units
 
-                # Just save the data for further processing, we could be given
-                # a masked Quantity or something else entirely. Better to check
-                # it first.
-                data = data.data
+    def _validate_mask_and_error(self):
+        """
+        Raises ValueError if they don't match (using ~numpy.broadcast)
+        """
 
-            if isinstance(data, Quantity):
-                if unit is not None and unit != data.unit:
-                    log.info("overwriting Quantity's current "
-                             "unit with specified unit.")
-                else:
-                    unit = data.unit
-                data = data.value
+        try:
+            if self.mask is not None:
+                np.broadcast(self.data, self.mask)
+            maskmatch = True
+        except ValueError:
+            maskmatch = False
 
-        # Quick check on the parameters if they match the requirements.
-        if (not hasattr(data, 'shape') or not hasattr(data, '__getitem__') or
-                not hasattr(data, '__array__')):
-            # Data doesn't look like a numpy array, try converting it to
-            # one.
-            data = np.array(data, subok=True, copy=False)
+        try:
+            if self.error is not None:
+                np.broadcast(self.data, self.error)
+            errmatch = True
+        except ValueError:
+            errmatch = False
 
-        # Another quick check to see if what we got looks like an array
-        # rather than an object (since numpy will convert a
-        # non-numerical/non-string inputs to an array of objects).
-        if data.dtype == 'O':
-            raise TypeError("could not convert data to numpy array.")
+        if not errmatch and not maskmatch:
+            raise ValueError('NDData error and mask do not match data')
+        elif not errmatch:
+            raise ValueError('NDData error does not match data')
+        elif not maskmatch:
+            raise ValueError('NDData mask does not match data')
 
-        if unit is not None:
-            unit = Unit(unit)
+    @property
+    def boolmask(self):
+        """
+        The mask as a boolean array (or None if the mask is None).
 
-        if copy:
-            # Data might have been copied before but no way of validating
-            # without another variable.
-            data = deepcopy(data)
-            mask = deepcopy(mask)
-            wcs = deepcopy(wcs)
-            meta = deepcopy(meta)
-            uncertainty = deepcopy(uncertainty)
-            # Actually - copying the unit is unnecessary but better safe
-            # than sorry :-)
-            unit = deepcopy(unit)
+        This mask is True where the data is *valid*, and False where the data
+        should be *masked*.  This is the opposite of the convention used for
+        `mask`, but allows simple retrieval of the unmasked data points as
+        ``ndd.data[ndd.boolmask]``.
+        """
+        if self.mask is None:
+            return None
+        else:
+            dtchar = self.mask.dtype.char
+            if dtchar == 'U':
+                return self.mask == u''
+            elif dtchar == 'S':
+                return self.mask == b''
+            else:
+                return ~self.mask.astype(bool)
 
-        # Validate the wcs
-
-        # Store the attributes
-        self._data = data
-        self.mask = mask
-        self._wcs = wcs
-        self.meta = meta  # TODO: Make this call the setter sometime
-        self._unit = unit
-        # Call the setter for uncertainty to further check the uncertainty
-        self.uncertainty = uncertainty
+    @property
+    def shape(self):
+        """
+        The shape of the data.
+        """
+        return self.data.shape
 
     def __str__(self):
         return str(self.data)
@@ -240,88 +166,3 @@ class NDData(NDDataBase):
         prefix = self.__class__.__name__ + '('
         body = np.array2string(self.data, separator=', ', prefix=prefix)
         return ''.join([prefix, body, ')'])
-
-    @property
-    def data(self):
-        """
-        `~numpy.ndarray`-like : The stored dataset.
-        """
-        return self._data
-
-    @property
-    def mask(self):
-        """
-        any type : Mask for the dataset, if any.
-
-        Masks should follow the ``numpy`` convention that valid data points are
-        marked by ``False`` and invalid ones with ``True``.
-        """
-        return self._mask
-
-    @mask.setter
-    def mask(self, value):
-        self._mask = value
-
-    @property
-    def unit(self):
-        """
-        `~astropy.units.Unit` : Unit for the dataset, if any.
-        """
-        return self._unit
-
-    @property
-    def wcs(self):
-        """
-        any type : A world coordinate system (WCS) for the dataset, if any.
-        """
-        return self._wcs
-
-    @wcs.setter
-    def wcs(self, wcs):
-        if self._wcs is not None and wcs is not None:
-            raise ValueError("You can only set the wcs attribute with a WCS if no WCS is present.")
-
-        if wcs is None or isinstance(wcs, BaseHighLevelWCS):
-            self._wcs = wcs
-        elif isinstance(wcs, BaseLowLevelWCS):
-            self._wcs = HighLevelWCSWrapper(wcs)
-        else:
-            raise TypeError("The wcs argument must implement either the high or"
-                            " low level WCS API.")
-
-    @property
-    def uncertainty(self):
-        """
-        any type : Uncertainty in the dataset, if any.
-
-        Should have an attribute ``uncertainty_type`` that defines what kind of
-        uncertainty is stored, such as ``'std'`` for standard deviation or
-        ``'var'`` for variance. A metaclass defining such an interface is
-        `~astropy.nddata.NDUncertainty` but isn't mandatory.
-        """
-        return self._uncertainty
-
-    @uncertainty.setter
-    def uncertainty(self, value):
-        if value is not None:
-            # There is one requirements on the uncertainty: That
-            # it has an attribute 'uncertainty_type'.
-            # If it does not match this requirement convert it to an unknown
-            # uncertainty.
-            if not hasattr(value, 'uncertainty_type'):
-                log.info('uncertainty should have attribute uncertainty_type.')
-                value = UnknownUncertainty(value, copy=False)
-
-            # If it is a subclass of NDUncertainty we must set the
-            # parent_nddata attribute. (#4152)
-            if isinstance(value, NDUncertainty):
-                # In case the uncertainty already has a parent create a new
-                # instance because we need to assume that we don't want to
-                # steal the uncertainty from another NDData object
-                if value._parent_nddata is not None:
-                    value = value.__class__(value, copy=False)
-                # Then link it to this NDData instance (internally this needs
-                # to be saved as weakref but that's done by NDUncertainty
-                # setter).
-                value.parent_nddata = self
-        self._uncertainty = value
