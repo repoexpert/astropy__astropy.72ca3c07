@@ -575,12 +575,8 @@ def convolve_fft(array, kernel, boundary='fill', fill_value=0.,
 
     # Convert array dtype to complex
     # and ensure that list inputs become arrays
-    array = _copy_input_if_needed(array, dtype=complex, order='C',
-                                  nan_treatment=nan_treatment, mask=mask,
-                                  fill_value=np.nan)
-    kernel = _copy_input_if_needed(kernel, dtype=complex, order='C',
-                                   nan_treatment=None, mask=None,
-                                   fill_value=0)
+    array = np.asarray(array, dtype=complex)
+    kernel = np.asarray(kernel, dtype=complex)
 
     # Check that the number of dimensions is compatible
     if array.ndim != kernel.ndim:
