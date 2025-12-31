@@ -70,25 +70,32 @@ class Latex(base.Base):
 
     @classmethod
     def to_string(cls, unit):
-        latex_name = None
-        if hasattr(unit, '_format'):
-            latex_name = unit._format.get('latex')
+        from .. import core
 
-        if latex_name is not None:
-            s = latex_name
-        elif isinstance(unit, core.CompositeUnit):
-            if unit.scale == 1:
-                s = ''
+        if isinstance(unit, core.CompositeUnit):
+            if unit.scale != 1:
+                s = cls.format_exponential_notation(unit.scale) + r'\ '
             else:
-                s = cls.format_exponential_notation(unit.scale) + r'\,'
+                s = ''
 
             if len(unit.bases):
-                s += cls._format_bases(unit)
+                positives, negatives = utils.get_grouped_by_powers(
+                    unit.bases, unit.powers)
 
+                if len(negatives):
+                    if len(positives):
+                        positives = cls._format_unit_list(positives)
+                    else:
+                        positives = '1'
+                    negatives = cls._format_unit_list(negatives)
+                    s += fr'\frac{{{positives}}}{{{negatives}}}'
+                else:
+                    positives = cls._format_unit_list(positives)
+                    s += positives
         elif isinstance(unit, core.NamedUnit):
-            s = cls._latex_escape(unit.name)
+            s = cls._get_unit_name(unit)
 
-        return fr'$\mathrm{{{s}}}$'
+        return r'$\mathrm{{{0}}}$'.format(s)
 
     @classmethod
     def format_exponential_notation(cls, val, format_spec=".8g"):

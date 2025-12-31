@@ -62,14 +62,14 @@ def_unit(['hourangle'], 15.0 * deg, namespace=_ns, prefixes=False,
 def_unit(['arcmin', 'arcminute'], 1.0 / 60.0 * deg, namespace=_ns,
          prefixes=True,
          doc="arc minute: angular measurement",
-         format={'latex': r'{}^{\prime}', 'unicode': '′'})
+         format={'latex': r'\prime', 'unicode': '′'})
 def_unit(['arcsec', 'arcsecond'], 1.0 / 3600.0 * deg, namespace=_ns,
          prefixes=True,
-         doc="arc second: angular measurement")
-# These special formats should only be used for the non-prefix versions
-arcsec._format = {'latex': r'{}^{\prime\prime}', 'unicode': '″'}
+         doc="arc second: angular measurement",
+         format={'latex': r'\second', 'unicode': '″'})
 def_unit(['mas'], 0.001 * arcsec, namespace=_ns,
-         doc="milli arc second: angular measurement")
+         doc="milli arc second: angular measurement",
+         format={'latex': r'\third', 'unicode': '‴'})
 def_unit(['uas'], 0.000001 * arcsec, namespace=_ns,
          doc="micro arc second: angular measurement",
          format={'latex': r'\mu as', 'unicode': 'μas'})
