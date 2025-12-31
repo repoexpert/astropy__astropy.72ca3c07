@@ -291,13 +291,6 @@ def get_readable_fileobj(name_or_obj, encoding=None, cache=False,
             fileobj = fileobj_new
     elif signature[:3] == b'BZh':  # bzip2
         try:
-            import bz2
-        except ImportError:
-            for fd in close_fds:
-                fd.close()
-            raise ModuleNotFoundError(
-                "This Python installation does not provide the bz2 module.")
-        try:
             # bz2.BZ2File does not support file objects, only filenames, so we
             # need to write the data to a temporary file
             with NamedTemporaryFile("wb", delete=False) as tmp:
@@ -344,20 +337,16 @@ def get_readable_fileobj(name_or_obj, encoding=None, cache=False,
         # A bz2.BZ2File can not be wrapped by a TextIOWrapper,
         # so we decompress it to a temporary file and then
         # return a handle to that.
-        try:
-            import bz2
-        except ImportError:
-            pass
-        else:
-            if isinstance(fileobj, bz2.BZ2File):
-                tmp = NamedTemporaryFile("wb", delete=False)
-                data = fileobj.read()
-                tmp.write(data)
-                tmp.close()
-                delete_fds.append(tmp)
+        import bz2
+        if isinstance(fileobj, bz2.BZ2File):
+            tmp = NamedTemporaryFile("wb", delete=False)
+            data = fileobj.read()
+            tmp.write(data)
+            tmp.close()
+            delete_fds.append(tmp)
 
-                fileobj = io.FileIO(tmp.name, 'r')
-                close_fds.append(fileobj)
+            fileobj = io.FileIO(tmp.name, 'r')
+            close_fds.append(fileobj)
 
         fileobj = io.BufferedReader(fileobj)
         fileobj = io.TextIOWrapper(fileobj, encoding=encoding)
