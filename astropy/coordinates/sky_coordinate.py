@@ -1074,9 +1074,7 @@ class SkyCoord(ShapedLikeNDArray):
             raise ValueError('The other object does not have a distance; '
                              'cannot compute 3d separation.')
 
-        c1 = self.cartesian.without_differentials()
-        c2 = other.cartesian.without_differentials()
-        return Distance((c1 - c2).norm())
+        return Distance((self.cartesian - other.cartesian).norm())
 
     def spherical_offsets_to(self, tocoord):
         r"""
@@ -1589,6 +1587,371 @@ class SkyCoord(ShapedLikeNDArray):
         """
         from astropy.wcs.utils import pixel_to_skycoord
         return pixel_to_skycoord(xp, yp, wcs=wcs, origin=origin, mode=mode, cls=cls)
+
+    def contained_by(self, wcs, image=None, **kwargs):
+        """
+        Determines if the SkyCoord is contained in the given wcs footprint.
+
+        Parameters
+        ----------
+        wcs : `~astropy.wcs.WCS`
+            The coordinate to check if it is within the wcs coordinate.
+        image : array
+            Optional.  The image associated with the wcs object that the cooordinate
+            is being checked against. If not given the naxis keywords will be used
+            to determine if the coordinate falls within the wcs footprint.
+        **kwargs :
+           Additional arguments to pass to `~astropy.coordinates.SkyCoord.to_pixel`
+
+        Returns
+        -------
+        response : bool
+           True means the WCS footprint contains the coordinate, False means it does not.
+        """
+
+        if image is not None:
+            ymax, xmax = image.shape
+        else:
+            xmax, ymax = wcs._naxis
+
+        import warnings
+        with warnings.catch_warnings():
+            #  Suppress warnings since they just mean we didn't find the coordinate
+            warnings.simplefilter("ignore")
+            try:
+                x, y = self.to_pixel(wcs, **kwargs)
+            except Exception:
+                return False
+
+        return (x < xmax) & (x > 0) & (y < ymax) & (y > 0)
+
+    def radial_velocity_correction(self, kind='barycentric', obstime=None,
+                                   location=None):
+        """
+        Compute the correction required to convert a radial velocity at a given
+        time and place on the Earth's Surface to a barycentric or heliocentric
+        velocity.
+
+        Parameters
+        ----------
+        kind : str
+            The kind of velocity correction.  Must be 'barycentric' or
+            'heliocentric'.
+        obstime : `~astropy.time.Time` or None, optional
+            The time at which to compute the correction.  If `None`, the
+            ``obstime`` frame attribute on the `SkyCoord` will be used.
+        location : `~astropy.coordinates.EarthLocation` or None, optional
+            The observer location at which to compute the correction.  If
+            `None`, the  ``location`` frame attribute on the passed-in
+            ``obstime`` will be used, and if that is None, the ``location``
+            frame attribute on the `SkyCoord` will be used.
+
+        Raises
+        ------
+        ValueError
+            If either ``obstime`` or ``location`` are passed in (not ``None``)
+            when the frame attribute is already set on this `SkyCoord`.
+        TypeError
+            If ``obstime`` or ``location`` aren't provided, either as arguments
+            or as frame attributes.
+
+        Returns
+        -------
+        vcorr : `~astropy.units.Quantity` with velocity units
+            The  correction with a positive sign.  I.e., *add* this
+            to an observed radial velocity to get the barycentric (or
+            heliocentric) velocity. If m/s precision or better is needed,
+            see the notes below.
+
+        Notes
+        -----
+        The barycentric correction is calculated to higher precision than the
+        heliocentric correction and includes additional physics (e.g time dilation).
+        Use barycentric corrections if m/s precision is required.
+
+        The algorithm here is sufficient to perform corrections at the mm/s level, but
+        care is needed in application. The barycentric correction returned uses the optical
+        approximation v = z * c. Strictly speaking, the barycentric correction is
+        multiplicative and should be applied as::
+
+          >>> from astropy.time import Time
+          >>> from astropy.coordinates import SkyCoord, EarthLocation
+          >>> from astropy.constants import c
+          >>> t = Time(56370.5, format='mjd', scale='utc')
+          >>> loc = EarthLocation('149d33m00.5s','-30d18m46.385s',236.87*u.m)
+          >>> sc = SkyCoord(1*u.deg, 2*u.deg)
+          >>> vcorr = sc.radial_velocity_correction(kind='barycentric', obstime=t, location=loc)  # doctest: +REMOTE_DATA
+          >>> rv = rv + vcorr + rv * vcorr / c  # doctest: +SKIP
+
+        Also note that this method returns the correction velocity in the so-called
+        *optical convention*::
+
+          >>> vcorr = zb * c  # doctest: +SKIP
+
+        where ``zb`` is the barycentric correction redshift as defined in section 3
+        of Wright & Eastman (2014). The application formula given above follows from their
+        equation (11) under assumption that the radial velocity ``rv`` has also been defined
+        using the same optical convention. Note, this can be regarded as a matter of
+        velocity definition and does not by itself imply any loss of accuracy, provided
+        sufficient care has been taken during interpretation of the results. If you need
+        the barycentric correction expressed as the full relativistic velocity (e.g., to provide
+        it as the input to another software which performs the application), the
+        following recipe can be used::
+
+          >>> zb = vcorr / c  # doctest: +REMOTE_DATA
+          >>> zb_plus_one_squared = (zb + 1) ** 2  # doctest: +REMOTE_DATA
+          >>> vcorr_rel = c * (zb_plus_one_squared - 1) / (zb_plus_one_squared + 1)  # doctest: +REMOTE_DATA
+
+        or alternatively using just equivalencies::
+
+          >>> vcorr_rel = vcorr.to(u.Hz, u.doppler_optical(1*u.Hz)).to(vcorr.unit, u.doppler_relativistic(1*u.Hz))  # doctest: +REMOTE_DATA
+
+        See also `~astropy.units.equivalencies.doppler_optical`,
+        `~astropy.units.equivalencies.doppler_radio`, and
+        `~astropy.units.equivalencies.doppler_relativistic` for more information on
+        the velocity conventions.
+
+        The default is for this method to use the builtin ephemeris for
+        computing the sun and earth location.  Other ephemerides can be chosen
+        by setting the `~astropy.coordinates.solar_system_ephemeris` variable,
+        either directly or via ``with`` statement.  For example, to use the JPL
+        ephemeris, do::
+
+          >>> from astropy.coordinates import solar_system_ephemeris
+          >>> sc = SkyCoord(1*u.deg, 2*u.deg)
+          >>> with solar_system_ephemeris.set('jpl'):  # doctest: +REMOTE_DATA
+          ...     rv += sc.radial_velocity_correction(obstime=t, location=loc)  # doctest: +SKIP
+
+        """
+        # has to be here to prevent circular imports
+        from .solar_system import get_body_barycentric_posvel
+
+        # location validation
+        timeloc = getattr(obstime, 'location', None)
+        if location is None:
+            if self.location is not None:
+                location = self.location
+                if timeloc is not None:
+                    raise ValueError('`location` cannot be in both the '
+                                     'passed-in `obstime` and this `SkyCoord` '
+                                     'because it is ambiguous which is meant '
+                                     'for the radial_velocity_correction.')
+            elif timeloc is not None:
+                location = timeloc
+            else:
+                raise TypeError('Must provide a `location` to '
+                                'radial_velocity_correction, either as a '
+                                'SkyCoord frame attribute, as an attribute on '
+                                'the passed in `obstime`, or in the method '
+                                'call.')
+
+        elif self.location is not None or timeloc is not None:
+            raise ValueError('Cannot compute radial velocity correction if '
+                             '`location` argument is passed in and there is '
+                             'also a  `location` attribute on this SkyCoord or '
+                             'the passed-in `obstime`.')
+
+        # obstime validation
+        coo_at_rv_obstime = self  # assume we need no space motion for now
+        if obstime is None:
+            obstime = self.obstime
+            if obstime is None:
+                raise TypeError('Must provide an `obstime` to '
+                                'radial_velocity_correction, either as a '
+                                'SkyCoord frame attribute or in the method '
+                                'call.')
+        elif self.obstime is not None and self.frame.data.differentials:
+            # we do need space motion after all
+            coo_at_rv_obstime = self.apply_space_motion(obstime)
+        elif self.obstime is None:
+            # warn the user if the object has differentials set
+            if 's' in self.data.differentials:
+                warnings.warn(
+                    "SkyCoord has space motion, and therefore the specified "
+                    "position of the SkyCoord may not be the same as "
+                    "the `obstime` for the radial velocity measurement. "
+                    "This may affect the rv correction at the order of km/s"
+                    "for very high proper motions sources. If you wish to "
+                    "apply space motion of the SkyCoord to correct for this"
+                    "the `obstime` attribute of the SkyCoord must be set",
+                    AstropyUserWarning
+                )
+
+        pos_earth, v_earth = get_body_barycentric_posvel('earth', obstime)
+        if kind == 'barycentric':
+            v_origin_to_earth = v_earth
+        elif kind == 'heliocentric':
+            v_sun = get_body_barycentric_posvel('sun', obstime)[1]
+            v_origin_to_earth = v_earth - v_sun
+        else:
+            raise ValueError("`kind` argument to radial_velocity_correction must "
+                             "be 'barycentric' or 'heliocentric', but got "
+                             "'{}'".format(kind))
+
+        gcrs_p, gcrs_v = location.get_gcrs_posvel(obstime)
+        # transforming to GCRS is not the correct thing to do here, since we don't want to
+        # include aberration (or light deflection)? Instead, only apply parallax if necessary
+        icrs_cart = coo_at_rv_obstime.icrs.cartesian
+        icrs_cart_novel = icrs_cart.without_differentials()
+        if self.data.__class__ is UnitSphericalRepresentation:
+            targcart = icrs_cart_novel
+        else:
+            # skycoord has distances so apply parallax
+            obs_icrs_cart = pos_earth + gcrs_p
+            targcart = icrs_cart_novel - obs_icrs_cart
+            targcart /= targcart.norm()
+
+        if kind == 'barycentric':
+            beta_obs = (v_origin_to_earth + gcrs_v) / speed_of_light
+            gamma_obs = 1 / np.sqrt(1 - beta_obs.norm()**2)
+            gr = location.gravitational_redshift(obstime)
+            # barycentric redshift according to eq 28 in Wright & Eastmann (2014),
+            # neglecting Shapiro delay and effects of the star's own motion
+            zb = gamma_obs * (1 + beta_obs.dot(targcart)) / (1 + gr/speed_of_light)
+            # try and get terms corresponding to stellar motion.
+            if icrs_cart.differentials:
+                try:
+                    ro = self.icrs.cartesian
+                    beta_star = ro.differentials['s'].to_cartesian() / speed_of_light
+                    # ICRS unit vector at coordinate epoch
+                    ro = ro.without_differentials()
+                    ro /= ro.norm()
+                    zb *= (1 + beta_star.dot(ro)) / (1 + beta_star.dot(targcart))
+                except u.UnitConversionError:
+                    warnings.warn("SkyCoord contains some velocity information, but not enough to "
+                                  "calculate the full space motion of the source, and so this has "
+                                  "been ignored for the purposes of calculating the radial velocity "
+                                  "correction. This can lead to errors on the order of metres/second.",
+                                  AstropyUserWarning)
+
+            zb = zb - 1
+            return zb * speed_of_light
+        else:
+            # do a simpler correction ignoring time dilation and gravitational redshift
+            # this is adequate since Heliocentric corrections shouldn't be used if
+            # cm/s precision is required.
+            return targcart.dot(v_origin_to_earth + gcrs_v)
+
+    # Table interactions
+    @classmethod
+    def guess_from_table(cls, table, **coord_kwargs):
+        r"""
+        A convenience method to create and return a new `SkyCoord` from the data
+        in an astropy Table.
+
+        This method matches table columns that start with the case-insensitive
+        names of the the components of the requested frames, if they are also
+        followed by a non-alphanumeric character. It will also match columns
+        that *end* with the component name if a non-alphanumeric character is
+        *before* it.
+
+        For example, the first rule means columns with names like
+        ``'RA[J2000]'`` or ``'ra'`` will be interpreted as ``ra`` attributes for
+        `~astropy.coordinates.ICRS` frames, but ``'RAJ2000'`` or ``'radius'``
+        are *not*. Similarly, the second rule applied to the
+        `~astropy.coordinates.Galactic` frame means that a column named
+        ``'gal_l'`` will be used as the the ``l`` component, but ``gall`` or
+        ``'fill'`` will not.
+
+        The definition of alphanumeric here is based on Unicode's definition
+        of alphanumeric, except without ``_`` (which is normally considered
+        alphanumeric).  So for ASCII, this means the non-alphanumeric characters
+        are ``<space>_!"#$%&'()*+,-./\:;<=>?@[]^`{|}~``).
+
+        Parameters
+        ----------
+        table : astropy.Table
+            The table to load data from.
+        coord_kwargs
+            Any additional keyword arguments are passed directly to this class's
+            constructor.
+
+        Returns
+        -------
+        newsc : same as this class
+            The new `SkyCoord` (or subclass) object.
+        """
+        _frame_cls, _frame_kwargs = _get_frame_without_data([], coord_kwargs)
+        frame = _frame_cls(**_frame_kwargs)
+        coord_kwargs['frame'] = coord_kwargs.get('frame', frame)
+
+        comp_kwargs = {}
+        for comp_name in frame.representation_component_names:
+            # this matches things like 'ra[...]'' but *not* 'rad'.
+            # note that the "_" must be in there explicitly, because
+            # "alphanumeric" usually includes underscores.
+            starts_with_comp = comp_name + r'(\W|\b|_)'
+            # this part matches stuff like 'center_ra', but *not*
+            # 'aura'
+            ends_with_comp = r'.*(\W|\b|_)' + comp_name + r'\b'
+            # the final regex ORs together the two patterns
+            rex = re.compile('(' + starts_with_comp + ')|(' + ends_with_comp + ')',
+                             re.IGNORECASE | re.UNICODE)
+
+            for col_name in table.colnames:
+                if rex.match(col_name):
+                    if comp_name in comp_kwargs:
+                        oldname = comp_kwargs[comp_name].name
+                        msg = ('Found at least two matches for  component "{0}"'
+                               ': "{1}" and "{2}". Cannot continue with this '
+                               'ambiguity.')
+                        raise ValueError(msg.format(comp_name, oldname, col_name))
+                    comp_kwargs[comp_name] = table[col_name]
+
+        for k, v in comp_kwargs.items():
+            if k in coord_kwargs:
+                raise ValueError('Found column "{}" in table, but it was '
+                                 'already provided as "{}" keyword to '
+                                 'guess_from_table function.'.format(v.name, k))
+            else:
+                coord_kwargs[k] = v
+
+        return cls(**coord_kwargs)
+
+    # Name resolve
+    @classmethod
+    def from_name(cls, name, frame='icrs', parse=False, cache=True):
+        """
+        Given a name, query the CDS name resolver to attempt to retrieve
+        coordinate information for that object. The search database, sesame
+        url, and  query timeout can be set through configuration items in
+        ``astropy.coordinates.name_resolve`` -- see docstring for
+        `~astropy.coordinates.get_icrs_coordinates` for more
+        information.
+
+        Parameters
+        ----------
+        name : str
+            The name of the object to get coordinates for, e.g. ``'M42'``.
+        frame : str or `BaseCoordinateFrame` class or instance
+            The frame to transform the object to.
+        parse: bool
+            Whether to attempt extracting the coordinates from the name by
+            parsing with a regex. For objects catalog names that have
+            J-coordinates embedded in their names, e.g.,
+            'CRTS SSS100805 J194428-420209', this may be much faster than a
+            Sesame query for the same object name. The coordinates extracted
+            in this way may differ from the database coordinates by a few
+            deci-arcseconds, so only use this option if you do not need
+            sub-arcsecond accuracy for coordinates.
+        cache : bool, optional
+            Determines whether to cache the results or not. To update or
+            overwrite an existing value, pass ``cache='update'``.
+
+        Returns
+        -------
+        coord : SkyCoord
+            Instance of the SkyCoord class.
+        """
+
+        from .name_resolve import get_icrs_coordinates
+
+        icrs_coord = get_icrs_coordinates(name, parse, cache=cache)
+        icrs_sky_coord = cls(icrs_coord)
+        if frame in ('icrs', icrs_coord.__class__):
+            return icrs_sky_coord
+        else:
+            return icrs_sky_coord.transform_to(frame)
 
     def contained_by(self, wcs, image=None, **kwargs):
         """
