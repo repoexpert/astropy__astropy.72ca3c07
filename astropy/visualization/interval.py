@@ -90,10 +90,10 @@ class ManualInterval(BaseInterval):
     ----------
     vmin : float, optional
         The minimum value in the scaling.  Defaults to the image
-        minimum (ignoring NaNs)
+        minimum.
     vmax : float, optional
         The maximum value in the scaling.  Defaults to the image
-        maximum (ignoring NaNs)
+        maximum.
     """
 
     def __init__(self, vmin=None, vmax=None):
@@ -101,14 +101,8 @@ class ManualInterval(BaseInterval):
         self.vmax = vmax
 
     def get_limits(self, values):
-        # Make sure values is a Numpy array
-        values = np.asarray(values).ravel()
-
-        # Filter out invalid values (inf, nan)
-        values = values[np.isfinite(values)]
-
-        vmin = np.min(values) if self.vmin is None else self.vmin
-        vmax = np.max(values) if self.vmax is None else self.vmax
+        vmin = self.vmin or np.min(values)
+        vmax = self.vmax or np.max(values)
         return vmin, vmax
 
 
