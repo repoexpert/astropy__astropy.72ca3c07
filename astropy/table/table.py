@@ -2962,7 +2962,7 @@ class Table:
 
         if _is_mapping(vals) or vals is None:
             # From the vals and/or mask mappings create the corresponding lists
-            # that have entries for each table column.
+            # that have entries for each table table column.
             if mask is not None and not _is_mapping(mask):
                 raise TypeError("Mismatch between type of vals and mask")
 
@@ -3334,24 +3334,6 @@ class Table:
 
     def __copy__(self):
         return self.copy(False)
-
-    def __lt__(self, other):
-        return super().__lt__(other)
-
-    def __gt__(self, other):
-        return super().__gt__(other)
-
-    def __le__(self, other):
-        return super().__le__(other)
-
-    def __ge__(self, other):
-        return super().__ge__(other)
-
-    def __eq__(self, other):
-        return self._rows_equal(other)
-
-    def __ne__(self, other):
-        return ~self.__eq__(other)
 
     def _rows_equal(self, other):
         """
