@@ -2680,8 +2680,8 @@ reduce these to 2 dimensions using the naxis kwarg.
             if self.wcs is not None and any(not ctyp.endswith('-SIP') for ctyp in self.wcs.ctype):
                 self._fix_ctype(header, add_sip=True)
 
-            for kw, val in self._write_sip_kw().items():
-                header[kw] = val
+            for key, val in self._write_sip_kw().items():
+                header[key] = val
 
         if not do_sip and self.wcs is not None and any(self.wcs.ctype) and self.sip is not None:
             # This is called when relax is not False or WCSHDO_SIP
@@ -2691,9 +2691,9 @@ reduce these to 2 dimensions using the naxis kwarg.
         if display_warning:
             full_header = self.to_header(relax=True, key=key)
             missing_keys = []
-            for kw, val in full_header.items():
-                if kw not in header:
-                    missing_keys.append(kw)
+            for key, val in full_header.items():
+                if key not in header:
+                    missing_keys.append(key)
 
             if len(missing_keys):
                 warnings.warn(
