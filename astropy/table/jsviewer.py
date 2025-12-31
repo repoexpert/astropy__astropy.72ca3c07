@@ -23,7 +23,7 @@ class Conf(_config.ConfigNamespace):
         'The URL to the jquery datatables library.')
 
     css_urls = _config.ConfigItem(
-        ['https://cdn.datatables.net/1.10.12/css/jquery.dataTables.css'],
+        ['https://cdn.datatables.net/1.10.12/css/jquery.dataTables.min.css'],
         'The URLs to the css file(s) to include.', cfgtype='list')
 
 
@@ -143,7 +143,7 @@ class JSViewer:
     def css_urls(self):
         if self._use_local_files:
             return ['file://' + join(EXTERN_CSS_DIR,
-                                     'jquery.dataTables.css')]
+                                     'jquery.dataTables.min.css')]
         else:
             return conf.css_urls
 
