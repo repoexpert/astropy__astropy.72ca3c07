@@ -1881,9 +1881,6 @@ class _UnitMetaClass(type):
         elif s is None:
             raise TypeError("None is not a valid Unit")
 
-        else:
-            raise TypeError(f"{s} can not be converted to a Unit")
-
 
 class Unit(NamedUnit, metaclass=_UnitMetaClass):
     """
