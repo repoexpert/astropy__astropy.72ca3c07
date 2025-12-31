@@ -1103,18 +1103,12 @@ class Table:
         # every occur in user data.
         MISSING = object()
 
-        # Gather column names that exist in the input `data`.
-        names_from_data = set()
-        for row in data:
-            names_from_data.update(row)
-
-        if set(data[0].keys()) == names_from_data:
+        if isinstance(data[0], OrderedDict):
             names_from_data = list(data[0].keys())
         else:
-            names_from_data = sorted(names_from_data)
-
-        # Note: if set(data[0].keys()) != names_from_data, this will give an
-        # exception later, so NO need to catch here.
+            names_from_data = set()
+            for row in data:
+                names_from_data.update(row)
 
         # Convert list of dict into dict of list (cols), keep track of missing
         # indexes and put in MISSING placeholders in the `cols` lists.
@@ -1140,7 +1134,10 @@ class Table:
 
         # prepare initialization
         if all(name is None for name in names):
-            names = names_from_data
+            if isinstance(data[0], OrderedDict):
+                names = names_from_data
+            else:
+                names = sorted(names_from_data)
 
         self._init_from_dict(cols, names, dtype, n_cols, copy)
 
