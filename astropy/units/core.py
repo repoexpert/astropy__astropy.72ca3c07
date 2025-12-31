@@ -1702,7 +1702,7 @@ class IrreducibleUnit(NamedUnit):
         return self
 
     def decompose(self, bases=set()):
-        if len(bases) and self not in bases:
+        if len(bases) and not self in bases:
             for base in bases:
                 try:
                     scale = self._to(base)
@@ -1979,11 +1979,6 @@ class Unit(NamedUnit, metaclass=_UnitMetaClass):
 
         NamedUnit.__init__(self, st, namespace=namespace, doc=doc,
                            format=format)
-
-    @property
-    def represents(self):
-        """The unit that this named unit represents."""
-        return self._represents
 
     def decompose(self, bases=set()):
         return self._represents.decompose(bases=bases)
