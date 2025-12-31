@@ -482,7 +482,8 @@ def table_to_hdu(table, character_as_bytes=False):
 
         # TODO: it might be better to construct the FITS table directly from
         # the Table columns, rather than go via a structured array.
-        table_hdu = BinTableHDU.from_columns(np.array(table.filled()), header=hdr, character_as_bytes=True)
+        fits_rec = FITS_rec.from_columns(np.array(table.filled()))
+        table_hdu = BinTableHDU(fits_rec)
         for col in table_hdu.columns:
             # Binary FITS tables support TNULL *only* for integer data columns
             # TODO: Determine a schema for handling non-integer masked columns
@@ -499,7 +500,8 @@ def table_to_hdu(table, character_as_bytes=False):
 
             col.null = fill_value.astype(table[col.name].dtype)
     else:
-        table_hdu = BinTableHDU.from_columns(np.array(table.filled()), header=hdr, character_as_bytes=character_as_bytes)
+        fits_rec = FITS_rec.from_columns(np.array(table.filled()))
+        table_hdu = BinTableHDU(fits_rec)
 
     # Set units and format display for output HDU
     for col in table_hdu.columns:
