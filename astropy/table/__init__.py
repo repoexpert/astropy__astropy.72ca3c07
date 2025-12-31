@@ -9,7 +9,7 @@ __all__ = ['BST', 'Column', 'ColumnGroups', 'ColumnInfo', 'Conf',
            'Table', 'TableAttribute', 'TableColumns', 'TableFormatter',
            'TableGroups', 'TableMergeError', 'TableReplaceWarning', 'conf',
            'connect', 'hstack', 'join', 'registry', 'represent_mixins_as_columns',
-           'setdiff', 'unique', 'vstack', 'dstack', 'conf', 'join_skycoord',
+           'setdiff', 'unique', 'vstack', 'conf', 'join_skycoord',
            'join_distance', 'PprintIncludeExclude']
 
 
@@ -50,7 +50,7 @@ from .groups import TableGroups, ColumnGroups  # noqa: E402
 from .table import (Table, QTable, TableColumns, Row, TableFormatter,
                     NdarrayMixin, TableReplaceWarning, TableAttribute,
                     PprintIncludeExclude)  # noqa: E402
-from .operations import (join, setdiff, hstack, dstack, vstack, unique,  # noqa: E402
+from .operations import (join, setdiff, hstack, vstack, unique,  # noqa: E402
                          TableMergeError, join_skycoord, join_distance)  # noqa: E402
 from .bst import BST  # noqa: E402
 from .sorted_array import SortedArray  # noqa: E402
