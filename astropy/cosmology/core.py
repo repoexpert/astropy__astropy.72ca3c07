@@ -141,6 +141,8 @@ class FLRW(Cosmology, metaclass=ABCMeta):
     Class instances are static -- you can't change the values
     of the parameters.  That is, all of the attributes above are
     read only.
+
+    The neutrino treatment assumes all neutrino species are massless.
     """
 
     def __init__(self, H0, Om0, Ode0, Tcmb0=0, Neff=3.04,
@@ -2415,7 +2417,7 @@ class wCDM(FLRW):
 
         if isiterable(z):
             z = np.asarray(z)
-        Om0, Ode0, Ok0, w0 = self._Om0, self._Ode0, self._Ok0, self._w0
+        Om0, Ode0, Ok0, w0 = self._Om0, self._Ode, self._Ok0, self._w0
         if self._massivenu:
             Or = self._Ogamma0 * (1. + self.nu_relative_density(z))
         else:
@@ -2566,7 +2568,7 @@ class FlatwCDM(wCDM):
 
         if isiterable(z):
             z = np.asarray(z)
-        Om0, Ode0, w0 = self._Om0, self._Ode0, self._w0
+        Om0, Ode0, w0 = self._Om0, self._Ode, self._w0
         if self._massivenu:
             Or = self._Ogamma0 * (1. + self.nu_relative_density(z))
         else:
@@ -2770,7 +2772,7 @@ class w0waCDM(FLRW):
             z = np.asarray(z)
         zp1 = 1.0 + z
         return zp1 ** (3 * (1 + self._w0 + self._wa)) * \
-            np.exp(-3 * self._wa * z / zp1)
+            exp(-3 * self._wa * z / zp1)
 
     def __repr__(self):
         retstr = "{0}H0={1:.3g}, Om0={2:.3g}, "\
@@ -3057,7 +3059,7 @@ class wpwaCDM(FLRW):
         zp1 = 1. + z
         apiv = 1. / (1. + self._zp)
         return zp1 ** (3. * (1. + self._wp + apiv * self._wa)) * \
-            np.exp(-3. * self._wa * z / zp1)
+            exp(-3. * self._wa * z / zp1)
 
     def __repr__(self):
         retstr = "{0}H0={1:.3g}, Om0={2:.3g}, Ode0={3:.3g}, wp={4:.3g}, "\
@@ -3227,8 +3229,7 @@ class w0wzCDM(FLRW):
         if isiterable(z):
             z = np.asarray(z)
         zp1 = 1. + z
-        return zp1 ** (3. * (1. + self._w0 - self._wz)) *\
-            np.exp(-3. * self._wz * z)
+        return zp1 ** (3 * (1 + self._w0 - self._wz)) * exp(-3 * self._wz * z)
 
     def __repr__(self):
         retstr = "{0}H0={1:.3g}, Om0={2:.3g}, "\
