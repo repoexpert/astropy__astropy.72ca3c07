@@ -37,6 +37,8 @@ class ListWriter:
     Allows for XMLWriter to write to a list instead of a file.
     """
 
+
+
     def __init__(self, out):
         self.out = out
 
@@ -255,7 +257,8 @@ class HTMLData(core.BaseData):
 
 
 class HTML(core.BaseReader):
-    """HTML format table.
+    """
+    Read and write HTML tables.
 
     In order to customize input and output, a dict of parameters may
     be passed to this class holding specific customizations.
@@ -278,20 +281,6 @@ class HTML(core.BaseReader):
             use the syntax 1.36583e-13 .. 1.36583e-13 for output. If not
             present, this parameter will be true by default.
 
-        * raw_html_cols : column name or list of names with raw HTML content
-            This allows one to include raw HTML content in the column output,
-            for instance to include link references in a table.  This option
-            requires that the bleach package be installed.  Only whitelisted
-            tags are allowed through for security reasons (see the
-            raw_html_clean_kwargs arg).
-
-        * raw_html_clean_kwargs : dict of keyword args controlling HTML cleaning
-            Raw HTML will be cleaned to prevent unsafe HTML from ending up in
-            the table output.  This is done by calling ``bleach.clean(data,
-            **raw_html_clean_kwargs)``.  For details on the available options
-            (e.g. tag whitelist) see:
-            https://bleach.readthedocs.io/en/latest/clean.html
-
         * parser : Specific HTML parsing library to use
             If specified, this specifies which HTML parsing library
             BeautifulSoup should use as a backend. The options to choose
@@ -308,7 +297,6 @@ class HTML(core.BaseReader):
         * js : js script to include in the body when writing table.
 
         * table_class : css class for the table
-
     """
 
     _format_name = 'html'
@@ -344,25 +332,8 @@ class HTML(core.BaseReader):
         """
         Return data in ``table`` converted to HTML as a list of strings.
         """
-        cols = list(table.columns.values())
-
-        self.data.header.cols = cols
-
-        if isinstance(self.data.fill_values, tuple):
-            self.data.fill_values = [self.data.fill_values]
-
-        self.data._set_fill_values(cols)
-
+        cols = list(six.itervalues(table.columns))
         lines = []
-
-        # Set HTML escaping to False for any column in the raw_html_cols input
-        raw_html_cols = self.html.get('raw_html_cols', [])
-        if isinstance(raw_html_cols, str):
-            raw_html_cols = [raw_html_cols]  # Allow for a single string as input
-        cols_escaped = [col.info.name not in raw_html_cols for col in cols]
-
-        # Kwargs that get passed on to bleach.clean() if that is available.
-        raw_html_clean_kwargs = self.html.get('raw_html_clean_kwargs', {})
 
         # Use XMLWriter to output HTML to lines
         w = writer.XMLWriter(ListWriter(lines))
@@ -412,43 +383,22 @@ class HTML(core.BaseReader):
                                 w.data(col.info.name.strip())
                                 w.end(indent=False)
                         col_str_iters = []
-                        new_cols_escaped = []
-
-                        # Make a container to hold any new_col objects created
-                        # below for multicolumn elements.  This is purely to
-                        # maintain a reference for these objects during
-                        # subsequent iteration to format column values.  This
-                        # requires that the weakref info._parent be maintained.
-                        new_cols = []
-
-                        for col, col_escaped in zip(cols, cols_escaped):
+                        for col in cols:
                             if len(col.shape) > 1 and self.html['multicol']:
                                 span = col.shape[1]
                                 for i in range(span):
                                     # Split up multicolumns into separate columns
                                     new_col = Column([el[i] for el in col])
-
-                                    new_col_iter_str_vals = self.fill_values(
-                                        col, new_col.info.iter_str_vals())
-                                    col_str_iters.append(new_col_iter_str_vals)
-                                    new_cols_escaped.append(col_escaped)
-                                    new_cols.append(new_col)
+                                    col_str_iters.append(new_col.info.iter_str_vals())
                             else:
+                                col_str_iters.append(col.info.iter_str_vals())
 
-                                col_iter_str_vals = self.fill_values(col, col.info.iter_str_vals())
-                                col_str_iters.append(col_iter_str_vals)
-
-                                new_cols_escaped.append(col_escaped)
-
-                    for row in zip(*col_str_iters):
+                    for row in izip(*col_str_iters):
                         with w.tag('tr'):
-                            for el, col_escaped in zip(row, new_cols_escaped):
-                                # Potentially disable HTML escaping for column
-                                method = ('escape_xml' if col_escaped else 'bleach_clean')
-                                with w.xml_cleaning_method(method, **raw_html_clean_kwargs):
-                                    w.start('td')
-                                    w.data(el.strip())
-                                    w.end(indent=False)
+                            for el in row:
+                                w.start('td')
+                                w.data(el.strip())
+                                w.end(indent=False)
 
         # Fixes XMLWriter's insertion of unwanted line breaks
         return [''.join(lines)]
