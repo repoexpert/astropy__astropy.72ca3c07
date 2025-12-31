@@ -64,10 +64,9 @@ require(["datatables"], function(){{
     console.log("$('#{tid}').dataTable()");
     %(sorting_script2)s
     $('#{tid}').dataTable({{
-        order: [],
-        pageLength: {display_length},
-        lengthMenu: {display_length_menu},
-        pagingType: "full_numbers",
+        "iDisplayLength": {display_length},
+        "aLengthMenu": {display_length_menu},
+        "pagingType": "full_numbers",
         columnDefs: [{{targets: {sort_columns}, type: "optionalnum"}}]
     }});
 }});
@@ -78,10 +77,9 @@ require(["datatables"], function(){{
 HTML_JS_SCRIPT = _SORTING_SCRIPT_PART_1 + _SORTING_SCRIPT_PART_2 + """
 $(document).ready(function() {{
     $('#{tid}').dataTable({{
-        order: [],
-        pageLength: {display_length},
-        lengthMenu: {display_length_menu},
-        pagingType: "full_numbers",
+     "iDisplayLength": {display_length},
+     "aLengthMenu": {display_length_menu},
+     "pagingType": "full_numbers",
         columnDefs: [{{targets: {sort_columns}, type: "optionalnum"}}]
     }});
 }} );
