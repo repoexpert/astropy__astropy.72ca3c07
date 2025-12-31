@@ -274,19 +274,18 @@ class IpacHeader(fixedwidth.FixedWidthHeader):
             if col_unit is None:
                 unitlist.append('')
             else:
-                unitlist.append(str(col.info.unit))
-            # This may be incompatible with mixin columns
-            null = col.fill_values[core.masked]
+                unitlist.append(str(col.unit))
+            null = getattr(col, 'fill_value', 'null')
             try:
                 auto_format_func = get_auto_format_func(col)
                 format_func = col.info._format_funcs.get(col_format, auto_format_func)
                 nullist.append((format_func(col_format, null)).strip())
-            except Exception:
-                # It is possible that null and the column values have different
-                # data types (e.g. number and null = 'null' (i.e. a string).
+            except:
+                # It is pssible that null and the column values have different
+                # data types (e.g. number und null = 'null' (i.e. a string).
                 # This could cause all kinds of exceptions, so a catch all
                 # block is needed here
-                nullist.append(str(null).strip())
+                nullist.append(str(null))
 
         return [namelist, dtypelist, unitlist, nullist]
 
@@ -314,7 +313,17 @@ class IpacData(fixedwidth.FixedWidthData):
     comment = r'[|\\]'
     start_line = 0
     splitter_class = IpacDataSplitter
-    fill_values = [(core.masked, 'null')]
+
+    def str_vals(self):
+        '''return str vals for each in the table'''
+        vals_list = []
+        # just to make sure
+        self._set_col_formats()
+        col_str_iters = [col.iter_str_vals() for col in self.cols]
+        for vals in zip(*col_str_iters):
+            vals_list.append(vals)
+
+        return vals_list
 
     def write(self, lines, widths, vals_list):
         """ IPAC writer, modified from FixedWidth writer """
@@ -387,24 +396,6 @@ class Ipac(basic.Basic):
         | float | float |
         1.2345  6.7890
 
-    IPAC tables can specify a null value in the header that is shown in place
-    of missing or bad data. On writing, this value defaults to ``null``.
-    To specify a different null value, use the ``fill_values`` option to
-    replace masked values with a string or number of your choice as
-    described in :ref:`io_ascii_write_parameters`::
-
-        >>> from astropy.io.ascii import masked
-        >>> fill = [(masked, 'N/A', 'ra'), (masked, -999, 'sptype')]
-        >>> ascii.write(data, format='ipac', fill_values=fill)
-        \ This is an example of a valid comment
-        ...
-        |          ra|         dec|      sai|          v2|            sptype|
-        |      double|      double|     long|      double|              char|
-        |        unit|        unit|     unit|        unit|              ergs|
-        |         N/A|        null|     null|        null|              -999|
-                  N/A     29.09056      null         2.06               -999
-         2345678901.0 3456789012.0 456789012 4567890123.0 567890123456789012
-
     When writing a table with a column of integers, the data type is output
     as ``int`` when the column ``dtype.itemsize`` is less than or equal to 2;
     othewise the data type is ``long``. For a column of floating-point values,
@@ -447,26 +438,11 @@ class Ipac(basic.Basic):
         self.header.DBMS = DBMS
 
     def write(self, table):
+        """Write ``table`` as list of strings.
+
+        :param table: input table data (astropy.table.Table object)
+        :returns: list of strings corresponding to ASCII table
         """
-        Write ``table`` as list of strings.
-
-        Parameters
-        ----------
-        table : `~astropy.table.Table`
-            Input table data
-
-        Returns
-        -------
-        lines : list
-            List of strings corresponding to ASCII table
-
-        """
-        # Set a default null value for all columns by adding at the end, which
-        # is the position with the lowest priority.
-        # We have to do it this late, because the fill_value
-        # defined in the class can be overwritten by ui.write
-        self.data.fill_values.append((core.masked, 'null'))
-
         # Check column names before altering
         self.header.cols = list(table.columns.values())
         self.header.check_column_names(self.names, self.strict_names, self.guessing)
@@ -509,18 +485,11 @@ class Ipac(basic.Basic):
                  AstropyUserWarning
                  )
 
-        # Usually, this is done in data.write, but since the header is written
-        # first, we need that here.
-        self.data._set_fill_values(self.data.cols)
-
         # get header and data as strings to find width of each column
         for i, col in enumerate(table.columns.values()):
             col.headwidth = max([len(vals[i]) for vals in self.header.str_vals()])
         # keep data_str_vals because they take some time to make
-        data_str_vals = []
-        col_str_iters = self.data.str_vals()
-        for vals in zip(*col_str_iters):
-            data_str_vals.append(vals)
+        data_str_vals = self.data.str_vals()
 
         for i, col in enumerate(table.columns.values()):
             # FIXME: In Python 3.4, use max([], default=0).
