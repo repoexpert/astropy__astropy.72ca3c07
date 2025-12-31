@@ -22,7 +22,6 @@ from .utils import is_effectively_unity
 from .format.latex import Latex
 from astropy.utils.compat.misc import override__dir__
 from astropy.utils.exceptions import AstropyDeprecationWarning, AstropyWarning
-from astropy.utils.misc import isiterable
 from astropy.utils.data_info import ParentDtypeInfo
 from astropy import config as _config
 from .quantity_helper import (converters_and_unit, can_have_arbitrary_unit,
@@ -41,6 +40,44 @@ __doctest_skip__ = ['Quantity.*']
 
 _UNIT_NOT_INITIALISED = "(Unit not initialised)"
 _UFUNCS_FILTER_WARNINGS = {np.arcsin, np.arccos, np.arccosh, np.arctanh}
+
+
+def _validate_value(value, dtype, copy):
+    """ Make sure that the input is a Python or Numpy numeric type.
+
+    Parameters
+    ----------
+    value : number
+        An object that will be checked whether it is a numeric type or not.
+
+    dtype : Numpy dtype or None
+        The dtype of the resulting value.  If None, the dtype of the
+        input value is used or automatically computed.
+
+    copy : bool, optional
+        If True (default), then the value is copied.  Otherwise, a copy
+        will only be made if `__array__` returns a copy, if obj is a
+        nested sequence, or if a copy is needed to satisfy `dtype`.
+
+    Returns
+    -------
+    newval
+        The new value either as an array or a scalar
+    """
+
+    from astropy.utils.misc import isiterable
+
+    if (isinstance(value, (numbers.Number, np.number, np.ndarray)) or
+            isiterable(value)):
+        value_obj = np.array(value, dtype=dtype, copy=copy)
+
+        # It would seem reasonable to exclude object arrays here also,
+        # but then long integers do not work.
+        if value_obj.dtype.kind not in 'SU':
+            return value_obj
+
+    raise TypeError("The value must be a valid Python or Numpy numeric "
+                    "type.")
 
 
 class Conf(_config.ConfigNamespace):
@@ -286,120 +323,36 @@ class Quantity(np.ndarray):
 
     __array_priority__ = 10000
 
-    def __new__(cls, value, unit=None, dtype=None, copy=True, order=None,
-                subok=False, ndmin=0):
+    def __new__(cls, value, unit=None, dtype=None, copy=True):
 
-        if unit is not None:
-            # convert unit first, to avoid multiple string->unit conversions
-            unit = Unit(unit)
+        from astropy.utils.misc import isiterable
 
-        # optimize speed for Quantity with no dtype given, copy=False
         if isinstance(value, Quantity):
-            if unit is not None and unit is not value.unit:
-                value = value.to(unit)
-                # the above already makes a copy (with float dtype)
-                copy = False
-
-            if type(value) is not cls and not (subok and
-                                               isinstance(value, cls)):
-                value = value.view(cls)
-
-            if dtype is None and value.dtype.kind in 'iu':
-                dtype = float
-
-            return np.array(value, dtype=dtype, copy=copy, order=order,
-                            subok=True, ndmin=ndmin)
-
-        # Maybe str, or list/tuple of Quantity? If so, this may set value_unit.
-        # To ensure array remains fast, we short-circuit it.
-        value_unit = None
-        if not isinstance(value, np.ndarray):
-            if isinstance(value, str):
-                # The first part of the regex string matches any integer/float;
-                # the second parts adds possible trailing .+-, which will break
-                # the float function below and ensure things like 1.2.3deg
-                # will not work.
-                pattern = (r'\s*[+-]?'
-                           r'((\d+\.?\d*)|(\.\d+)|([nN][aA][nN])|'
-                           r'([iI][nN][fF]([iI][nN][iI][tT][yY]){0,1}))'
-                           r'([eE][+-]?\d+)?'
-                           r'[.+-]?')
-
-                v = re.match(pattern, value)
-                unit_string = None
-                try:
-                    value = float(v.group())
-
-                except Exception:
-                    raise TypeError('Cannot parse "{}" as a {}. It does not '
-                                    'start with a number.'
-                                    .format(value, cls.__name__))
-
-                unit_string = v.string[v.end():].strip()
-                if unit_string:
-                    value_unit = Unit(unit_string)
-                    if unit is None:
-                        unit = value_unit  # signal no conversion needed below.
-
-            elif (isiterable(value) and len(value) > 0 and
-                  all(isinstance(v, Quantity) for v in value)):
-                # Convert all quantities to the same unit.
-                if unit is None:
-                    unit = value[0].unit
-                value = [q.to_value(unit) for q in value]
-                value_unit = unit  # signal below that conversion has been done
-
-        if value_unit is None:
-            # If the value has a `unit` attribute and if not None
-            # (for Columns with uninitialized unit), treat it like a quantity.
-            value_unit = getattr(value, 'unit', None)
-            if value_unit is None:
-                # Default to dimensionless for no (initialized) unit attribute.
-                if unit is None:
-                    unit = cls._default_unit
-                value_unit = unit  # signal below that no conversion is needed
+            if unit is None or unit is value.unit:
+                _value = _validate_value(value.value, dtype, copy)
             else:
-                try:
-                    value_unit = Unit(value_unit)
-                except Exception as exc:
-                    raise TypeError("The unit attribute {!r} of the input could "
-                                    "not be parsed as an astropy Unit, raising "
-                                    "the following exception:\n{}"
-                                    .format(value.unit, exc))
-
-                if unit is None:
-                    unit = value_unit
-                elif unit is not value_unit:
-                    copy = False  # copy will be made in conversion at end
-
-        value = np.array(value, dtype=dtype, copy=copy, order=order,
-                         subok=False, ndmin=ndmin)
-
-        # check that array contains numbers or long int objects
-        if (value.dtype.kind in 'OSU' and
-            not (value.dtype.kind == 'O' and
-                 isinstance(value.item(0), numbers.Number))):
-            raise TypeError("The value must be a valid Python or "
-                            "Numpy numeric type.")
-
-        # by default, cast any integer, boolean, etc., to float
-        if dtype is None and value.dtype.kind in 'iuO':
-            value = value.astype(float)
-
-        # if we allow subclasses, allow a class from the unit.
-        if subok:
-            qcls = getattr(unit, '_quantity_class', cls)
-            if issubclass(qcls, cls):
-                cls = qcls
-
-        value = value.view(cls)
-        value._set_unit(value_unit)
-        if unit is value_unit:
-            return value
+                _value = _validate_value(value.to(unit).value, dtype, copy)
+        elif isiterable(value) and all(isinstance(v, Quantity) for v in value):
+            if unit is None:
+                unit = value[0].unit
+            _value = _validate_value([q.to(unit).value for q in value], dtype,
+                                     copy)
         else:
-            # here we had non-Quantity input that had a "unit" attribute
-            # with a unit different from the desired one.  So, convert.
-            return value.to(unit)
+            _value = _validate_value(value, dtype, copy)
+
+        dtype = _value.dtype
+
+        self = super(Quantity, cls).__new__(cls, _value.shape, dtype=dtype,
+                                            buffer=_value.data)
+        if unit is None:
+            if isinstance(value, Quantity):
+                self._unit = value.unit
+            else:
+                self._unit = dimensionless_unscaled
+        else:
+            self._unit = Unit(unit)
+
+        return self
 
     def __array_finalize__(self, obj):
         # If we're a new object or viewing an ndarray, nothing has to be done.
@@ -1258,6 +1211,7 @@ class Quantity(np.ndarray):
 
         return format(f"{value}{self._unitstr:s}",
                       full_format_spec)
+
 
     def decompose(self, bases=[]):
         """
