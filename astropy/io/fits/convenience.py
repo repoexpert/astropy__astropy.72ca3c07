@@ -549,10 +549,8 @@ def table_to_hdu(table, character_as_bytes=False):
                         "though one has to enable the unit before reading.")
                 warnings.warn(warning, AstropyUserWarning)
 
-            else:
-                # Try creating a Unit to issue a warning if the unit is not
-                # FITS compliant
-                Unit(col.unit, format='fits', parse_strict='warn')
+            # Try creating a Unit to issue a warning if the unit is not FITS compliant
+            Unit(col.unit, format='fits', parse_strict='warn')
 
     # Column-specific override keywords for coordinate columns
     coord_meta = table.meta.pop('__coordinate_columns__', {})
