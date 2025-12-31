@@ -1158,7 +1158,7 @@ class Column(BaseColumn):
     __ge__ = _make_compare('__ge__')
     __le__ = _make_compare('__le__')
 
-    def insert(self, obj, values, axis=0):
+    def insert(self, obj, values):
         """
         Insert values before the given indices in the column and return
         a new `~astropy.table.Column` object.
@@ -1169,30 +1169,27 @@ class Column(BaseColumn):
             Object that defines the index or indices before which ``values`` is
             inserted.
         values : array_like
-            Value(s) to insert.  If the type of ``values`` is different from
-            that of the column, ``values`` is converted to the matching type.
-            ``values`` should be shaped so that it can be broadcast appropriately.
-        axis : int, optional
-            Axis along which to insert ``values``.  If ``axis`` is None then
-            the column array is flattened before insertion.  Default is 0,
-            which will insert a row.
+            Value(s) to insert.  If the type of ``values`` is different
+            from that of quantity, ``values`` is converted to the matching type.
+            ``values`` should be shaped so that it can be broadcast appropriately
 
         Returns
         -------
         out : `~astropy.table.Column`
-            A copy of column with ``values`` and ``mask`` inserted.  Note that the
+            A copy of column with ``values`` inserted.  Note that the
             insertion does not occur in-place: a new column is returned.
         """
         if self.dtype.kind == 'O':
             # Even if values is array-like (e.g. [1,2,3]), insert as a single
             # object.  Numpy.insert instead inserts each element in an array-like
             # input individually.
-            data = np.insert(self, obj, None, axis=axis)
+            data = np.insert(self, obj, None, axis=0)
             data[obj] = values
         else:
-            self_for_insert = _expand_string_array_for_values(self, values)
-            data = np.insert(self_for_insert, obj, values, axis=axis)
-
+            # Explicitly convert to dtype of this column.  Needed because numpy 1.7
+            # enforces safe casting by default, so .  This isn't the case for 1.6 or 1.8+.
+            values = np.asarray(values, dtype=self.dtype)
+            data = np.insert(self, obj, values, axis=0)
         out = data.view(self.__class__)
         out.__array_finalize__(self)
         return out
@@ -1466,7 +1463,7 @@ class MaskedColumn(Column, _MaskedColumnGetitemShim, ma.MaskedArray):
                          meta=deepcopy(self.meta))
         return out
 
-    def insert(self, obj, values, mask=None, axis=0):
+    def insert(self, obj, values, mask=None):
         """
         Insert values along the given axis before the given indices and return
         a new `~astropy.table.MaskedColumn` object.
@@ -1480,13 +1477,8 @@ class MaskedColumn(Column, _MaskedColumnGetitemShim, ma.MaskedArray):
             Value(s) to insert.  If the type of ``values`` is different from
             that of the column, ``values`` is converted to the matching type.
             ``values`` should be shaped so that it can be broadcast appropriately.
-        mask : bool or array_like
-            Mask value(s) to insert.  If not supplied, and values does not have
-            a mask either, then False is used.
-        axis : int, optional
-            Axis along which to insert ``values``.  If ``axis`` is None then
-            the column array is flattened before insertion.  Default is 0,
-            which will insert a row.
+        mask : boolean array_like
+            Mask value(s) to insert.  If not supplied then False is used.
 
         Returns
         -------
@@ -1500,21 +1492,20 @@ class MaskedColumn(Column, _MaskedColumnGetitemShim, ma.MaskedArray):
             # Even if values is array-like (e.g. [1,2,3]), insert as a single
             # object.  Numpy.insert instead inserts each element in an array-like
             # input individually.
-            new_data = np.insert(self_ma.data, obj, None, axis=axis)
+            new_data = np.insert(self_ma.data, obj, None, axis=0)
             new_data[obj] = values
         else:
-            self_ma = _expand_string_array_for_values(self_ma, values)
-            new_data = np.insert(self_ma.data, obj, values, axis=axis)
+            # Explicitly convert to dtype of this column.  Needed because numpy 1.7
+            # enforces safe casting by default, so .  This isn't the case for 1.6 or 1.8+.
+            values = np.asarray(values, dtype=self.dtype)
+            new_data = np.insert(self_ma.data, obj, values, axis=0)
 
         if mask is None:
-            mask = getattr(values, 'mask', np.ma.nomask)
-            if mask is np.ma.nomask:
-                if self.dtype.kind == 'O':
-                    mask = False
-                else:
-                    mask = np.zeros(np.shape(values), dtype=bool)
-
-        new_mask = np.insert(self_ma.mask, obj, mask, axis=axis)
+            if self.dtype.kind == 'O':
+                mask = False
+            else:
+                mask = np.zeros(values.shape, dtype=np.bool)
+        new_mask = np.insert(self_ma.mask, obj, mask, axis=0)
         new_ma = np.ma.array(new_data, mask=new_mask, copy=False)
 
         out = new_ma.view(self.__class__)

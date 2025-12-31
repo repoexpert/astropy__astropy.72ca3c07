@@ -3026,7 +3026,7 @@ class Table:
                                else self.MaskedColumn)
                     col = col_cls(col, copy=False)
 
-                newcol = col.insert(index, val, axis=0)
+                newcol = col.insert(index, val)
 
                 if len(newcol) != N + 1:
                     raise ValueError('Incorrect length for column {} after inserting {}'
