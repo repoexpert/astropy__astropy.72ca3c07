@@ -321,7 +321,6 @@ def main(args=None):
             # TODO: pass in any additional arguments here too
             diff = fits.diff.FITSDiff(
                 a, b,
-                ignore_hdus=opts.ignore_hdus,
                 ignore_keywords=opts.ignore_keywords,
                 ignore_comments=opts.ignore_comments,
                 ignore_fields=opts.ignore_fields,
