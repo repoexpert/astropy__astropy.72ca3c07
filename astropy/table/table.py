@@ -2645,57 +2645,6 @@ class Table:
         for name in names:
             self.columns.pop(name)
 
-    def _convert_string_dtype(self, in_kind, out_kind, encode_decode_func):
-        """
-        Convert string-like columns to/from bytestring and unicode (internal only).
-
-        Parameters
-        ----------
-        in_kind : str
-            Input dtype.kind
-        out_kind : str
-            Output dtype.kind
-        """
-
-        for col in self.itercols():
-            if col.dtype.kind == in_kind:
-                try:
-                    # This requires ASCII and is faster by a factor of up to ~8, so
-                    # try that first.
-                    newcol = col.__class__(col, dtype=out_kind)
-                except (UnicodeEncodeError, UnicodeDecodeError):
-                    newcol = col.__class__(encode_decode_func(col, 'utf-8'))
-
-                    # Quasi-manually copy info attributes.  Unfortunately
-                    # DataInfo.__set__ does not do the right thing in this case
-                    # so newcol.info = col.info does not get the old info attributes.
-                    for attr in col.info.attr_names - col.info._attrs_no_copy - set(['dtype']):
-                        value = deepcopy(getattr(col.info, attr))
-                        setattr(newcol.info, attr, value)
-
-                self[col.name] = newcol
-
-    def convert_bytestring_to_unicode(self):
-        """
-        Convert bytestring columns (dtype.kind='S') to unicode (dtype.kind='U')
-        using UTF-8 encoding.
-
-        Internally this changes string columns to represent each character
-        in the string with a 4-byte UCS-4 equivalent, so it is inefficient
-        for memory but allows scripts to manipulate string arrays with
-        natural syntax.
-        """
-        self._convert_string_dtype('S', 'U', np.char.decode)
-
-    def convert_unicode_to_bytestring(self):
-        """
-        Convert unicode columns (dtype.kind='U') to bytestring (dtype.kind='S')
-        using UTF-8 encoding.
-
-        When exporting a unicode string array to a file, it may be desirable
-        to encode unicode columns as bytestrings.
-        """
-        self._convert_string_dtype('U', 'S', np.char.encode)
 
     def keep_columns(self, names):
         '''
