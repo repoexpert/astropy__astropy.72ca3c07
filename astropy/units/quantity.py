@@ -232,8 +232,8 @@ class Quantity(np.ndarray):
     dtype : ~numpy.dtype, optional
         The dtype of the resulting Numpy array or scalar that will
         hold the value.  If not provided, it is determined from the input,
-        except that any integer and (non-Quantity) object inputs are converted
-        to float by default.
+        except that any input that cannot represent float (integer and bool)
+        is converted to float.
 
     copy : bool, optional
         If `True` (default), then the value is copied.  Otherwise, a copy will
@@ -304,7 +304,8 @@ class Quantity(np.ndarray):
                                                isinstance(value, cls)):
                 value = value.view(cls)
 
-            if dtype is None and value.dtype.kind in 'iu':
+            if dtype is None and not (np.can_cast(np.float32, value.dtype) or
+                                      value.dtype.fields):
                 dtype = float
 
             return np.array(value, dtype=dtype, copy=copy, order=order,
@@ -383,7 +384,9 @@ class Quantity(np.ndarray):
                             "Numpy numeric type.")
 
         # by default, cast any integer, boolean, etc., to float
-        if dtype is None and value.dtype.kind in 'iuO':
+        if dtype is None and (not (np.can_cast(np.float32, value.dtype)
+                                   or value.dtype.fields)
+                              or value.dtype.kind == 'O'):
             value = value.astype(float)
 
         # if we allow subclasses, allow a class from the unit.
