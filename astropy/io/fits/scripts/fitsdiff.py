@@ -4,10 +4,12 @@ import glob
 import logging
 import os
 import sys
+import warnings
 
 from astropy.io import fits
 from astropy.io.fits.util import fill
 from astropy import __version__
+from astropy.utils.exceptions import AstropyDeprecationWarning
 
 
 log = logging.getLogger('fitsdiff')
@@ -279,13 +281,13 @@ def match_files(paths):
              os.path.join(dirnames[1], f)) for f in filematch]
 
 
-def main(args=None):
-    args = args or sys.argv[1:]
-
+def main():
     if 'FITSDIFF_SETTINGS' in os.environ:
-        args = os.environ['FITSDIFF_SETTINGS'].split() + args
+        argv = os.environ['FITSDIFF_SETTINGS'].split() + sys.argv[1:]
+    else:
+        argv = sys.argv[1:]
 
-    opts = handle_options(args)
+    opts, args = handle_options(argv)
 
     if opts.rtol is None:
         opts.rtol = 0.0
@@ -310,7 +312,7 @@ def main(args=None):
     if opts.quiet:
         out_file = None
     elif opts.output_file:
-        out_file = open(opts.output_file, 'w')
+        out_file = open(opts.output_file, 'wb')
         close_file = True
     else:
         out_file = sys.stdout
@@ -338,9 +340,3 @@ def main(args=None):
     finally:
         if close_file:
             out_file.close()
-        # Close the file if used for the logging output, and remove handlers to
-        # avoid having them multiple times for unit tests.
-        for handler in log.handlers:
-            if isinstance(handler, logging.FileHandler):
-                handler.close()
-            log.removeHandler(handler)
