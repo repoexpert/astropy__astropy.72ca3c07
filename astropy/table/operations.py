@@ -1033,10 +1033,10 @@ def _apply_join_funcs(left, right, keys, join_funcs):
 
 
 def _join(left, right, keys=None, join_type='inner',
-          uniq_col_name='{col_name}_{table_name}',
-          table_names=['1', '2'],
-          col_name_map=None, metadata_conflicts='warn',
-          join_funcs=None):
+         uniq_col_name='{col_name}_{table_name}',
+         table_names=['1', '2'],
+         col_name_map=None, metadata_conflicts='warn',
+         join_funcs=None):
     """
     Perform a join of the left and right Tables on specified keys.
 
@@ -1060,11 +1060,6 @@ def _join(left, right, keys=None, join_type='inner',
     col_name_map : empty dict or None
         If passed as a dict then it will be updated in-place with the
         mapping of output to input column names.
-    metadata_conflicts : str
-        How to proceed with metadata conflicts. This should be one of:
-            * ``'silent'``: silently pick the last conflicting meta-data value
-            * ``'warn'``: pick the last conflicting meta-data value, but emit a warning (default)
-            * ``'error'``: raise an exception.
     join_funcs : dict, None
         Dict of functions to use for matching the corresponding key column(s).
         See `~astropy.table.join_skycoord` for an example and details.
@@ -1164,9 +1159,11 @@ def _join(left, right, keys=None, join_type='inner',
                                           .format(col_cls.__name__))
 
             out[out_name] = col_cls.info.new_like(cols, n_out, metadata_conflicts, out_name)
-            out[out_name][:] = np.where(right_mask,
-                                        left[left_name].take(left_out),
-                                        right[right_name].take(right_out))
+            left_mask = ~right_mask
+            if np.any(left_mask):
+                out[out_name][left_mask] = left[left_name].take(left_out)
+            if np.any(right_mask):
+                out[out_name][right_mask] = right[right_name].take(right_out)
             continue
         elif left_name:  # out_name came from the left table
             name, array, array_out, array_mask = left_name, left, left_out, left_mask
