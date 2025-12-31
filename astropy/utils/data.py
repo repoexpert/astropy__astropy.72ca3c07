@@ -59,10 +59,7 @@ class Conf(_config.ConfigNamespace):
 
     dataurl = _config.ConfigItem(
         'http://data.astropy.org/',
-        'Primary URL for astropy remote data site.')
-    dataurl_mirror = _config.ConfigItem(
-        'http://www.astropy.org/astropy-data/',
-        'Mirror URL for astropy remote data site.')
+        'URL for astropy remote data site.')
     default_http_user_agent = _config.ConfigItem(
         'astropy',
         'Default User-Agent for HTTP request headers. This can be overwritten '
@@ -507,20 +504,18 @@ def get_pkg_data_fileobj(data_name, package=None, encoding=None, cache=True):
         raise OSError("Tried to access a data file that's actually "
                       "a package data directory")
     elif os.path.isfile(datafn):  # local file
-        with get_readable_fileobj(datafn, encoding=encoding) as fileobj:
-            yield fileobj
+        return get_readable_fileobj(datafn, encoding=encoding)
     else:  # remote file
-        with get_readable_fileobj(
-            conf.dataurl + data_name,
-            encoding=encoding,
-            cache=cache,
-            sources=[conf.dataurl + data_name,
-                     conf.dataurl_mirror + data_name],
-        ) as fileobj:
-            # We read a byte to trigger any URLErrors
-            fileobj.read(1)
-            fileobj.seek(0)
-            yield fileobj
+        all_urls = (conf.dataurl, conf.dataurl_mirror)
+        for url in all_urls:
+            try:
+                return get_readable_fileobj(url + datafn, encoding=encoding,
+                                            cache=cache)
+            except urllib.error.URLError as e:
+                pass
+        urls = '\n'.join('  - {0}'.format(url) for url in all_urls)
+        raise urllib.error.URLError("Failed to download {0} from the following "
+                                    "repositories:\n\n{1}".format(datafn, urls))
 
 
 def get_pkg_data_filename(data_name, package=None, show_progress=True,
@@ -616,11 +611,18 @@ def get_pkg_data_filename(data_name, package=None, show_progress=True,
         hashfn = _find_hash_fn(data_name[5:])
 
         if hashfn is None:
-            return download_file(conf.dataurl + data_name, cache=True,
-                                 show_progress=show_progress,
-                                 timeout=remote_timeout,
-                                 sources=[conf.dataurl + data_name,
-                                          conf.dataurl_mirror + data_name])
+            all_urls = (conf.dataurl, conf.dataurl_mirror)
+            for url in all_urls:
+                try:
+                    return download_file(url + data_name, cache=True,
+                                         show_progress=show_progress,
+                                         timeout=remote_timeout)
+                except urllib.error.URLError:
+                    pass
+            urls = '\n'.join('  - {0}'.format(url) for url in all_urls)
+            raise urllib.error.URLError("Failed to download {0} from the following "
+                                        "repositories:\n\n{1}\n\n".format(data_name, urls))
+
         else:
             return hashfn
     else:
@@ -632,11 +634,17 @@ def get_pkg_data_filename(data_name, package=None, show_progress=True,
         elif os.path.isfile(datafn):  # local file
             return datafn
         else:  # remote file
-            return download_file(conf.dataurl + data_name, cache=True,
-                                 show_progress=show_progress,
-                                 timeout=remote_timeout,
-                                 sources=[conf.dataurl + data_name,
-                                          conf.dataurl_mirror + data_name])
+            all_urls = (conf.dataurl, conf.dataurl_mirror)
+            for url in all_urls:
+                try:
+                    return download_file(url + data_name, cache=True,
+                                         show_progress=show_progress,
+                                         timeout=remote_timeout)
+                except urllib.error.URLError:
+                    pass
+            urls = '\n'.join('  - {0}'.format(url) for url in all_urls)
+            raise urllib.error.URLError("Failed to download {0} from the following "
+                                        "repositories:\n\n{1}".format(data_name, urls))
 
 
 def get_pkg_data_contents(data_name, package=None, encoding=None, cache=True):
