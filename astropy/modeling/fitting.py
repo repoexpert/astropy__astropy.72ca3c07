@@ -866,12 +866,10 @@ class FittingWithOutlierRemoval:
             Keyword arguments to be passed to the fitter.
         Returns
         -------
+        filtered_data : numpy.ma.core.MaskedArray
+            Data used to perform the fitting after outlier removal.
         fitted_model : `~astropy.modeling.FittableModel`
             Fitted model after outlier removal.
-        mask : `numpy.ndarray`
-            Boolean mask array, identifying which points were used in the final
-            fitting iteration (False) and which were found to be outliers or
-            were masked in the input (True).
         """
 
         # For single models, the data get filtered here at each iteration and
@@ -919,13 +917,11 @@ class FittingWithOutlierRemoval:
 
         loop = False
 
-        # Starting fit, prior to any iteration and masking:
+        # Starting fit, prior to iteration and masking:
         fitted_model = self.fitter(model, x, y, z, weights=weights, **kwargs)
-        filtered_data = np.ma.masked_array(data)
-        if filtered_data.mask is np.ma.nomask:
-            filtered_data.mask = False
+        filtered_data = data
         filtered_weights = weights
-        last_n_masked = filtered_data.mask.sum()
+        last_n_masked = 0
         n = 0  # (allow recording no. of iterations when 0)
 
         # Perform the iterative fitting:
@@ -1016,7 +1012,7 @@ class FittingWithOutlierRemoval:
         self.fit_info = {'niter': n}
         self.fit_info.update(getattr(self.fitter, 'fit_info', {}))
 
-        return fitted_model, filtered_data.mask
+        return filtered_data, fitted_model
 
 
 class LevMarLSQFitter(metaclass=_FitterMeta):
