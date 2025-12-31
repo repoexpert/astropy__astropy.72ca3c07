@@ -617,11 +617,7 @@ def fits_ccddata_reader(filename, hdu=0, unit=None, hdu_uncertainty='UNCERT',
                 if (hdus.info(hdu)[i][3] == 'ImageHDU' and
                         hdus.fileinfo(i)['datSpan'] > 0):
                     hdu = i
-                    comb_hdr = hdus[hdu].header.copy()
-                    # Add header values from the primary header that aren't
-                    # present in the extension header.
-                    comb_hdr.extend(hdr, unique=True)
-                    hdr = comb_hdr
+                    hdr = hdr + hdus[hdu].header
                     log.info(f"first HDU with data is extension {hdu}.")
                     break
 
