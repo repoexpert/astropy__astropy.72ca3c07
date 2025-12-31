@@ -584,17 +584,17 @@ class HDUDiff(_BaseDiff):
             self._writeln(" No differences found.")
         if self.diff_extension_types:
             self._writeln(" Extension types differ:\n  a: {}\n  "
-                          "b: {}".format(*self.diff_extension_types))
+                          "b: {}".format(self.diff_extension_types))
         if self.diff_extnames:
             self._writeln(" Extension names differ:\n  a: {}\n  "
-                          "b: {}".format(*self.diff_extnames))
+                          "b: {}".format(self.diff_extnames))
         if self.diff_extvers:
             self._writeln(" Extension versions differ:\n  a: {}\n  "
-                          "b: {}".format(*self.diff_extvers))
+                          "b: {}".format(self.diff_extvers))
 
         if self.diff_extlevels:
             self._writeln(" Extension levels differ:\n  a: {}\n  "
-                          "b: {}".format(*self.diff_extlevels))
+                          "b: {}".format(self.diff_extlevels))
 
         if not self.diff_headers.identical:
             self._fileobj.write('\n')
@@ -1435,7 +1435,7 @@ class TableDataDiff(_BaseDiff):
 
         # Finally, let's go through and report column data differences:
         for indx, values in self.diff_values:
-            self._writeln(' Column {} data differs in row {}:'.format(*indx))
+            self._writeln(' Column {} data differs in row {}:'.format(indx))
             report_diff_values(values[0], values[1], fileobj=self._fileobj,
                                indent_width=self._indent + 1)
 
