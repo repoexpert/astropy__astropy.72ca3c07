@@ -1057,6 +1057,7 @@ class Table:
             In 'freeze' mode, indices are not modified whenever columns are
             modified; at the exit of the context, indices refresh themselves
             based on column values. This mode is intended for scenarios in
+
             which one intends to make many additions or modifications in an
             indexed column.
             In 'copy_on_getitem' mode, indices are copied when taking column
@@ -3095,34 +3096,25 @@ class Table:
         if keys is not None:
             index = get_index(self, names=keys)
             if index is not None:
-                idx = np.asarray(index.sorted_data())
-                return idx[::-1] if reverse else idx
+                return index.sorted_data()
 
         kwargs = {}
         if keys:
-            # For multiple keys return a structured array which gets sorted,
-            # while for a single key return a single ndarray.  Sorting a
-            # one-column structured array is slower than ndarray (e.g. a
-            # factor of ~6 for a 10 million long random array), and much slower
-            # for in principle sortable columns like Time, which get stored as
-            # object arrays.
-            if len(keys) > 1:
-                kwargs['order'] = keys
-                data = self.as_array(names=keys)
-            else:
-                data = self[keys[0]]
-        else:
-            # No keys provided so sort on all columns.
-            data = self.as_array()
-
+            kwargs['order'] = keys
         if kind:
             kwargs['kind'] = kind
 
-        # np.argsort will look for a possible .argsort method (e.g., for Time),
-        # and if that fails cast to an array and try sorting that way.
-        idx = np.argsort(data, **kwargs)
+        if keys:
+            data = self.as_array(names=keys)
+        else:
+            data = self.as_array()
 
-        return idx[::-1] if reverse else idx
+        idx = data.argsort(**kwargs)
+
+        if reverse:
+            return idx[::-1]
+
+        return idx
 
     def sort(self, keys=None, reverse=False):
         '''
@@ -3185,22 +3177,34 @@ class Table:
         if reverse:
             indexes = indexes[::-1]
 
-        with self.index_mode('freeze'):
-            for name, col in self.columns.items():
-                # Make a new sorted column.  This requires that take() also copies
-                # relevant info attributes for mixin columns.
-                new_col = col.take(indexes, axis=0)
+        sort_index = get_index(self, names=keys)
 
-                # First statement in try: will succeed if the column supports an in-place
-                # update, and matches the legacy behavior of astropy Table.  However,
-                # some mixin classes may not support this, so in that case just drop
-                # in the entire new column. See #9553 and #9536 for discussion.
-                try:
-                    col[:] = new_col
-                except Exception:
-                    # In-place update failed for some reason, exception class not
-                    # predictable for arbitrary mixin.
-                    self[col.info.name] = new_col
+        if sort_index is not None:
+            # avoid inefficient relabelling of sorted index
+            prev_frozen = sort_index._frozen
+            sort_index._frozen = True
+
+        for name, col in self.columns.items():
+            # Make a new sorted column.  This requires that take() also copies
+            # relevant info attributes for mixin columns.
+            new_col = col.take(indexes, axis=0)
+
+            # First statement in try: will succeed if the column supports an in-place
+            # update, and matches the legacy behavior of astropy Table.  However,
+            # some mixin classes may not support this, so in that case just drop
+            # in the entire new column. See #9553 and #9536 for discussion.
+            try:
+                col[:] = new_col
+            except Exception:
+                # In-place update failed for some reason, exception class not
+                # predictable for arbitrary mixin.
+                self[col.info.name] = new_col
+
+        if sort_index is not None:
+            # undo index freeze
+            sort_index._frozen = prev_frozen
+            # now relabel the sort index appropriately
+            sort_index.sort()
 
     def reverse(self):
         '''
