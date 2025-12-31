@@ -40,7 +40,8 @@ def def_physical_type(unit, name):
     r = unit._get_physical_type_id()
     if r in _physical_unit_mapping:
         raise ValueError(
-            f"{r!r} ({name!r}) already defined as {_physical_unit_mapping[r]!r}")
+            "{0!r} already defined as {1!r}".format(
+                r, _physical_unit_mapping[r]))
     _physical_unit_mapping[r] = name
     _unit_physical_mapping[name] = r
 
@@ -86,45 +87,25 @@ for unit, name in [
     (si.J, 'energy'),
     (si.Pa, 'pressure'),
     (si.W, 'power'),
-    (si.kg / si.m ** 3, 'mass density'),
-    (si.m ** 3 / si.kg, 'specific volume'),
-    (si.mol / si.m ** 3, 'molar volume'),
-    (si.kg * si.m / si.s, 'momentum/impulse'),
-    (si.kg * si.m ** 2 / si.s, 'angular momentum'),
-    (si.rad / si.s, 'angular speed'),
-    (si.rad / si.s ** 2, 'angular acceleration'),
     (si.g / (si.m * si.s), 'dynamic viscosity'),
     (si.m ** 2 / si.s, 'kinematic viscosity'),
     (si.m ** -1, 'wavenumber'),
-    (si.A, 'electrical current'),
     (si.C, 'electrical charge'),
     (si.V, 'electrical potential'),
     (si.Ohm, 'electrical resistance'),
     (si.S, 'electrical conductance'),
     (si.F, 'electrical capacitance'),
     (si.C * si.m, 'electrical dipole moment'),
-    (si.A / si.m ** 2, 'electrical current density'),
-    (si.V / si.m, 'electrical field strength'),
-    (si.C / si.m ** 2, 'electrical flux density'),
-    (si.C / si.m ** 3, 'electrical charge density'),
-    (si.F / si.m, 'permittivity'),
     (si.Wb, 'magnetic flux'),
     (si.T, 'magnetic flux density'),
-    (si.A / si.m, 'magnetic field strength'),
-    (si.H / si.m, 'electromagnetic field strength'),
     (si.H, 'inductance'),
     (si.cd, 'luminous intensity'),
     (si.lm, 'luminous flux'),
-    (si.lx, 'luminous emittance/illuminance'),
-    (si.W / si.sr, 'radiant intensity'),
-    (si.cd / si.m ** 2, 'luminance'),
-    (astrophys.Jy, 'spectral flux density'),
+    (si.lx, 'luminous emittence'),
     (cgs.erg / si.angstrom / si.cm ** 2 / si.s, 'spectral flux density wav'),
     (astrophys.photon / si.Hz / si.cm ** 2 / si.s, 'photon flux density'),
     (astrophys.photon / si.AA / si.cm ** 2 / si.s, 'photon flux density wav'),
     (astrophys.R, 'photon flux'),
-    (misc.bit, 'data quantity'),
-    (misc.bit / si.s, 'bandwidth'),
     (cgs.Franklin, 'electrical charge (ESU)'),
     (cgs.statampere, 'electrical current (ESU)'),
     (cgs.Biot, 'electrical current (EMU)'),

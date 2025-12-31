@@ -37,8 +37,6 @@ def_unit(['mi', 'mile'], 5280 * ft, namespace=_ns,
          doc="International mile")
 def_unit(['mil', 'thou'], 0.001 * inch, namespace=_ns,
          doc="Thousandth of an inch")
-def_unit(['nmi', 'nauticalmile', 'NM'], 1852 * si.m, namespace=_ns,
-         doc="Nautical mile")
 def_unit(['fur', 'furlong'], 660 * ft, namespace=_ns,
          doc="Furlong")
 
@@ -82,13 +80,6 @@ def_unit(['ton'], 2000 * lb, namespace=_ns,
          doc="International avoirdupois ton: mass")
 def_unit(['slug'], 32.174049 * lb, namespace=_ns,
          doc="slug: mass")
-
-
-###########################################################################
-# SPEED
-
-def_unit(['kn', 'kt', 'knot', 'NMPH'], nmi / si.h, namespace=_ns,
-         doc="nautical unit of speed: 1 nmi per hour")
 
 
 ###########################################################################
