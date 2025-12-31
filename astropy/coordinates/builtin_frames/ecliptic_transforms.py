@@ -21,7 +21,6 @@ from .ecliptic import (GeocentricMeanEcliptic, BarycentricMeanEcliptic, Heliocen
                        GeocentricTrueEcliptic, BarycentricTrueEcliptic, HeliocentricTrueEcliptic,
                        HeliocentricEclipticIAU76, CustomBarycentricEcliptic)
 from .utils import get_jd12, get_offset_sun_from_barycenter, EQUINOX_J2000
-from astropy.coordinates.errors import UnitsError
 
 
 def _mean_ecliptic_rotation_matrix(equinox):
@@ -98,10 +97,6 @@ def baryecliptic_to_icrs(from_coo, to_frame):
     return matrix_transpose(icrs_to_baryecliptic(to_frame, from_coo))
 
 
-_NEED_ORIGIN_HINT = ("The input {0} coordinates do not have length units. This "
-                     "probably means you created coordinates with lat/lon but "
-                     "no distance.  Heliocentric<->ICRS transforms cannot "
-                     "function in this case because there is an origin shift.")
 
 
 @frame_transform_graph.transform(AffineTransform,
@@ -153,7 +148,7 @@ def gcrs_to_true_geoecliptic(gcrs_coo, to_frame):
 
 @frame_transform_graph.transform(FunctionTransformWithFiniteDifference, GeocentricTrueEcliptic, GCRS)
 def true_geoecliptic_to_gcrs(from_coo, gcrs_frame):
-    rmat = _true_ecliptic_rotation_matrix(from_coo.equinox)
+    rmat = _true_ecliptic_rotation_matrix(gcrs_frame.equinox)
     newrepr = from_coo.cartesian.transform(matrix_transpose(rmat))
     gcrs = GCRS(newrepr, obstime=from_coo.obstime)
 
@@ -174,9 +169,6 @@ def true_baryecliptic_to_icrs(from_coo, to_frame):
 @frame_transform_graph.transform(AffineTransform,
                                  ICRS, HeliocentricTrueEcliptic)
 def icrs_to_true_helioecliptic(from_coo, to_frame):
-    if not u.m.is_equivalent(from_coo.cartesian.x.unit):
-        raise UnitsError(_NEED_ORIGIN_HINT.format(from_coo.__class__.__name__))
-
     # get the offset of the barycenter from the Sun
     ssb_from_sun = get_offset_sun_from_barycenter(to_frame.obstime, reverse=True,
                                                   include_velocity=bool(from_coo.data.differentials))
@@ -190,9 +182,6 @@ def icrs_to_true_helioecliptic(from_coo, to_frame):
 @frame_transform_graph.transform(AffineTransform,
                                  HeliocentricTrueEcliptic, ICRS)
 def true_helioecliptic_to_icrs(from_coo, to_frame):
-    if not u.m.is_equivalent(from_coo.cartesian.x.unit):
-        raise UnitsError(_NEED_ORIGIN_HINT.format(from_coo.__class__.__name__))
-
     # first un-precess from ecliptic to ICRS orientation
     rmat = _true_ecliptic_rotation_matrix(from_coo.equinox)
 
