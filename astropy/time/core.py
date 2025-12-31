@@ -469,7 +469,7 @@ class TimeBase(ShapedLikeNDArray):
           >>> list(Time.FORMATS)
           ['jd', 'mjd', 'decimalyear', 'unix', 'unix_tai', 'unix_ptp', 'cxcsec',
            'gps', 'plot_date', 'stardate', 'datetime', 'ymdhms', 'iso', 'isot',
-           'yday', 'datetime64', 'fits', 'byear', 'jyear', 'byear_str', 'jyear_str']
+           'yday', 'fits', 'byear', 'jyear', 'byear_str', 'jyear_str']
         """
         return self._format
 
@@ -686,10 +686,7 @@ class TimeBase(ShapedLikeNDArray):
             if (isinstance(value, np.ndarray)
                     and not value.shape
                     and not np.ma.is_masked(value)):
-                if value.dtype.kind == 'M':
-                    # existing test doesn't want datetime64 converted
-                    return value[()]
-                elif value.dtype.fields:
+                if value.dtype.fields:
                     # Unpack but keep field names; .item() doesn't
                     # Still don't get python types in the fields
                     return value[()]
@@ -1432,7 +1429,7 @@ class Time(TimeBase):
       >>> list(Time.FORMATS)
       ['jd', 'mjd', 'decimalyear', 'unix', 'unix_tai', 'unix_ptp', 'cxcsec',
        'gps', 'plot_date', 'stardate', 'datetime', 'ymdhms', 'iso', 'isot',
-       'yday', 'datetime64', 'fits', 'byear', 'jyear', 'byear_str', 'jyear_str']
+       'yday', 'fits', 'byear', 'jyear', 'byear_str', 'jyear_str']
 
     See also: http://docs.astropy.org/en/stable/time/
 
@@ -2556,7 +2553,7 @@ def _make_array(val, copy=False):
     # This also ensures the right byteorder for float64 (closes #2942).
     if val.dtype.kind == "f" and val.dtype.itemsize >= np.dtype(np.float64).itemsize:
         pass
-    elif val.dtype.kind in 'OSUMaV':
+    elif val.dtype.kind in 'OSUVa':
         pass
     else:
         val = np.asanyarray(val, dtype=np.float64)
