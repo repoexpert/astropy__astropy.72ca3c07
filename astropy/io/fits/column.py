@@ -670,7 +670,6 @@ class Column(NotifierMixin):
         else:
             self._physical_values = False
 
-        self._parent_fits_rec = None
         self.array = array
 
     def __repr__(self):
