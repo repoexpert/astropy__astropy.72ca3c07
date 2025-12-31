@@ -2654,6 +2654,9 @@ reduce these to 2 dimensions using the naxis kwarg.
             display_warning = True
             relax = False
 
+        if key is not None:
+            self.wcs.alt = key
+
         if relax not in (True, False):
             do_sip = relax & WCSHDO_SIP
             relax &= ~WCSHDO_SIP
@@ -2664,15 +2667,8 @@ reduce these to 2 dimensions using the naxis kwarg.
         relax = precision | relax
 
         if self.wcs is not None:
-            if key is not None:
-                orig_key = self.wcs.alt
-                self.wcs.alt = key
             header_string = self.wcs.to_header(relax)
             header = fits.Header.fromstring(header_string)
-            keys_to_remove = ["", " ", "COMMENT"]
-            for kw in keys_to_remove:
-                if kw in header:
-                    del header[kw]
         else:
             header = fits.Header()
 
@@ -2707,7 +2703,7 @@ reduce these to 2 dimensions using the naxis kwarg.
                 header = self._fix_ctype(header, add_sip=False, log_message=False)
         # Finally reset the key. This must be called after ``_fix_ctype``.
         if key is not None:
-            self.wcs.alt = orig_key
+            self.wcs.alt = key
         return header
 
     def _fix_ctype(self, header, add_sip=True, log_message=True):
