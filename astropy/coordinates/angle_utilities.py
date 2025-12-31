@@ -178,8 +178,6 @@ class _AngleParser:
             '''
             angle : sign hms eastwest
                   | sign dms dir
-                  | sign arcsecond dir
-                  | sign arcminute dir
                   | sign simple dir
             '''
             sign = p[1] * p[3]
@@ -298,18 +296,6 @@ class _AngleParser:
                 p[0] = (p[1], None)
             else:
                 p[0] = (p[1], p[2])
-
-        def p_arcsecond(p):
-            '''
-            arcsecond : generic SECOND
-            '''
-            p[0] = (p[1], u.arcsecond)
-
-        def p_arcminute(p):
-            '''
-            arcminute : generic MINUTE
-            '''
-            p[0] = (p[1], u.arcminute)
 
         def p_error(p):
             raise ValueError

@@ -17,20 +17,20 @@ _tabversion = '3.10'
 
 _lr_method = 'LALR'
 
-_lr_signature = 'COLON DEGREE EASTWEST HOUR MINUTE NORTHSOUTH SECOND SIGN SIMPLE_UNIT UFLOAT UINT\n            angle : sign hms eastwest\n                  | sign dms dir\n                  | sign arcsecond dir\n                  | sign arcminute dir\n                  | sign simple dir\n            \n            sign : SIGN\n                 |\n            \n            eastwest : EASTWEST\n                     |\n            \n            dir : EASTWEST\n                | NORTHSOUTH\n                |\n            \n            ufloat : UFLOAT\n                   | UINT\n            \n            colon : UINT COLON ufloat\n                  | UINT COLON UINT COLON ufloat\n            \n            spaced : UINT ufloat\n                   | UINT UINT ufloat\n            \n            generic : colon\n                    | spaced\n                    | ufloat\n            \n            hms : UINT HOUR\n                | UINT HOUR ufloat\n                | UINT HOUR UINT MINUTE\n                | UINT HOUR UFLOAT MINUTE\n                | UINT HOUR UINT MINUTE ufloat\n                | UINT HOUR UINT MINUTE ufloat SECOND\n                | generic HOUR\n            \n            dms : UINT DEGREE\n                | UINT DEGREE ufloat\n                | UINT DEGREE UINT MINUTE\n                | UINT DEGREE UFLOAT MINUTE\n                | UINT DEGREE UINT MINUTE ufloat\n                | UINT DEGREE UINT MINUTE ufloat SECOND\n                | generic DEGREE\n            \n            simple : generic\n                   | generic SIMPLE_UNIT\n            \n            arcsecond : generic SECOND\n            \n            arcminute : generic MINUTE\n            '
-    
-_lr_action_items = {'SIGN':([0,],[3,]),'UINT':([0,2,3,9,23,24,26,27,43,45,47,],[-7,9,-6,23,33,35,38,41,33,33,33,]),'UFLOAT':([0,2,3,9,23,24,26,27,43,45,47,],[-7,11,-6,11,11,37,40,11,11,11,11,]),'$end':([1,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,48,49,50,51,52,],[0,-9,-12,-12,-12,-12,-14,-21,-13,-36,-19,-20,-1,-8,-2,-10,-11,-3,-4,-5,-14,-22,-17,-29,-28,-35,-38,-39,-37,-14,-18,-14,-23,-13,-14,-30,-13,-14,-15,-24,-25,-31,-32,-26,-33,-16,-27,-34,]),'EASTWEST':([4,5,6,7,8,9,10,11,12,13,14,23,24,25,26,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,48,49,50,51,52,],[16,18,18,18,18,-14,-21,-13,-36,-19,-20,-14,-22,-17,-29,-28,-35,-38,-39,-37,-14,-18,-14,-23,-13,-14,-30,-13,-14,-15,-24,-25,-31,-32,-26,-33,-16,-27,-34,]),'NORTHSOUTH':([5,6,7,8,9,10,11,12,13,14,23,25,26,29,30,31,32,33,34,38,39,40,41,42,45,46,49,50,52,],[19,19,19,19,-14,-21,-13,-36,-19,-20,-14,-17,-29,-35,-38,-39,-37,-14,-18,-14,-30,-13,-14,-15,-31,-32,-33,-16,-34,]),'HOUR':([9,10,11,12,13,14,23,25,33,34,41,42,50,],[24,-21,-13,28,-19,-20,-14,-17,-14,-18,-14,-15,-16,]),'DEGREE':([9,10,11,12,13,14,23,25,33,34,41,42,50,],[26,-21,-13,29,-19,-20,-14,-17,-14,-18,-14,-15,-16,]),'COLON':([9,41,],[27,47,]),'SECOND':([9,10,11,12,13,14,23,25,33,34,41,42,48,49,50,],[-14,-21,-13,30,-19,-20,-14,-17,-14,-18,-14,-15,51,52,-16,]),'MINUTE':([9,10,11,12,13,14,23,25,33,34,35,37,38,40,41,42,50,],[-14,-21,-13,31,-19,-20,-14,-17,-14,-18,43,44,45,46,-14,-15,-16,]),'SIMPLE_UNIT':([9,10,11,12,13,14,23,25,33,34,41,42,50,],[-14,-21,-13,32,-19,-20,-14,-17,-14,-18,-14,-15,-16,]),}
+_lr_signature = '\xd1\xb8\xf69G\t\xd0\xd8*\x05\xa4\x13\x8b\x945\\'
 
-_lr_action = {}
+_lr_action_items = {u'DEGREE':([1,6,8,10,11,17,21,22,23,24,30,],[-13,13,-12,15,-14,-10,-11,-7,-6,-8,-9,]),u'HOUR':([1,6,8,10,11,17,21,22,23,24,30,],[-13,14,-12,16,-14,-10,-11,-7,-6,-8,-9,]),u'SIGN':([0,],[4,]),u'SECOND':([22,23,28,29,],[-7,-6,31,32,]),u'COLON':([10,24,],[18,27,]),u'SIMPLE_UNIT':([1,6,8,10,11,17,21,22,23,24,30,],[-13,12,-12,-15,-14,-10,-11,-7,-6,-8,-9,]),u'UINT':([0,4,5,10,15,16,17,18,25,26,27,],[-5,-4,10,17,19,20,22,24,22,22,22,]),'$end':([1,2,3,6,7,8,9,10,11,12,13,14,15,16,17,19,20,21,22,23,24,25,26,28,29,30,31,32,],[-13,0,-3,-28,-2,-12,-1,-15,-14,-29,-27,-21,-22,-16,-10,-23,-17,-11,-7,-6,-8,-24,-18,-25,-19,-9,-26,-20,]),u'MINUTE':([19,20,],[25,26,]),u'UFLOAT':([0,4,5,17,25,26,27,],[-5,-4,11,23,23,23,23,]),}
+
+_lr_action = { }
 for _k, _v in _lr_action_items.items():
    for _x,_y in zip(_v[0],_v[1]):
       if not _x in _lr_action:  _lr_action[_x] = {}
       _lr_action[_x][_k] = _y
 del _lr_action_items
 
-_lr_goto_items = {'angle':([0,],[1,]),'sign':([0,],[2,]),'hms':([2,],[4,]),'dms':([2,],[5,]),'arcsecond':([2,],[6,]),'arcminute':([2,],[7,]),'simple':([2,],[8,]),'ufloat':([2,9,23,24,26,27,43,45,47,],[10,25,34,36,39,42,48,49,50,]),'generic':([2,],[12,]),'colon':([2,],[13,]),'spaced':([2,],[14,]),'eastwest':([4,],[15,]),'dir':([5,6,7,8,],[17,20,21,22,]),}
+_lr_goto_items = {u'angle':([0,],[2,]),u'simple':([0,],[3,]),u'sign':([0,],[5,]),u'generic':([0,],[6,]),u'dms':([0,],[7,]),u'colon':([0,],[8,]),u'spaced':([0,],[1,]),u'hms':([0,],[9,]),u'ufloat':([17,25,26,27,],[21,28,29,30,]),}
 
-_lr_goto = {}
+_lr_goto = { }
 for _k, _v in _lr_goto_items.items():
    for _x, _y in zip(_v[0], _v[1]):
        if not _x in _lr_goto: _lr_goto[_x] = {}
@@ -38,43 +38,33 @@ for _k, _v in _lr_goto_items.items():
 del _lr_goto_items
 _lr_productions = [
   ("S' -> angle","S'",1,None,None,None),
-  ('angle -> sign hms eastwest','angle',3,'p_angle','angle_utilities.py',173),
-  ('angle -> sign dms dir','angle',3,'p_angle','angle_utilities.py',174),
-  ('angle -> sign arcsecond dir','angle',3,'p_angle','angle_utilities.py',175),
-  ('angle -> sign arcminute dir','angle',3,'p_angle','angle_utilities.py',176),
-  ('angle -> sign simple dir','angle',3,'p_angle','angle_utilities.py',177),
-  ('sign -> SIGN','sign',1,'p_sign','angle_utilities.py',188),
-  ('sign -> <empty>','sign',0,'p_sign','angle_utilities.py',189),
-  ('eastwest -> EASTWEST','eastwest',1,'p_eastwest','angle_utilities.py',198),
-  ('eastwest -> <empty>','eastwest',0,'p_eastwest','angle_utilities.py',199),
-  ('dir -> EASTWEST','dir',1,'p_dir','angle_utilities.py',208),
-  ('dir -> NORTHSOUTH','dir',1,'p_dir','angle_utilities.py',209),
-  ('dir -> <empty>','dir',0,'p_dir','angle_utilities.py',210),
-  ('ufloat -> UFLOAT','ufloat',1,'p_ufloat','angle_utilities.py',219),
-  ('ufloat -> UINT','ufloat',1,'p_ufloat','angle_utilities.py',220),
-  ('colon -> UINT COLON ufloat','colon',3,'p_colon','angle_utilities.py',226),
-  ('colon -> UINT COLON UINT COLON ufloat','colon',5,'p_colon','angle_utilities.py',227),
-  ('spaced -> UINT ufloat','spaced',2,'p_spaced','angle_utilities.py',236),
-  ('spaced -> UINT UINT ufloat','spaced',3,'p_spaced','angle_utilities.py',237),
-  ('generic -> colon','generic',1,'p_generic','angle_utilities.py',246),
-  ('generic -> spaced','generic',1,'p_generic','angle_utilities.py',247),
-  ('generic -> ufloat','generic',1,'p_generic','angle_utilities.py',248),
-  ('hms -> UINT HOUR','hms',2,'p_hms','angle_utilities.py',254),
-  ('hms -> UINT HOUR ufloat','hms',3,'p_hms','angle_utilities.py',255),
-  ('hms -> UINT HOUR UINT MINUTE','hms',4,'p_hms','angle_utilities.py',256),
-  ('hms -> UINT HOUR UFLOAT MINUTE','hms',4,'p_hms','angle_utilities.py',257),
-  ('hms -> UINT HOUR UINT MINUTE ufloat','hms',5,'p_hms','angle_utilities.py',258),
-  ('hms -> UINT HOUR UINT MINUTE ufloat SECOND','hms',6,'p_hms','angle_utilities.py',259),
-  ('hms -> generic HOUR','hms',2,'p_hms','angle_utilities.py',260),
-  ('dms -> UINT DEGREE','dms',2,'p_dms','angle_utilities.py',271),
-  ('dms -> UINT DEGREE ufloat','dms',3,'p_dms','angle_utilities.py',272),
-  ('dms -> UINT DEGREE UINT MINUTE','dms',4,'p_dms','angle_utilities.py',273),
-  ('dms -> UINT DEGREE UFLOAT MINUTE','dms',4,'p_dms','angle_utilities.py',274),
-  ('dms -> UINT DEGREE UINT MINUTE ufloat','dms',5,'p_dms','angle_utilities.py',275),
-  ('dms -> UINT DEGREE UINT MINUTE ufloat SECOND','dms',6,'p_dms','angle_utilities.py',276),
-  ('dms -> generic DEGREE','dms',2,'p_dms','angle_utilities.py',277),
-  ('simple -> generic','simple',1,'p_simple','angle_utilities.py',288),
-  ('simple -> generic SIMPLE_UNIT','simple',2,'p_simple','angle_utilities.py',289),
-  ('arcsecond -> generic SECOND','arcsecond',2,'p_arcsecond','angle_utilities.py',298),
-  ('arcminute -> generic MINUTE','arcminute',2,'p_arcminute','angle_utilities.py',304),
+  (u'angle -> hms',u'angle',1,'p_angle','astropy/coordinates/angle_utilities.py',112),
+  (u'angle -> dms',u'angle',1,'p_angle','astropy/coordinates/angle_utilities.py',113),
+  (u'angle -> simple',u'angle',1,'p_angle','astropy/coordinates/angle_utilities.py',114),
+  (u'sign -> SIGN',u'sign',1,'p_sign','astropy/coordinates/angle_utilities.py',120),
+  (u'sign -> <empty>',u'sign',0,'p_sign','astropy/coordinates/angle_utilities.py',121),
+  (u'ufloat -> UFLOAT',u'ufloat',1,'p_ufloat','astropy/coordinates/angle_utilities.py',130),
+  (u'ufloat -> UINT',u'ufloat',1,'p_ufloat','astropy/coordinates/angle_utilities.py',131),
+  (u'colon -> sign UINT COLON UINT',u'colon',4,'p_colon','astropy/coordinates/angle_utilities.py',137),
+  (u'colon -> sign UINT COLON UINT COLON ufloat',u'colon',6,'p_colon','astropy/coordinates/angle_utilities.py',138),
+  (u'spaced -> sign UINT UINT',u'spaced',3,'p_spaced','astropy/coordinates/angle_utilities.py',147),
+  (u'spaced -> sign UINT UINT ufloat',u'spaced',4,'p_spaced','astropy/coordinates/angle_utilities.py',148),
+  (u'generic -> colon',u'generic',1,'p_generic','astropy/coordinates/angle_utilities.py',157),
+  (u'generic -> spaced',u'generic',1,'p_generic','astropy/coordinates/angle_utilities.py',158),
+  (u'generic -> sign UFLOAT',u'generic',2,'p_generic','astropy/coordinates/angle_utilities.py',159),
+  (u'generic -> sign UINT',u'generic',2,'p_generic','astropy/coordinates/angle_utilities.py',160),
+  (u'hms -> sign UINT HOUR',u'hms',3,'p_hms','astropy/coordinates/angle_utilities.py',169),
+  (u'hms -> sign UINT HOUR UINT',u'hms',4,'p_hms','astropy/coordinates/angle_utilities.py',170),
+  (u'hms -> sign UINT HOUR UINT MINUTE',u'hms',5,'p_hms','astropy/coordinates/angle_utilities.py',171),
+  (u'hms -> sign UINT HOUR UINT MINUTE ufloat',u'hms',6,'p_hms','astropy/coordinates/angle_utilities.py',172),
+  (u'hms -> sign UINT HOUR UINT MINUTE ufloat SECOND',u'hms',7,'p_hms','astropy/coordinates/angle_utilities.py',173),
+  (u'hms -> generic HOUR',u'hms',2,'p_hms','astropy/coordinates/angle_utilities.py',174),
+  (u'dms -> sign UINT DEGREE',u'dms',3,'p_dms','astropy/coordinates/angle_utilities.py',185),
+  (u'dms -> sign UINT DEGREE UINT',u'dms',4,'p_dms','astropy/coordinates/angle_utilities.py',186),
+  (u'dms -> sign UINT DEGREE UINT MINUTE',u'dms',5,'p_dms','astropy/coordinates/angle_utilities.py',187),
+  (u'dms -> sign UINT DEGREE UINT MINUTE ufloat',u'dms',6,'p_dms','astropy/coordinates/angle_utilities.py',188),
+  (u'dms -> sign UINT DEGREE UINT MINUTE ufloat SECOND',u'dms',7,'p_dms','astropy/coordinates/angle_utilities.py',189),
+  (u'dms -> generic DEGREE',u'dms',2,'p_dms','astropy/coordinates/angle_utilities.py',190),
+  (u'simple -> generic',u'simple',1,'p_simple','astropy/coordinates/angle_utilities.py',201),
+  (u'simple -> generic SIMPLE_UNIT',u'simple',2,'p_simple','astropy/coordinates/angle_utilities.py',202),
 ]
