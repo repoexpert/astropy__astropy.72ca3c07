@@ -2954,7 +2954,7 @@ class CompoundModel(Model):
         # Search through leaflist for item with that name
         found = []
         for nleaf, leaf in enumerate(self._leaflist):
-            if getattr(leaf, 'name', None) == str_index:
+            if leaf.name == str_index:
                 found.append(nleaf)
         if len(found) == 0:
             raise IndexError(f"No component with name '{str_index}' found")
