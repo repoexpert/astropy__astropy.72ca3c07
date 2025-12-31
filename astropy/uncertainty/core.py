@@ -124,74 +124,48 @@ class Distribution:
         """
         return self.dtype['samples'].shape[0]
 
-    def pdf_mean(self, dtype=None, out=None):
+    @property
+    def pdf_mean(self):
         """
         The mean of this distribution.
-
-        Arguments are as for `numpy.mean`.
         """
-        return self.distribution.mean(axis=-1, dtype=dtype, out=out)
+        return self.distribution.mean(axis=-1)
 
-    def pdf_std(self, dtype=None, out=None, ddof=0):
+    @property
+    def pdf_std(self):
         """
         The standard deviation of this distribution.
-
-        Arguments are as for `numpy.std`.
         """
-        return self.distribution.std(axis=-1, dtype=dtype, out=out, ddof=ddof)
+        return self.distribution.std(axis=-1)
 
-    def pdf_var(self, dtype=None, out=None, ddof=0):
+    @property
+    def pdf_var(self):
         """
         The variance of this distribution.
-
-        Arguments are as for `numpy.var`.
         """
-        return self.distribution.var(axis=-1, dtype=dtype, out=out, ddof=ddof)
+        return self.distribution.var(axis=-1)
 
-    def pdf_median(self, out=None):
+    @property
+    def pdf_median(self):
         """
         The median of this distribution.
-
-        Parameters
-        ----------
-        out : array, optional
-            Alternative output array in which to place the result. It must
-            have the same shape and buffer length as the expected output,
-            but the type (of the output) will be cast if necessary.
         """
-        return np.median(self.distribution, axis=-1, out=out)
+        return np.median(self.distribution, axis=-1)
 
-    def pdf_mad(self, out=None):
+    @property
+    def pdf_mad(self):
         """
         The median absolute deviation of this distribution.
-
-        Parameters
-        ----------
-        out : array, optional
-            Alternative output array in which to place the result. It must
-            have the same shape and buffer length as the expected output,
-            but the type (of the output) will be cast if necessary.
         """
-        median = self.pdf_median(out=out)
-        absdiff = np.abs(self - median)
-        return np.median(absdiff.distribution, axis=-1, out=median,
-                         overwrite_input=True)
+        return np.abs(self - self.pdf_median).pdf_median
 
-    def pdf_smad(self, out=None):
+    @property
+    def pdf_smad(self):
         """
         The median absolute deviation of this distribution rescaled to match the
         standard deviation for a normal distribution.
-
-        Parameters
-        ----------
-        out : array, optional
-            Alternative output array in which to place the result. It must
-            have the same shape and buffer length as the expected output,
-            but the type (of the output) will be cast if necessary.
         """
-        result = self.pdf_mad(out=out)
-        result *= SMAD_SCALE_FACTOR
-        return result
+        return self.pdf_mad * SMAD_SCALE_FACTOR
 
     def pdf_percentiles(self, percentile, **kwargs):
         """
