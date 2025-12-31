@@ -711,12 +711,15 @@ def sigma_clipped_stats(data, mask=None, mask_value=None, sigma=3.0,
                         cenfunc='median', stdfunc='std', std_ddof=0,
                         axis=None, grow=False):
     """
-    Calculate sigma-clipped statistics on the provided data.
+    Calculate sigma-clipped statistics of an image.
+
+    For example, sigma-clipped statistics can be used to estimate the
+    background and background noise in an image.
 
     Parameters
     ----------
-    data : array_like or `~numpy.ma.MaskedArray`
-        Data array or object that can be converted to an array.
+    data : array_like
+        The 2D array of the image.
 
     mask : `numpy.ndarray` (bool), optional
         A boolean mask with the same shape as ``data``, where a `True`
@@ -724,9 +727,9 @@ def sigma_clipped_stats(data, mask=None, mask_value=None, sigma=3.0,
         Masked pixels are excluded when computing the statistics.
 
     mask_value : float, optional
-        A data value (e.g., ``0.0``) that is ignored when computing the
-        statistics.  ``mask_value`` will be masked in addition to any
-        input ``mask``.
+        An image data value (e.g., ``0.0``) that is ignored when
+        computing the image statistics.  ``mask_value`` will be ignored if
+        ``mask`` is input.
 
     sigma : float, optional
         The number of standard deviations to use for both the lower and
@@ -803,9 +806,12 @@ def sigma_clipped_stats(data, mask=None, mask_value=None, sigma=3.0,
     """
 
     if mask is not None:
-        data = np.ma.MaskedArray(data, mask)
-    if mask_value is not None:
-        data = np.ma.masked_values(data, mask_value)
+        if mask.dtype != np.bool:
+            raise TypeError('mask must be a boolean ndarray')
+        data = data[~mask]
+    if mask_value is not None and mask is None:
+        idx = (data != mask_value).nonzero()
+        data = data[idx]
 
     if isinstance(data, np.ma.MaskedArray) and data.mask.all():
         return np.ma.masked, np.ma.masked, np.ma.masked
