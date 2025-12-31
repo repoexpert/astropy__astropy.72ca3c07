@@ -42,7 +42,7 @@ def fitsopen(name, mode='readonly', memmap=None, save_backup=False,
 
     Parameters
     ----------
-    name : str, file-like or `pathlib.Path`
+    name : file path, file object or file-like object
         File to be opened.
 
     mode : str, optional

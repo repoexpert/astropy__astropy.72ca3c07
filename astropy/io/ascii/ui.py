@@ -381,7 +381,80 @@ def read(table, guess=None, **kwargs):
     return dat
 
 
-read.__doc__ = core.READ_DOCSTRING
+read.__doc__ = """
+    Read a table from an ASCII file.  The file format and other options are
+    determined by the ``format`` and other keyword arguments.
+
+    Parameters
+    ----------
+    table : str, file-like, list
+        Input table as a file name, file-like object, list of strings, or
+        single newline-separated string.
+    guess : bool
+        Try to guess the table format (default= ``True``)
+    format : str, `~astropy.io.ascii.BaseReader`
+        Input table format.  This can be one of the built-in `astropy.io.ascii`
+        formats (e.g. 'basic', 'cds', 'daophot', 'ipac', 'latex', 'rdb',
+        'sextractor') or a Reader class (e.g. `~astropy.io.ascii.Rdb` or
+        ``ascii.Daophot``).  The default is 'basic', which is a space-delimited
+        file.  The format keyword is case-insensitive.
+    delimiter : str
+        Column delimiter string.  The default is a single space ' ' for the
+        'basic' format, and '\s' (whitespace) for the 'no_header' format.
+    comment : str
+        Regular expression defining a comment line in table.  The default is
+        '#' for 'basic' format.
+    quotechar : str
+        One-character string to quote fields containing special characters.
+        The default is '"' for 'basic' format.
+    header_start : int
+        Line index for the header line not counting comment or blank lines.
+        A line with only whitespace is considered blank.  The default is 0.
+        If ``header_start`` is ``None`` then there is no header line and the
+        column names are auto-generated.  In this case ``data_start`` must be
+        set.
+    data_start : int
+        Line index for the start of data not counting comment or blank lines.
+        A line with only whitespace is considered blank.  When ``header_start``
+        is ``None``, this is the line index for the start of data.  The default
+        is 2 for 'basic' format.
+    data_end : int
+        Line index for the end of data not counting comment or blank lines.
+        This value can be negative to count from the end.
+    converters : dict
+        Dictionary of converters.
+    names : list
+        List of names corresponding to each data column.
+    include_names : list
+        List of names to include in output.
+    exclude_names : list
+        List of names to exclude from output (applied after ``include_names``).
+    fill_values : tuple, list of tuple
+        Specification of fill values for bad or missing table values.
+    fill_include_names : list
+        List of names to include in fill_values.
+    fill_exclude_names : list
+        List of names to exclude from fill_values (applied after ``fill_include_names``).
+    fast_reader : bool or dict
+        Whether to use the C engine, and how to use it. Can be ``False`` to disable,
+        ``True`` to enable, or a dict of options.
+    Reader : `~astropy.io.ascii.BaseReader`
+        Reader class.
+    Inputter : `~astropy.io.ascii.BaseInputter`
+        Inputter class
+    Outputter : `~astropy.io.ascii.BaseOutputter`
+        Outputter class
+    data_Splitter : `~astropy.io.ascii.BaseSplitter`
+        Splitter class to split data columns.
+    header_Splitter : `~astropy.io.ascii.BaseSplitter`
+        Splitter class to split header columns.
+
+    Returns
+    -------
+    dat : `~astropy.table.Table`
+        Output table
+
+    """
 
 
 def _guess(table, read_kwargs, format, fast_reader):

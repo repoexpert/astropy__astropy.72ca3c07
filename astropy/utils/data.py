@@ -9,7 +9,6 @@ import fnmatch
 import hashlib
 import os
 import io
-import pathlib
 import re
 import shutil
 import socket
@@ -148,7 +147,8 @@ def _is_inside(path, parent_path):
 def get_readable_fileobj(name_or_obj, encoding=None, cache=False,
                          show_progress=True, remote_timeout=None,
                          sources=None, http_headers=None):
-    """Yield a readable, seekable file-like object from a file or URL.
+    """Given a filename or a readable file-like object, return a context
+    manager that yields a readable file-like object.
 
     This supports passing filenames, URLs, and readable file-like objects,
     any of which can be compressed in gzip, bzip2 or lzma (xz) if the
@@ -229,8 +229,6 @@ def get_readable_fileobj(name_or_obj, encoding=None, cache=False,
     # passed in.  In that case it is not the responsibility of this
     # function to close it: doing so could result in a "double close"
     # and an "invalid file descriptor" exception.
-    PATH_TYPES = (str, pathlib.Path)
-
     close_fds = []
     delete_fds = []
 
@@ -239,10 +237,7 @@ def get_readable_fileobj(name_or_obj, encoding=None, cache=False,
         remote_timeout = conf.remote_timeout
 
     # Get a file object to the content
-    if isinstance(name_or_obj, PATH_TYPES):
-        # name_or_obj could be a Path object if pathlib is available
-        name_or_obj = str(name_or_obj)
-
+    if isinstance(name_or_obj, str):
         is_url = _is_url(name_or_obj)
         if is_url:
             name_or_obj = download_file(
