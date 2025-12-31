@@ -14,7 +14,7 @@ from astropy import units as u
 from astropy.coordinates import SkyCoord
 from astropy.utils import lazyproperty
 from astropy.utils.decorators import AstropyDeprecationWarning
-from astropy.wcs.utils import skycoord_to_pixel, proj_plane_pixel_scales
+from astropy.wcs.utils import skycoord_to_pixel
 from astropy.wcs import Sip
 
 from .blocks import block_reduce as _block_reduce
@@ -361,187 +361,171 @@ def subpixel_indices(position, subsampling):
     return np.floor(fractions * subsampling)
 
 
-class Cutout2D:
-    """
-    Create a cutout object from a 2D array.
+class Cutout2D(object):
+    """Create a cutout object from a 2D array."""
 
-    The returned object will contain a 2D cutout array.  If
-    ``copy=False`` (default), the cutout array is a view into the
-    original ``data`` array, otherwise the cutout array will contain a
-    copy of the original data.
+    def __init__(self, data, position, shape=None, side_length=None, wcs=None,
+                 mode='trim', fill_value=np.nan, copy=False):
+        """
+        The returned object will contain a 2D cutout array.  If
+        ``copy=False`` (default), the cutout array is a view into the
+        original ``data`` array, otherwise the cutout array will contain
+        a copy of the original data.
 
-    If a `~astropy.wcs.WCS` object is input, then the returned object
-    will also contain a copy of the original WCS, but updated for the
-    cutout array.
+        If a `~astropy.wcs.WCS` object is input, then the returned
+        object will also contain a copy of the original WCS, but updated
+        for the cutout array.
 
-    For example usage, see :ref:`cutout_images`.
+        The shape of the cutout is determined by the ``shape`` parameter, or
+        ``side_length`` for a square cutout.
 
-    .. warning::
+        For example usage, see :ref:`cutout_images`.
 
-        The cutout WCS object does not currently handle cases where the
-        input WCS object contains distortion lookup tables described in
-        the `FITS WCS distortion paper
-        <https://www.atnf.csiro.au/people/mcalabre/WCS/dcs_20040422.pdf>`__.
+        .. warning::
 
-    Parameters
-    ----------
-    data : `~numpy.ndarray`
-        The 2D data array from which to extract the cutout array.
+            The cutout WCS object does not currently handle cases where
+            the input WCS object contains tabular distortions.
 
-    position : tuple or `~astropy.coordinates.SkyCoord`
-        The position of the cutout array's center with respect to
-        the ``data`` array.  The position can be specified either as
-        a ``(x, y)`` tuple of pixel coordinates or a
-        `~astropy.coordinates.SkyCoord`, in which case ``wcs`` is a
-        required input.
+        Parameters
+        ----------
+        data : `~numpy.ndarray`
+            The 2D data array from which to extract the cutout array.
 
-    size : int, array_like, or `~astropy.units.Quantity`
-        The size of the cutout array along each axis.  If ``size``
-        is a scalar number or a scalar `~astropy.units.Quantity`,
-        then a square cutout of ``size`` will be created.  If
-        ``size`` has two elements, they should be in ``(ny, nx)``
-        order.  Scalar numbers in ``size`` are assumed to be in
-        units of pixels.  ``size`` can also be a
-        `~astropy.units.Quantity` object or contain
-        `~astropy.units.Quantity` objects.  Such
-        `~astropy.units.Quantity` objects must be in pixel or
-        angular units.  For all cases, ``size`` will be converted to
-        an integer number of pixels, rounding the the nearest
-        integer.  See the ``mode`` keyword for additional details on
-        the final cutout size.
+        position : tuple or `~astropy.coordinates.SkyCoord`
+            The position of the cutout array's center with respect to
+            the ``data`` array.  The position can be specified either as
+            a ``(x, y)`` tuple of pixel coordinates or a
+            `~astropy.coordinates.SkyCoord`, in which case ``wcs`` is a
+            required input.
 
-        .. note::
-            If ``size`` is in angular units, the cutout size is
-            converted to pixels using the pixel scales along each
-            axis of the image at the ``CRPIX`` location.  Projection
-            and other non-linear distortions are not taken into
-            account.
+        shape : tuple, optional
+            The shape (``(ny, nx)``) of the cutout array in pixel
+            coordinates (but see the ``mode`` keyword for additional
+            details). May be specified as a `~astropy.units.Quantity`
+            equivalent to pixels.
 
-    wcs : `~astropy.wcs.WCS`, optional
-        A WCS object associated with the input ``data`` array.  If
-        ``wcs`` is not `None`, then the returned cutout object will
-        contain a copy of the updated WCS for the cutout data array.
+        side_length : scalar, optional
+            The length (in pixel coordinates) of a side in a square cutout
+            array. ``shape`` will be set to ``(side_length, side_length)``.
+            See the ``mode`` keyword for additional details. May be specified
+            as a `~astropy.units.Quantity` equivalent to pixels.
 
-    mode : {'trim', 'partial', 'strict'}, optional
-        The mode used for creating the cutout data array.  For the
-        ``'partial'`` and ``'trim'`` modes, a partial overlap of the
-        cutout array and the input ``data`` array is sufficient.
-        For the ``'strict'`` mode, the cutout array has to be fully
-        contained within the ``data`` array, otherwise an
-        `~astropy.nddata.utils.PartialOverlapError` is raised.   In
-        all modes, non-overlapping arrays will raise a
-        `~astropy.nddata.utils.NoOverlapError`.  In ``'partial'``
-        mode, positions in the cutout array that do not overlap with
-        the ``data`` array will be filled with ``fill_value``.  In
-        ``'trim'`` mode only the overlapping elements are returned,
-        thus the resulting cutout array may be smaller than the
-        requested ``shape``.
+        wcs : `~astropy.wcs.WCS`, optional
+            A WCS object associated with the input ``data`` array.  If
+            ``wcs`` is not `None`, then the returned cutout object will
+            contain a copy of the updated WCS for the cutout data array.
 
-    fill_value : number, optional
-        If ``mode='partial'``, the value to fill pixels in the
-        cutout array that do not overlap with the input ``data``.
-        ``fill_value`` must have the same ``dtype`` as the input
-        ``data`` array.
+        mode : {'trim', 'partial', 'strict'}, optional
+            The mode used for creating the cutout data array.  For the
+            ``'partial'`` and ``'trim'`` modes, a partial overlap of the
+            cutout array and the input ``data`` array is sufficient.
+            For the ``'strict'`` mode, the cutout array has to be fully
+            contained within the ``data`` array, otherwise an
+            `~astropy.nddata.utils.PartialOverlapError` is raised.   In
+            all modes, non-overlapping arrays will raise a
+            `~astropy.nddata.utils.NoOverlapError`.  In ``'partial'``
+            mode, positions in the cutout array that do not overlap with
+            the ``data`` array will be filled with ``fill_value``.  In
+            ``'trim'`` mode only the overlapping elements are returned,
+            thus the resulting cutout array may be smaller than the
+            requested ``shape``.
 
-    copy : bool, optional
-        If `False` (default), then the cutout data will be a view
-        into the original ``data`` array.  If `True`, then the
-        cutout data will hold a copy of the original ``data`` array.
+        fill_value : number, optional
+            If ``mode='partial'``, the value to fill pixels in the
+            cutout array that do not overlap with the input ``data``.
+            ``fill_value`` must have the same ``dtype`` as the input
+            ``data`` array.
 
-    Attributes
-    ----------
-    data : 2D `~numpy.ndarray`
-        The 2D cutout array.
+        copy : bool, optional
+            If `False` (default), then the cutout data will be a view
+            into the original ``data`` array.  If `True`, then the
+            cutout data will hold a copy of the original ``data`` array.
 
-    shape : 2 tuple
-        The ``(ny, nx)`` shape of the cutout array.
+        Attributes
+        ----------
+        data : 2D `~numpy.ndarray`
+            The 2D cutout array.
 
-    shape_input : 2 tuple
-        The ``(ny, nx)`` shape of the input (original) array.
+        shape : 2 tuple
+            The ``(ny, nx)`` shape of the cutout array.
 
-    input_position_cutout : 2 tuple
-        The (unrounded) ``(x, y)`` position with respect to the cutout
-        array.
+        shape_input : 2 tuple
+            The ``(ny, nx)`` shape of the input (original) array.
 
-    input_position_original : 2 tuple
-        The original (unrounded) ``(x, y)`` input position (with respect
-        to the original array).
+        input_position_cutout : 2 tuple
+            The (unrounded) ``(x, y)`` position with respect to the cutout
+            array.
 
-    slices_original : 2 tuple of slice objects
-        A tuple of slice objects for the minimal bounding box of the
-        cutout with respect to the original array.  For
-        ``mode='partial'``, the slices are for the valid (non-filled)
-        cutout values.
+        input_position_original : 2 tuple
+            The original (unrounded) ``(x, y)`` input position (with respect
+            to the original array).
 
-    slices_cutout : 2 tuple of slice objects
-        A tuple of slice objects for the minimal bounding box of the
-        cutout with respect to the cutout array.  For
-        ``mode='partial'``, the slices are for the valid (non-filled)
-        cutout values.
+        slices_original : 2 tuple of slice objects
+            A tuple of slice objects for the minimal bounding box of the
+            cutout with respect to the original array.  For
+            ``mode='partial'``, the slices are for the valid (non-filled)
+            cutout values.
 
-    xmin_original, ymin_original, xmax_original, ymax_original : float
-        The minimum and maximum ``x`` and ``y`` indices of the minimal
-        rectangular region of the cutout array with respect to the
-        original array.  For ``mode='partial'``, the bounding box
-        indices are for the valid (non-filled) cutout values.  These
-        values are the same as those in `bbox_original`.
+        slices_cutout : 2 tuple of slice objects
+            A tuple of slice objects for the minimal bounding box of the
+            cutout with respect to the cutout array.  For
+            ``mode='partial'``, the slices are for the valid (non-filled)
+            cutout values.
 
-    xmin_cutout, ymin_cutout, xmax_cutout, ymax_cutout : float
-        The minimum and maximum ``x`` and ``y`` indices of the minimal
-        rectangular region of the cutout array with respect to the
-        cutout array.  For ``mode='partial'``, the bounding box indices
-        are for the valid (non-filled) cutout values.  These values are
-        the same as those in `bbox_cutout`.
+        xmin_original, ymin_original, xmax_original, ymax_original : float
+            The minimum and maximum ``x`` and ``y`` indices of the minimal
+            rectangular region of the cutout array with respect to the
+            original array.  For ``mode='partial'``, the bounding box
+            indices are for the valid (non-filled) cutout values.  These
+            values are the same as those in `bbox_original`.
 
-    wcs : `~astropy.wcs.WCS` or `None`
-        A WCS object associated with the cutout array if a ``wcs``
-        was input.
+        xmin_cutout, ymin_cutout, xmax_cutout, ymax_cutout : float
+            The minimum and maximum ``x`` and ``y`` indices of the minimal
+            rectangular region of the cutout array with respect to the
+            cutout array.  For ``mode='partial'``, the bounding box indices
+            are for the valid (non-filled) cutout values.  These values are
+            the same as those in `bbox_cutout`.
 
-    Examples
-    --------
-    >>> import numpy as np
-    >>> from astropy.nddata.utils import Cutout2D
-    >>> from astropy import units as u
-    >>> data = np.arange(20.).reshape(5, 4)
-    >>> cutout1 = Cutout2D(data, (2, 2), (3, 3))
-    >>> print(cutout1.data)  # doctest: +FLOAT_CMP
-    [[ 5.  6.  7.]
-     [ 9. 10. 11.]
-     [13. 14. 15.]]
+        wcs : `~astropy.wcs.WCS` or `None`
+            A WCS object associated with the cutout array if a ``wcs``
+            was input.
 
-    >>> print(cutout1.center_original)
-    (2.0, 2.0)
-    >>> print(cutout1.center_cutout)
-    (1.0, 1.0)
-    >>> print(cutout1.origin_original)
-    (1, 1)
+        Examples
+        --------
+        >>> import numpy as np
+        >>> from astropy.nddata.utils import Cutout2D
+        >>> from astropy import units as u
+        >>> data = np.arange(20.).reshape(5, 4)
+        >>> c1 = Cutout2D(data, (2, 2), (3, 3))
+        >>> print(c1.data)  # doctest: +FLOAT_CMP
+        [[ 5.  6.  7.]
+         [ 9. 10. 11.]
+         [13. 14. 15.]]
 
-    >>> cutout2 = Cutout2D(data, (2, 2), 3)
-    >>> print(cutout2.data)  # doctest: +FLOAT_CMP
-    [[ 5.  6.  7.]
-     [ 9. 10. 11.]
-     [13. 14. 15.]]
+        >>> print(c1.center_original)
+        (2.0, 2.0)
+        >>> print(c1.center_cutout)
+        (1.0, 1.0)
+        >>> print(c1.origin_original)
+        (1, 1)
 
-    >>> size = u.Quantity([3, 3], u.pixel)
-    >>> cutout3 = Cutout2D(data, (0, 0), size)
-    >>> print(cutout3.data)  # doctest: +FLOAT_CMP
-    [[0. 1.]
-     [4. 5.]]
+        >>> c2 = Cutout2D(data, (0, 0), shape=(3*u.pixel, 3*u.pixel))
+        >>> print(c2.data)  # doctest: +FLOAT_CMP
+        [[0. 1.]
+         [4. 5.]]
 
-    >>> cutout4 = Cutout2D(data, (0, 0), (3 * u.pixel, 3))
-    >>> print(cutout4.data)  # doctest: +FLOAT_CMP
-    [[0. 1.]
-     [4. 5.]]
+        >>> c3 = Cutout2D(data, (0, 0), shape=(3, 3), mode='partial')
+        >>> print(c3.data)  # doctest: +FLOAT_CMP
+        [[nan nan nan]
+         [nan  0.  1.]
+         [nan  4.  5.]]
 
-    >>> cutout5 = Cutout2D(data, (0, 0), (3, 3), mode='partial')
-    >>> print(cutout5.data)  # doctest: +FLOAT_CMP
-    [[nan nan nan]
-     [nan  0.  1.]
-     [nan  4.  5.]]
-    """
+        >>> c4 = Cutout2D(data, (0, 0), side_length=3)
+        >>> print(c4.data)  # doctest: +FLOAT_CMP
+        [[0. 1.]
+         [4. 5.]]
+        """
 
-    def __init__(self, data, position, size, wcs=None, mode='trim',
-                 fill_value=np.nan, copy=False):
         if wcs is None:
             wcs = getattr(data, 'wcs', None)
 
@@ -551,48 +535,23 @@ class Cutout2D:
                                  'SkyCoord')
             position = skycoord_to_pixel(position, wcs, mode='all')  # (x, y)
 
-        if np.isscalar(size):
-            size = np.repeat(size, 2)
+        if side_length is None and shape is None:
+            raise ValueError("Either side_length or shape must be specified")
 
-        # special handling for a scalar Quantity
-        if isinstance(size, u.Quantity):
-            size = np.atleast_1d(size)
-            if len(size) == 1:
-                size = np.repeat(size, 2)
+        if side_length is not None and shape is not None:
+            raise ValueError("Cannot specify both side_length and shape")
 
-        if len(size) > 2:
-            raise ValueError('size must have at most two elements')
+        if side_length is not None:
+            shape = (side_length, side_length)
 
-        shape = np.zeros(2).astype(int)
-        pixel_scales = None
-        # ``size`` can have a mixture of int and Quantity (and even units),
-        # so evaluate each axis separately
-        for axis, side in enumerate(size):
-            if not isinstance(side, u.Quantity):
-                shape[axis] = int(np.round(size[axis]))     # pixels
-            else:
-                if side.unit == u.pixel:
-                    shape[axis] = int(np.round(side.value))
-                elif side.unit.physical_type == 'angle':
-                    if wcs is None:
-                        raise ValueError('wcs must be input if any element '
-                                         'of size has angular units')
-                    if pixel_scales is None:
-                        pixel_scales = u.Quantity(
-                            proj_plane_pixel_scales(wcs), wcs.wcs.cunit[axis])
-                    shape[axis] = int(np.round(
-                        (side / pixel_scales[axis]).decompose()))
-                else:
-                    raise ValueError('shape can contain Quantities with only '
-                                     'pixel or angular units')
+        shape = [x.value if u.pixel.is_equivalent(x) else x for x in shape]
 
         data = np.asanyarray(data)
-        # reverse position because extract_array and overlap_slices
-        # use (y, x), but keep the input position
-        pos_yx = position[::-1]
+        # extract_array and overlap_slices use (y, x) positions
+        pos = position[::-1]
 
         cutout_data, input_position_cutout = extract_array(
-            data, tuple(shape), pos_yx, mode=mode, fill_value=fill_value,
+            data, shape, pos, mode=mode, fill_value=fill_value,
             return_position=True)
         if copy:
             cutout_data = np.copy(cutout_data)
@@ -600,7 +559,7 @@ class Cutout2D:
 
         self.input_position_cutout = input_position_cutout[::-1]    # (x, y)
         slices_original, slices_cutout = overlap_slices(
-            data.shape, shape, pos_yx, mode=mode)
+            data.shape, shape, pos, mode=mode)
 
         self.slices_original = slices_original
         self.slices_cutout = slices_cutout
@@ -705,8 +664,8 @@ class Cutout2D:
 
         height, width = self.shape
         hw, hh = width / 2., height / 2.
-        pos_xy = self.position_original - np.array([hw, hh])
-        patch = mpatches.Rectangle(pos_xy, width, height, 0., **kwargs)
+        pos = self.position_original - np.array([hw, hh])
+        patch = mpatches.Rectangle(pos, width, height, 0., **kwargs)
         ax.add_patch(patch)
         return ax
 
