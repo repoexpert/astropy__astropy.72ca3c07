@@ -82,7 +82,8 @@ class Mapping(FittableModel):
     def __repr__(self):
         if self.name is None:
             return f'<Mapping({self.mapping})>'
-        return f'<Mapping({self.mapping}, name={self.name!r})>'
+        else:
+            return f'<Mapping({self.mapping}, name={self.name})>'
 
     def evaluate(self, *args):
         if len(args) != self.n_inputs:
@@ -165,7 +166,8 @@ class Identity(Mapping):
     def __repr__(self):
         if self.name is None:
             return f'<Identity({self.n_inputs})>'
-        return f'<Identity({self.n_inputs}, name={self.name!r})>'
+        else:
+            return f'<Identity({self.n_inputs}, name={self.name})>'
 
     @property
     def inverse(self):
