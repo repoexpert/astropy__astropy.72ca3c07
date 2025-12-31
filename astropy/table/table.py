@@ -672,9 +672,14 @@ class Table:
         return data
 
     def __init__(self, data=None, masked=False, names=None, dtype=None,
-                 meta=None, copy=True, rows=None, copy_indices=True,
+                 meta=None, copy=True, dtypes=None, rows=None, copy_indices=True,
                  units=None, descriptions=None,
                  **kwargs):
+
+        if dtypes is not None:
+            dtype = dtypes
+            warnings.warn("'dtypes' has been renamed to the singular 'dtype'.",
+                          DeprecationWarning)
 
         # Set up a placeholder empty table
         self._set_masked(masked)
