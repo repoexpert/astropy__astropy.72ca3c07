@@ -242,11 +242,6 @@ class ConfigItem:
     ``configspec`` file of ``configobj``.
     """
 
-    rootname = 'astropy'
-    """
-    Rootname sets the base path for all config files.
-    """
-
     def __init__(self, defaultvalue='', description=None, cfgtype=None,
                  module=None, aliases=None):
         from astropy.utils import isiterable
@@ -325,7 +320,7 @@ class ConfigItem:
             msg = 'Provided value for configuration item {0} not valid: {1}'
             raise TypeError(msg.format(self.name, e.args[0]))
 
-        sec = get_config(self.module, rootname=self.rootname)
+        sec = get_config(self.module)
 
         sec[self.name] = value
 
@@ -367,7 +362,7 @@ class ConfigItem:
             The new value loaded from the configuration file.
         """
         self.set(self.defaultvalue)
-        baseobj = get_config(self.module, True, rootname=self.rootname)
+        baseobj = get_config(self.module, True)
         secname = baseobj.name
 
         cobj = baseobj
@@ -423,13 +418,13 @@ class ConfigItem:
                 return f'in section [{section}]'
 
         options = []
-        sec = get_config(self.module, rootname=self.rootname)
+        sec = get_config(self.module)
         if self.name in sec:
             options.append((sec[self.name], self.module, self.name))
 
         for alias in self.aliases:
             module, name = alias.rsplit('.', 1)
-            sec = get_config(module, rootname=self.rootname)
+            sec = get_config(module)
             if '.' in module:
                 filename, module = module.split('.', 1)
             else:
@@ -443,8 +438,7 @@ class ConfigItem:
                 warn(
                     "Config parameter '{}' {} of the file '{}' "
                     "is deprecated. Use '{}' {} instead.".format(
-                        name, section_name(module), get_config_filename(filename,
-                                                                        rootname=self.rootname),
+                        name, section_name(module), get_config_filename(filename),
                         self.name, section_name(new_module)),
                     AstropyDeprecationWarning)
                 options.append((sec[name], module, name))
@@ -458,8 +452,7 @@ class ConfigItem:
             warn(
                 "Config parameter '{}' {} of the file '{}' is "
                 "given by more than one alias ({}). Using the first.".format(
-                    self.name, section_name(sec), get_config_filename(filename,
-                                                                      rootname=self.rootname),
+                    self.name, section_name(sec), get_config_filename(filename),
                     ', '.join([
                         '.'.join(x[1:3]) for x in options if x[1] is not None])),
                 AstropyDeprecationWarning)
@@ -488,12 +481,12 @@ class ConfigItem:
 _cfgobjs = {}
 
 
-def get_config_filename(packageormod=None, rootname=None):
+def get_config_filename(packageormod=None):
     """
     Get the filename of the config file associated with the given
     package or module.
     """
-    cfg = get_config(packageormod, rootname=rootname)
+    cfg = get_config(packageormod)
     while cfg.parent is not cfg:
         cfg = cfg.parent
     return cfg.filename
@@ -505,7 +498,7 @@ def get_config_filename(packageormod=None, rootname=None):
 _override_config_file = None
 
 
-def get_config(packageormod=None, reload=False, rootname=None):
+def get_config(packageormod=None, reload=False):
     """ Gets the configuration object or section associated with a particular
     package or module.
 
@@ -513,17 +506,11 @@ def get_config(packageormod=None, reload=False, rootname=None):
     -----------
     packageormod : str or None
         The package for which to retrieve the configuration object. If a
-        string, it must be a valid package name, or if ``None``, the package from
+        string, it must be a valid package name, or if `None`, the package from
         which this function is called will be used.
 
     reload : bool, optional
         Reload the file, even if we have it cached.
-
-    rootname : str or None
-        Name of the root configuration directory. If ``None`` and
-        ``packageormod`` is ``None``, this defaults to be the name of
-        the package from which this function is called. If ``None`` and
-        ``packageormod`` is not ``None``, this defaults to ``astropy``.
 
     Returns
     -------
@@ -538,7 +525,6 @@ def get_config(packageormod=None, reload=False, rootname=None):
         If ``packageormod`` is `None`, but the package this item is created
         from cannot be determined.
     """
-
     if packageormod is None:
         packageormod = find_current_module(2)
         if packageormod is None:
@@ -548,22 +534,11 @@ def get_config(packageormod=None, reload=False, rootname=None):
         else:
             packageormod = packageormod.__name__
 
-        _autopkg = True
-
-    else:
-        _autopkg = False
-
     packageormodspl = packageormod.split('.')
-    pkgname = packageormodspl[0]
+    rootname = packageormodspl[0]
     secname = '.'.join(packageormodspl[1:])
 
-    if rootname is None:
-        if _autopkg:
-            rootname = pkgname
-        else:
-            rootname = 'astropy'  # so we don't break affiliated packages
-
-    cobj = _cfgobjs.get(pkgname, None)
+    cobj = _cfgobjs.get(rootname, None)
 
     if cobj is None or reload:
         cfgfn = None
@@ -572,7 +547,7 @@ def get_config(packageormod=None, reload=False, rootname=None):
             if _override_config_file is not None:
                 cfgfn = _override_config_file
             else:
-                cfgfn = path.join(get_config_dir(rootname=rootname), pkgname + '.cfg')
+                cfgfn = path.join(get_config_dir(), rootname + '.cfg')
             cobj = configobj.ConfigObj(cfgfn, interpolation=False)
         except OSError as e:
             msg = ('Configuration defaults will be used due to ')
@@ -585,7 +560,7 @@ def get_config(packageormod=None, reload=False, rootname=None):
             # function won't see it unless the module is reloaded
             cobj = configobj.ConfigObj(interpolation=False)
 
-        _cfgobjs[pkgname] = cobj
+        _cfgobjs[rootname] = cobj
 
     if secname:  # not the root package
         if secname not in cobj:
@@ -679,7 +654,7 @@ def generate_config(pkgname='astropy', filename=None, verbose=False):
                 fp.write(f'# {item.name} = {item.defaultvalue}\n\n')
 
 
-def reload_config(packageormod=None, rootname=None):
+def reload_config(packageormod=None):
     """ Reloads configuration settings from a configuration file for the root
     package of the requested package/module.
 
@@ -693,11 +668,8 @@ def reload_config(packageormod=None, rootname=None):
     ----------
     packageormod : str or None
         The package or module name - see `get_config` for details.
-    rootname : str or None
-        Name of the root configuration directory - see `get_config`
-        for details.
     """
-    sec = get_config(packageormod, True, rootname=rootname)
+    sec = get_config(packageormod, True)
     # look for the section that is its own parent - that's the base object
     while sec.parent is not sec:
         sec = sec.parent
@@ -754,7 +726,7 @@ def is_unedited_config_file(content, template_content=None):
 
 
 # this is not in __all__ because it's not intended that a user uses it
-def update_default_config(pkg, default_cfg_dir_or_fn, version=None, rootname='astropy'):
+def update_default_config(pkg, default_cfg_dir_or_fn, version=None):
     """
     Checks if the configuration file for the specified package exists,
     and if not, copy over the default configuration.  If the
@@ -772,8 +744,6 @@ def update_default_config(pkg, default_cfg_dir_or_fn, version=None, rootname='as
     version : str, optional
         The current version of the given package.  If not provided, it will
         be obtained from ``pkg.__version__``.
-    rootname : str
-        Name of the root configuration directory.
 
     Returns
     -------
@@ -798,7 +768,7 @@ def update_default_config(pkg, default_cfg_dir_or_fn, version=None, rootname='as
         # system, so just return.
         return False
 
-    cfgfn = get_config(pkg, rootname=rootname).filename
+    cfgfn = get_config(pkg).filename
 
     with open(default_cfgfn, 'rt', encoding='latin-1') as fr:
         template_content = fr.read()
@@ -823,9 +793,9 @@ def update_default_config(pkg, default_cfg_dir_or_fn, version=None, rootname='as
 
     # Don't install template files for dev versions, or we'll end up
     # spamming `~/.astropy/config`.
-    if version and 'dev' not in version and cfgfn is not None:
+    if 'dev' not in version and cfgfn is not None:
         template_path = path.join(
-            get_config_dir(rootname=rootname), f'{pkg}.{version}.cfg')
+            get_config_dir(), f'{pkg}.{version}.cfg')
         needs_template = not path.exists(template_path)
     else:
         needs_template = False
