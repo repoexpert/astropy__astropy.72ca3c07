@@ -7,8 +7,6 @@ import shutil
 import sys
 import warnings
 
-import numpy as np
-
 from . import compressed
 from .base import _BaseHDU, _ValidHDU, _NonstandardHDU, ExtensionHDU
 from .groups import GroupsHDU
@@ -36,7 +34,7 @@ FITS_SIGNATURE = b'SIMPLE  =                    T'
 
 
 def fitsopen(name, mode='readonly', memmap=None, save_backup=False,
-             cache=True, lazy_load_hdus=None, ignore_missing_simple=False,
+             cache=True, ignore_missing_simple=False,
              **kwargs):
     """Factory function to open a FITS file and return an `HDUList` object.
 
@@ -69,23 +67,6 @@ def fitsopen(name, mode='readonly', memmap=None, save_backup=False,
         If the file name is a URL, `~astropy.utils.data.download_file` is used
         to open the file.  This specifies whether or not to save the file
         locally in Astropy's download cache. Default is `True`.
-
-    lazy_load_hdus : bool, optional
-        To avoid reading all the HDUs and headers in a FITS file immediately
-        upon opening.  This is an optimization especially useful for large
-        files, as FITS has no way of determining the number and offsets of all
-        the HDUs in a file without scanning through the file and reading all
-        the headers. Default is `True`.
-
-        To disable lazy loading and read all HDUs immediately (the old
-        behavior) use ``lazy_load_hdus=False``.  This can lead to fewer
-        surprises--for example with lazy loading enabled, ``len(hdul)``
-        can be slow, as it means the entire FITS file needs to be read in
-        order to determine the number of HDUs.  ``lazy_load_hdus=False``
-        ensures that all HDUs have already been loaded after the file has
-        been opened.
-
-        .. versionadded:: 1.3
 
     uint : bool, optional
         Interpret signed integer data where ``BZERO`` is the central value and
@@ -160,11 +141,6 @@ def fitsopen(name, mode='readonly', memmap=None, save_backup=False,
     else:
         memmap = bool(memmap)
 
-    if lazy_load_hdus is None:
-        lazy_load_hdus = conf.lazy_load_hdus
-    else:
-        lazy_load_hdus = bool(lazy_load_hdus)
-
     if 'uint' not in kwargs:
         kwargs['uint'] = conf.enable_uint
 
@@ -172,7 +148,7 @@ def fitsopen(name, mode='readonly', memmap=None, save_backup=False,
         raise ValueError(f'Empty filename: {name!r}')
 
     return HDUList.fromfile(name, mode, memmap, save_backup, cache,
-                            lazy_load_hdus, ignore_missing_simple, **kwargs)
+                            ignore_missing_simple, **kwargs)
 
 
 class HDUList(list, _Verify):
@@ -191,37 +167,12 @@ class HDUList(list, _Verify):
             The HDU object(s) to comprise the `HDUList`.  Should be
             instances of HDU classes like `ImageHDU` or `BinTableHDU`.
 
-        file : file object, bytes, optional
-            The opened physical file associated with the `HDUList`
-            or a bytes object containing the contents of the FITS
-            file.
+        file : file object, optional
+            The opened physical file associated with the `HDUList`.
         """
 
-        if isinstance(file, bytes):
-            self._data = file
-            self._file = None
-        else:
-            self._file = file
-            self._data = None
-
-        # For internal use only--the keyword args passed to fitsopen /
-        # HDUList.fromfile/string when opening the file
-        self._open_kwargs = {}
-        self._in_read_next_hdu = False
-
-        # If we have read all the HDUs from the file or not
-        # The assumes that all HDUs have been written when we first opened the
-        # file; we do not currently support loading additional HDUs from a file
-        # while it is being streamed to.  In the future that might be supported
-        # but for now this is only used for the purpose of lazy-loading of
-        # existing HDUs.
-        if file is None:
-            self._read_all = True
-        elif self._file is not None:
-            # Should never attempt to read HDUs in ostream mode
-            self._read_all = self._file.mode == 'ostream'
-        else:
-            self._read_all = False
+        self._file = file
+        self._save_backup = False
 
         if hdus is None:
             hdus = []
@@ -238,117 +189,40 @@ class HDUList(list, _Verify):
 
         super().__init__(hdus)
 
-        if file is None:
-            # Only do this when initializing from an existing list of HDUs
-            # When initalizing from a file, this will be handled by the
-            # append method after the first HDU is read
-            self.update_extend()
-
-    def __len__(self):
-        if not self._in_read_next_hdu:
-            self.readall()
-
-        return super().__len__()
-
-    def __repr__(self):
-        # In order to correctly repr an HDUList we need to load all the
-        # HDUs as well
-        self.readall()
-
-        return super().__repr__()
+        self.update_extend()
 
     def __iter__(self):
-        # While effectively this does the same as:
-        # for idx in range(len(self)):
-        #     yield self[idx]
-        # the more complicated structure is here to prevent the use of len(),
-        # which would break the lazy loading
-        for idx in itertools.count():
-            try:
-                yield self[idx]
-            except IndexError:
-                break
+        for idx in range(len(self)):
+            yield self[idx]
 
     def __getitem__(self, key):
         """
         Get an HDU from the `HDUList`, indexed by number or name.
         """
 
-        # If the key is a slice we need to make sure the necessary HDUs
-        # have been loaded before passing the slice on to super.
         if isinstance(key, slice):
-            max_idx = key.stop
-            # Check for and handle the case when no maximum was
-            # specified (e.g. [1:]).
-            if max_idx is None:
-                # We need all of the HDUs, so load them
-                # and reset the maximum to the actual length.
-                max_idx = len(self)
+            hdus = super().__getitem__(key)
+            return HDUList(hdus)
 
-            # Just in case the max_idx is negative...
-            max_idx = self._positive_index_of(max_idx)
-
-            number_loaded = super().__len__()
-
-            if max_idx >= number_loaded:
-                # We need more than we have, try loading up to and including
-                # max_idx. Note we do not try to be clever about skipping HDUs
-                # even though key.step might conceivably allow it.
-                for i in range(number_loaded, max_idx):
-                    # Read until max_idx or to the end of the file, whichever
-                    # comes first.
-                    if not self._read_next_hdu():
-                        break
-
-            try:
-                hdus = super().__getitem__(key)
-            except IndexError as e:
-                # Raise a more helpful IndexError if the file was not fully read.
-                if self._read_all:
-                    raise e
-                else:
-                    raise IndexError('HDU not found, possibly because the index '
-                                     'is out of range, or because the file was '
-                                     'closed before all HDUs were read')
-            else:
-                return HDUList(hdus)
-
-        # Originally this used recursion, but hypothetically an HDU with
-        # a very large number of HDUs could blow the stack, so use a loop
-        # instead
-        try:
-            return self._try_while_unread_hdus(super().__getitem__,
-                                               self._positive_index_of(key))
-        except IndexError as e:
-            # Raise a more helpful IndexError if the file was not fully read.
-            if self._read_all:
-                raise e
-            else:
-                raise IndexError('HDU not found, possibly because the index '
-                                 'is out of range, or because the file was '
-                                 'closed before all HDUs were read')
+        idx = self.index_of(key)
+        return super().__getitem__(idx)
 
     def __contains__(self, item):
         """
-        Returns `True` if ``item`` is an ``HDU`` _in_ ``self`` or a valid
-        extension specification (e.g., integer extension number, extension
-        name, or a tuple of extension name and an extension version)
-        of a ``HDU`` in ``self``.
-
+        Returns `True` if ``HDUList.index_of(item)`` succeeds.
         """
         try:
-            self._try_while_unread_hdus(self.index_of, item)
-        except (KeyError, ValueError):
+            self.index_of(item)
+            return True
+        except KeyError:
             return False
-
-        return True
 
     def __setitem__(self, key, hdu):
         """
         Set an HDU to the `HDUList`, indexed by number or name.
         """
 
-        _key = self._positive_index_of(key)
+        _key = self.index_of(key)
         if isinstance(hdu, (slice, list)):
             if _is_int(_key):
                 raise ValueError('An element in the HDUList must be an HDU.')
@@ -360,7 +234,7 @@ class HDUList(list, _Verify):
                 raise ValueError(f'{hdu} is not an HDU.')
 
         try:
-            self._try_while_unread_hdus(super().__setitem__, _key, hdu)
+            super().__setitem__(_key, hdu)
         except IndexError:
             raise IndexError(f'Extension {key} is out of bound or not found.')
 
@@ -375,10 +249,10 @@ class HDUList(list, _Verify):
         if isinstance(key, slice):
             end_index = len(self)
         else:
-            key = self._positive_index_of(key)
+            key = self.index_of(key)
             end_index = len(self) - 1
 
-        self._try_while_unread_hdus(super().__delitem__, key)
+        super().__delitem__(key)
 
         if (key == end_index or key == -1 and not self._resize):
             self._truncate = True
@@ -396,8 +270,8 @@ class HDUList(list, _Verify):
 
     @classmethod
     def fromfile(cls, fileobj, mode=None, memmap=None,
-                 save_backup=False, cache=True, lazy_load_hdus=True,
-                 ignore_missing_simple=False, **kwargs):
+                 save_backup=False, cache=True, ignore_missing_simple=False,
+                 **kwargs):
         """
         Creates an `HDUList` instance from a file-like object.
 
@@ -409,7 +283,7 @@ class HDUList(list, _Verify):
         return cls._readfrom(fileobj=fileobj, mode=mode, memmap=memmap,
                              save_backup=save_backup, cache=cache,
                              ignore_missing_simple=ignore_missing_simple,
-                             lazy_load_hdus=lazy_load_hdus, **kwargs)
+                             **kwargs)
 
     @classmethod
     def fromstring(cls, data, **kwargs):
@@ -439,19 +313,6 @@ class HDUList(list, _Verify):
         hdul : HDUList
             An :class:`HDUList` object representing the in-memory FITS file.
         """
-
-        try:
-            # Test that the given object supports the buffer interface by
-            # ensuring an ndarray can be created from it
-            np.ndarray((), dtype='ubyte', buffer=data)
-        except TypeError:
-            raise TypeError(
-                'The provided object {} does not contain an underlying '
-                'memory buffer.  fromstring() requires an object that '
-                'supports the buffer interface such as bytes, buffer, '
-                'memoryview, ndarray, etc.  This restriction is to ensure '
-                'that efficient access to the array/table data is possible.'
-                ''.format(data))
 
         return cls._readfrom(data=data, **kwargs)
 
@@ -696,14 +557,6 @@ class HDUList(list, _Verify):
            form ``(name, ver)`` where ``ver`` is an ``EXTVER`` value that must
            match the HDU being searched for.
 
-           If the key is ambiguous (e.g. there are multiple 'SCI' extensions)
-           the first match is returned.  For a more precise match use the
-           ``(name, ver)`` pair.
-
-           If even the ``(name, ver)`` pair is ambiguous (it shouldn't be
-           but it's not impossible) the numeric index must be used to index
-           the duplicate HDU.
-
            When ``key`` is an HDU object, this function returns the
            index of that HDU object in the ``HDUList``.
 
@@ -735,13 +588,11 @@ class HDUList(list, _Verify):
             _ver = None
 
         if not isinstance(_key, str):
-            raise KeyError(
-                '{} indices must be integers, extension names as strings, '
-                'or (extname, version) tuples; got {}'
-                ''.format(self.__class__.__name__, _key))
+            raise KeyError(key)
 
         _key = (_key.strip()).upper()
 
+        nfound = 0
         found = None
         for idx, hdu in enumerate(self):
             name = hdu.name
@@ -751,38 +602,14 @@ class HDUList(list, _Verify):
             if ((name == _key or (_key == 'PRIMARY' and idx == 0)) and
                     (_ver is None or _ver == hdu.ver)):
                 found = idx
-                break
+                nfound += 1
 
-        if (found is None):
+        if (nfound == 0):
             raise KeyError(f'Extension {key!r} not found.')
+        elif (nfound > 1):
+            raise KeyError(f'There are {nfound} extensions of {key!r}.')
         else:
             return found
-
-    def _positive_index_of(self, key):
-        """
-        Same as index_of, but ensures always returning a positive index
-        or zero.
-
-        (Really this should be called non_negative_index_of but it felt
-        too long.)
-
-        This means that if the key is a negative integer, we have to
-        convert it to the corresponding positive index.  This means
-        knowing the length of the HDUList, which in turn means loading
-        all HDUs.  Therefore using negative indices on HDULists is inherently
-        inefficient.
-        """
-
-        index = self.index_of(key)
-
-        if index >= 0:
-            return index
-
-        if abs(index) > len(self):
-            raise IndexError(
-                f'Extension {index} is out of bound or not found.')
-
-        return len(self) + index
 
     def readall(self):
         """
@@ -873,16 +700,10 @@ class HDUList(list, _Verify):
 
         hdr = self[0].header
 
-        def get_first_ext():
-            try:
-                return self[1]
-            except IndexError:
-                return None
-
         if 'EXTEND' in hdr:
-            if not hdr['EXTEND'] and get_first_ext() is not None:
+            if len(self) > 1 and not hdr['EXTEND']:
                 hdr['EXTEND'] = True
-        elif get_first_ext() is not None:
+        elif len(self) > 1:
             if hdr['NAXIS'] == 0:
                 hdr.set('EXTEND', True, after='NAXIS')
             else:
@@ -973,17 +794,15 @@ class HDUList(list, _Verify):
             When `True`, close the underlying file object.
         """
 
-        try:
-            if (self._file and self._file.mode in ('append', 'update')
-                    and not self._file.closed):
+        if self._file:
+            if self._file.mode in ['append', 'update']:
                 self.flush(output_verify=output_verify, verbose=verbose)
-        finally:
-            if self._file and closed and hasattr(self._file, 'close'):
+            if closed and hasattr(self._file, 'close'):
                 self._file.close()
 
-            # Give individual HDUs an opportunity to do on-close cleanup
-            for hdu in self:
-                hdu._close(closed=closed)
+        # Give individual HDUs an opportunity to do on-close cleanup
+        for hdu in self:
+            hdu._close(closed=closed)
 
     def info(self, output=None):
         """
@@ -1048,7 +867,7 @@ class HDUList(list, _Verify):
 
     @classmethod
     def _readfrom(cls, fileobj=None, data=None, mode=None, memmap=None,
-                  cache=True, lazy_load_hdus=True, ignore_missing_simple=False,
+                  cache=True, ignore_missing_simple=False,
                   **kwargs):
         """
         Provides the implementations from HDUList.fromfile and
@@ -1059,17 +878,19 @@ class HDUList(list, _Verify):
         if fileobj is not None:
             if not isinstance(fileobj, _File):
                 # instantiate a FITS file object (ffo)
-                fileobj = _File(fileobj, mode=mode, memmap=memmap, cache=cache)
+                ffo = _File(fileobj, mode=mode, memmap=memmap, cache=cache)
+            else:
+                ffo = fileobj
             # The Astropy mode is determined by the _File initializer if the
             # supplied mode was None
-            mode = fileobj.mode
-            hdulist = cls(file=fileobj)
+            mode = ffo.mode
+            hdulist = cls(file=ffo)
         else:
             if mode is None:
                 # The default mode
                 mode = 'readonly'
 
-            hdulist = cls(file=data)
+            hdulist = cls()
             # This method is currently only called from HDUList.fromstring and
             # HDUList.fromfile.  If fileobj is None then this must be the
             # fromstring case; the data type of ``data`` will be checked in the
@@ -1093,183 +914,69 @@ class HDUList(list, _Verify):
         # Store additional keyword args that were passed to fits.open
         hdulist._open_kwargs = kwargs
 
-        if fileobj is not None and fileobj.writeonly:
-            # Output stream--not interested in reading/parsing
-            # the HDUs--just writing to the output file
-            return hdulist
-
-        # Make sure at least the PRIMARY HDU can be read
-        read_one = hdulist._read_next_hdu()
-
-        # If we're trying to read only and no header units were found,
-        # raise an exception
-        if not read_one and mode in ('readonly', 'denywrite'):
-            # Close the file if necessary (issue #6168)
-            if hdulist._file.close_on_error:
-                hdulist._file.close()
-
-            raise OSError('Empty or corrupt FITS file')
-
-        if not lazy_load_hdus or kwargs.get('checksum') is True:
-            # Go ahead and load all HDUs
-            while hdulist._read_next_hdu():
-                pass
-
-        # initialize/reset attributes to be used in "update/append" mode
-        hdulist._resize = False
-        hdulist._truncate = False
-
-        return hdulist
-
-    def _try_while_unread_hdus(self, func, *args, **kwargs):
-        """
-        Attempt an operation that accesses an HDU by index/name
-        that can fail if not all HDUs have been read yet.  Keep
-        reading HDUs until the operation succeeds or there are no
-        more HDUs to read.
-        """
-
-        while True:
-            try:
-                return func(*args, **kwargs)
-            except Exception:
-                if self._read_next_hdu():
-                    continue
-                else:
-                    raise
-
-    def _read_next_hdu(self):
-        """
-        Lazily load a single HDU from the fileobj or data string the `HDUList`
-        was opened from, unless no further HDUs are found.
-
-        Returns True if a new HDU was loaded, or False otherwise.
-        """
-
-        if self._read_all:
-            return False
-
         saved_compression_enabled = compressed.COMPRESSION_ENABLED
-        fileobj, data, kwargs = self._file, self._data, self._open_kwargs
-
-        if fileobj is not None and fileobj.closed:
-            return False
-
         try:
-            self._in_read_next_hdu = True
-
             if ('disable_image_compression' in kwargs and
                     kwargs['disable_image_compression']):
                 compressed.COMPRESSION_ENABLED = False
 
             # read all HDUs
-            try:
-                if fileobj is not None:
-                    try:
-                        # Make sure we're back to the end of the last read
-                        # HDU
-                        if len(self) > 0:
-                            last = self[len(self) - 1]
-                            if last._data_offset is not None:
-                                offset = last._data_offset + last._data_size
-                                fileobj.seek(offset, os.SEEK_SET)
+            while True:
+                try:
+                    if fileobj is not None:
+                        if ffo.writeonly:
+                            # Output stream--not interested in reading/parsing
+                            # the HDUs--just writing to the output file
+                            return hdulist
 
-                        hdu = _BaseHDU.readfrom(fileobj, **kwargs)
-                    except EOFError:
-                        self._read_all = True
-                        return False
-                    except OSError:
-                        # Close the file: see
-                        # https://github.com/astropy/astropy/issues/6168
-                        #
-                        if self._file.close_on_error:
-                            self._file.close()
+                        try:
+                            hdu = _BaseHDU.readfrom(ffo, **kwargs)
+                        except EOFError:
+                            break
+                        except OSError:
+                            if ffo.writeonly:
+                                break
+                            else:
+                                raise
+                    else:
+                        if not data:
+                            break
+                        hdu = _BaseHDU.fromstring(data, **kwargs)
+                        data = data[hdu._data_offset + hdu._data_size:]
+                    hdulist.append(hdu)
+                    hdu._new = False
+                    if 'checksum' in kwargs:
+                        hdu._output_checksum = kwargs['checksum']
+                # check in the case there is extra space after the last HDU or
+                # corrupted HDU
+                except (VerifyError, ValueError) as exc:
+                    warnings.warn(
+                        'Error validating header for HDU #{} (note: Astropy '
+                        'uses zero-based indexing).\n{}\n'
+                        'There may be extra bytes after the last HDU or the '
+                        'file is corrupted.'.format(
+                            len(hdulist), indent(str(exc))), VerifyWarning)
+                    del exc
+                    break
 
-                        if fileobj.writeonly:
-                            self._read_all = True
-                            return False
-                        else:
-                            raise
-                else:
-                    if not data:
-                        self._read_all = True
-                        return False
-                    hdu = _BaseHDU.fromstring(data, **kwargs)
-                    self._data = data[hdu._data_offset + hdu._data_size:]
+            # If we're trying to read only and no header units were found,
+            # raise an exception
+            if mode in ('readonly', 'denywrite') and len(hdulist) == 0:
+                raise OSError('Empty or corrupt FITS file')
 
-                super().append(hdu)
-                if len(self) == 1:
-                    # Check for an extension HDU and update the EXTEND
-                    # keyword of the primary HDU accordingly
-                    self.update_extend()
-
-                hdu._new = False
-                if 'checksum' in kwargs:
-                    hdu._output_checksum = kwargs['checksum']
-            # check in the case there is extra space after the last HDU or
-            # corrupted HDU
-            except (VerifyError, ValueError) as exc:
-                warnings.warn(
-                    'Error validating header for HDU #{} (note: Astropy '
-                    'uses zero-based indexing).\n{}\n'
-                    'There may be extra bytes after the last HDU or the '
-                    'file is corrupted.'.format(
-                        len(self), indent(str(exc))), VerifyWarning)
-                del exc
-                self._read_all = True
-                return False
+            # initialize/reset attributes to be used in "update/append" mode
+            hdulist._resize = False
+            hdulist._truncate = False
         finally:
             compressed.COMPRESSION_ENABLED = saved_compression_enabled
-            self._in_read_next_hdu = False
 
-        return True
+        return hdulist
 
     def _verify(self, option='warn'):
-        errs = _ErrList([], unit='HDU')
-
-        # the first (0th) element must be a primary HDU
-        if len(self) > 0 and (not isinstance(self[0], PrimaryHDU)) and \
-                             (not isinstance(self[0], _NonstandardHDU)):
-            err_text = "HDUList's 0th element is not a primary HDU."
-            fix_text = 'Fixed by inserting one as 0th HDU.'
-
-            def fix(self=self):
-                self.insert(0, PrimaryHDU())
-
-            err = self.run_option(option, err_text=err_text,
-                                  fix_text=fix_text, fix=fix)
-            errs.append(err)
-
-        if len(self) > 1 and ('EXTEND' not in self[0].header or
-                              self[0].header['EXTEND'] is not True):
-            err_text = ('Primary HDU does not contain an EXTEND keyword '
-                        'equal to T even though there are extension HDUs.')
-            fix_text = 'Fixed by inserting or updating the EXTEND keyword.'
-
-            def fix(header=self[0].header):
-                naxis = header['NAXIS']
-                if naxis == 0:
-                    after = 'NAXIS'
-                else:
-                    after = 'NAXIS' + str(naxis)
-                header.set('EXTEND', value=True, after=after)
-
-            errs.append(self.run_option(option, err_text=err_text,
-                                        fix_text=fix_text, fix=fix))
-
-        # each element calls their own verify
-        for idx, hdu in enumerate(self):
-            if idx > 0 and (not isinstance(hdu, ExtensionHDU)):
-                err_text = f"HDUList's element {str(idx)} is not an extension HDU."
-
-                err = self.run_option(option, err_text=err_text, fixable=False)
-                errs.append(err)
-
-            else:
-                result = hdu._verify(option)
-                if result:
-                    errs.append(result)
-        return errs
+        text = ''
+        for hdu in self:
+            text += hdu._verify(option)
+        return text
 
     def _flush_update(self):
         """Implements flushing changes to a file in update mode."""

@@ -282,63 +282,57 @@ class _File:
                 raise ValueError('size {} is too many bytes for a {} array of '
                                  '{}'.format(size, shape, dtype))
 
-        filepos = self._file.tell()
+        if self.memmap:
+            if self._mmap is None:
+                # Instantiate Memmap array of the file offset at 0 (so we
+                # can return slices of it to offset anywhere else into the
+                # file)
+                access_mode = MEMMAP_MODES[self.mode]
 
-        try:
-            if self.memmap:
-                if self._mmap is None:
-                    # Instantiate Memmap array of the file offset at 0 (so we
-                    # can return slices of it to offset anywhere else into the
-                    # file)
-                    access_mode = MEMMAP_MODES[self.mode]
-
-                    # For reasons unknown the file needs to point to (near)
-                    # the beginning or end of the file. No idea how close to
-                    # the beginning or end.
-                    # If I had to guess there is some bug in the mmap module
-                    # of CPython or perhaps in microsoft's underlying code
-                    # for generating the mmap.
-                    self._file.seek(0, 0)
-                    # This would also work:
-                    # self._file.seek(0, 2)   # moves to the end
-                    try:
+                # For reasons unknown the file needs to point to (near)
+                # the beginning or end of the file. No idea how close to
+                # the beginning or end.
+                # If I had to guess there is some bug in the mmap module
+                # of CPython or perhaps in microsoft's underlying code
+                # for generating the mmap.
+                self._file.seek(0, 0)
+                # This would also work:
+                # self._file.seek(0, 2)   # moves to the end
+                try:
+                    self._mmap = mmap.mmap(self._file.fileno(), 0,
+                                           access=access_mode,
+                                           offset=0)
+                except OSError as exc:
+                    # NOTE: mode='readonly' results in the memory-mapping
+                    # using the ACCESS_COPY mode in mmap so that users can
+                    # modify arrays. However, on some systems, the OS raises
+                    # a '[Errno 12] Cannot allocate memory' OSError if the
+                    # address space is smaller than the file. The solution
+                    # is to open the file in mode='denywrite', which at
+                    # least allows the file to be opened even if the
+                    # resulting arrays will be truly read-only.
+                    if exc.errno == errno.ENOMEM and self.mode == 'readonly':
+                        warnings.warn("Could not memory map array with "
+                                      "mode='readonly', falling back to "
+                                      "mode='denywrite', which means that "
+                                      "the array will be read-only",
+                                      AstropyUserWarning)
                         self._mmap = mmap.mmap(self._file.fileno(), 0,
-                                               access=access_mode,
+                                               access=MEMMAP_MODES['denywrite'],
                                                offset=0)
-                    except OSError as exc:
-                        # NOTE: mode='readonly' results in the memory-mapping
-                        # using the ACCESS_COPY mode in mmap so that users can
-                        # modify arrays. However, on some systems, the OS raises
-                        # a '[Errno 12] Cannot allocate memory' OSError if the
-                        # address space is smaller than the file. The solution
-                        # is to open the file in mode='denywrite', which at
-                        # least allows the file to be opened even if the
-                        # resulting arrays will be truly read-only.
-                        if exc.errno == errno.ENOMEM and self.mode == 'readonly':
-                            warnings.warn("Could not memory map array with "
-                                          "mode='readonly', falling back to "
-                                          "mode='denywrite', which means that "
-                                          "the array will be read-only",
-                                          AstropyUserWarning)
-                            self._mmap = mmap.mmap(self._file.fileno(), 0,
-                                                   access=MEMMAP_MODES['denywrite'],
-                                                   offset=0)
-                        else:
-                            raise
+                    else:
+                        raise
 
-                return np.ndarray(shape=shape, dtype=dtype, offset=offset,
-                                  buffer=self._mmap)
-            else:
-                count = reduce(operator.mul, shape)
-                self._file.seek(offset)
-                data = _array_from_file(self._file, dtype, count)
-                data.shape = shape
-                return data
-        finally:
-            # Make sure we leave the file in the position we found it; on
-            # some platforms (e.g. Windows) mmaping a file handle can also
-            # reset its file pointer
-            self._file.seek(filepos)
+            return np.ndarray(shape=shape, dtype=dtype, offset=offset,
+                              buffer=self._mmap)
+        else:
+            count = reduce(operator.mul, shape)
+            pos = self._file.tell()
+            self._file.seek(offset)
+            data = _array_from_file(self._file, dtype, count, '')
+            data.shape = shape
+            self._file.seek(pos)
+            return data
 
     def writable(self):
         if self.readonly:
