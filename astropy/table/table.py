@@ -1099,64 +1099,21 @@ class Table:
 
     def _init_from_list_of_dicts(self, data, names, dtype, n_cols, copy):
         """Initialize table from a list of dictionaries representing rows."""
-        # Define placeholder for missing values as a unique object that cannot
-        # every occur in user data.
-        MISSING = object()
-
-        # Gather column names that exist in the input `data`.
         names_from_data = set()
         for row in data:
             names_from_data.update(row)
 
-        if set(data[0].keys()) == names_from_data:
-            names_from_data = list(data[0].keys())
-        else:
-            names_from_data = sorted(names_from_data)
-
-        # Note: if set(data[0].keys()) != names_from_data, this will give an
-        # exception later, so NO need to catch here.
-
-        # Convert list of dict into dict of list (cols), keep track of missing
-        # indexes and put in MISSING placeholders in the `cols` lists.
         cols = {}
-        missing_indexes = defaultdict(list)
         for name in names_from_data:
             cols[name] = []
-            for ii, row in enumerate(data):
+            for i, row in enumerate(data):
                 try:
-                    val = row[name]
+                    cols[name].append(row[name])
                 except KeyError:
-                    missing_indexes[name].append(ii)
-                    val = MISSING
-                cols[name].append(val)
-
-        # Fill the missing entries with first values
-        if missing_indexes:
-            for name, indexes in missing_indexes.items():
-                col = cols[name]
-                first_val = next(val for val in col if val is not MISSING)
-                for index in indexes:
-                    col[index] = first_val
-
-        # prepare initialization
+                    raise ValueError('Row {0} has no value for column {1}'.format(i, name))
         if all(name is None for name in names):
-            names = names_from_data
-
+            names = sorted(names_from_data)
         self._init_from_dict(cols, names, dtype, n_cols, copy)
-
-        # Mask the missing values if necessary, converting columns to MaskedColumn
-        # as needed.
-        if missing_indexes:
-            for name, indexes in missing_indexes.items():
-                col = self[name]
-                # Ensure that any Column subclasses with MISSING values can support
-                # setting masked values. As of astropy 4.0 the test condition below is
-                # always True since _init_from_dict cannot result in mixin columns.
-                if isinstance(col, Column) and not isinstance(col, MaskedColumn):
-                    self[name] = self.MaskedColumn(col, copy=False)
-
-                # Finally do the masking in a mixin-safe way.
-                self[name][indexes] = np.ma.masked
         return
 
     def _init_from_list(self, data, names, dtype, n_cols, copy):
