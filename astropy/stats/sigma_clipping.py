@@ -4,7 +4,6 @@ import warnings
 
 import numpy as np
 
-from astropy.utils import isiterable
 from astropy.utils.exceptions import AstropyUserWarning
 
 
@@ -444,10 +443,12 @@ class SigmaClip:
         data : array_like or `~numpy.ma.MaskedArray`
             The data to be sigma clipped.
 
-        axis : `None` or int or tuple of int, optional
-            The axis or axes along which to sigma clip the data.  If `None`,
-            then the flattened data will be used.  ``axis`` is passed
-            to the ``cenfunc`` and ``stdfunc``.  The default is `None`.
+        axis : int or `None`, optional
+            If not `None`, clip along the given axis.  For this case,
+            ``axis`` will be passed on to ``cenfunc`` and ``stdfunc``,
+            which are expected to return an array with the axis
+            dimension removed (like the numpy functions).  If `None`,
+            clip over all axes.  Defaults to `None`.
 
         masked : bool, optional
             If `True`, then a `~numpy.ma.MaskedArray` is returned, where
@@ -604,10 +605,12 @@ def sigma_clip(data, sigma=3, sigma_lower=None, sigma_upper=None, maxiters=5,
         an ``axis`` keyword to return an array with axis dimension(s)
         removed.  The default is ``'std'``.
 
-    axis : `None` or int or tuple of int, optional
-        The axis or axes along which to sigma clip the data.  If `None`,
-        then the flattened data will be used.  ``axis`` is passed to the
-        ``cenfunc`` and ``stdfunc``.  The default is `None`.
+    axis : int or `None`, optional
+        If not `None`, clip along the given axis.  For this case,
+        ``axis`` will be passed on to ``cenfunc`` and ``stdfunc``, which
+        are expected to return an array with the axis dimension removed
+        (like the numpy functions).  If `None`, clip over all axes.
+        Defaults to `None`.
 
     masked : bool, optional
         If `True`, then a `~numpy.ma.MaskedArray` is returned, where the
@@ -779,10 +782,12 @@ def sigma_clipped_stats(data, mask=None, mask_value=None, sigma=3.0,
         std_ddof``, where ``N`` represents the number of elements.  The
         default is 0.
 
-    axis : `None` or int or tuple of int, optional
-        The axis or axes along which to sigma clip the data.  If `None`,
-        then the flattened data will be used.  ``axis`` is passed
-        to the ``cenfunc`` and ``stdfunc``.  The default is `None`.
+    axis : int or `None`, optional
+        If not `None`, clip along the given axis.  For this case,
+        ``axis`` will be passed on to ``cenfunc`` and ``stdfunc``, which
+        are expected to return an array with the axis dimension removed
+        (like the numpy functions).  If `None`, clip over all axes.
+        Defaults to `None`.
 
     grow : float or `False`, optional
         Radius within which to mask the neighbouring pixels of those that
