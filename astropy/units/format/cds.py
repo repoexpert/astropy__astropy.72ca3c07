@@ -316,18 +316,13 @@ class CDS(Base):
         if not isinstance(s, str):
             s = s.decode('ascii')
 
-        # This is a short circuit for the case where the string
-        # is just a single unit name
         try:
-            return cls._parse_unit(s, detailed_exception=False)
-        except ValueError:
-            try:
-                return cls._parser.parse(s, lexer=cls._lexer, debug=debug)
-            except ValueError as e:
-                if str(e):
-                    raise ValueError(str(e))
-                else:
-                    raise ValueError("Syntax error")
+            return cls._parser.parse(s, lexer=cls._lexer, debug=debug)
+        except ValueError as e:
+            if str(e):
+                raise ValueError(str(e))
+            else:
+                raise ValueError("Syntax error")
 
     @staticmethod
     def _get_unit_name(unit):

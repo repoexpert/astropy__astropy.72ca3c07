@@ -80,32 +80,16 @@ class Fits(generic.Generic):
         return names, deprecated_names, []
 
     @classmethod
-    def _validate_unit(cls, unit, detailed_exception=True):
+    def _parse_unit(cls, s, loc, toks):
+        unit = toks[0]
         if unit not in cls._units:
-            if detailed_exception:
-                raise ValueError(
-                    "Unit '{}' not supported by the FITS standard. {}".format(
-                        unit, utils.did_you_mean_units(
-                            unit, cls._units, cls._deprecated_units,
-                            cls._to_decomposed_alternative)))
-            else:
-                raise ValueError()
+            raise ValueError(
+                "Unit {0!r} not supported by the FITS standard.".format(unit))
 
         if unit in cls._deprecated_units:
             utils.unit_deprecation_warning(
                 unit, cls._units[unit], 'FITS',
                 cls._to_decomposed_alternative)
-
-    @classmethod
-    def _parse_unit(cls, unit, detailed_exception=True):
-        cls._validate_unit(unit)
-        return cls._units[unit]
-
-    @classmethod
-    def _get_unit_name(cls, unit):
-        name = unit.get_format_name('fits')
-        cls._validate_unit(name)
-        return name
 
     @classmethod
     def to_string(cls, unit):
