@@ -48,7 +48,7 @@ class Conf(_config.ConfigNamespace):
     """
 
     unicode_output = _config.ConfigItem(
-        False,
+        True,
         'When True, use Unicode characters when outputting values, and '
         'displaying widgets at the console.')
     use_color = _config.ConfigItem(

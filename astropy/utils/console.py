@@ -886,30 +886,21 @@ class Spinner:
         file = self._file
         write = file.write
         flush = file.flush
-        try_fallback = True
 
         while True:
             write('\r')
             color_print(self._msg, self._color, file=file, end='')
             write(' ')
-            try:
-                if try_fallback:
-                    write = _write_with_fallback(chars[index], write, file)
-                else:
-                    write(chars[index])
-            except UnicodeError:
-                # If even _write_with_fallback failed for any reason just give
-                # up on trying to use the unicode characters
-                chars = self._default_ascii_chars
-                write(chars[index])
-                try_fallback = False  # No good will come of using this again
+            write(chars[index])
             flush()
             yield
 
-            for i in range(self._step):
+            for i in xrange(self._step):
                 yield
 
-            index = (index + 1) % len(chars)
+            index += 1
+            if index == len(chars):
+                index = 0
 
     def __enter__(self):
         if self._silent:
