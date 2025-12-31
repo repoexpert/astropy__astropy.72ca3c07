@@ -74,8 +74,8 @@ def_unit(['uas'], 0.000001 * arcsec, namespace=_ns,
          doc="micro arc second: angular measurement",
          format={'latex': r'\mu as', 'unicode': 'μas'})
 
-def_unit(['sr', 'steradian'], rad ** 2, namespace=_ns, prefixes=True,
-         doc="steradian: unit of solid angle in SI")
+def_unit(['sr', 'steradian'], namespace=_ns, prefixes=True,
+         doc="steradian: base unit of solid angle in SI")
 
 
 ###########################################################################
