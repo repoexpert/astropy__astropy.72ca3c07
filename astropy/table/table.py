@@ -1233,7 +1233,7 @@ class Table:
         # have an info attribute. Also avoid creating info as a side effect.
         if not name:
             if isinstance(data, Column):
-                name = data.name or default_name
+                name = (name or col_getattr(col, 'name'))
             elif 'info' in getattr(data, '__dict__', ()):
                 name = data.info.name or default_name
             else:
