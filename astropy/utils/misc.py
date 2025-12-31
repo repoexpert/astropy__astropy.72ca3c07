@@ -370,8 +370,6 @@ class JsonCustomEncoder(json.JSONEncoder):
         * Complex number
         * Set
         * Bytes
-        * astropy.UnitBase
-        * astropy.Quantity
 
     Examples
     --------
@@ -384,24 +382,16 @@ class JsonCustomEncoder(json.JSONEncoder):
     """
 
     def default(self, obj):
-        from astropy import units as u
+        from .. import units as u
         import numpy as np
-        if isinstance(obj, u.Quantity):
-            return dict(value=obj.value, unit=obj.unit.to_string())
-        if isinstance(obj, (np.number, np.ndarray)):
+        if isinstance(obj, (np.ndarray, np.number)):
             return obj.tolist()
-        elif isinstance(obj, complex):
+        elif isinstance(obj, (complex, np.complex)):
             return [obj.real, obj.imag]
         elif isinstance(obj, set):
             return list(obj)
         elif isinstance(obj, bytes):  # pragma: py3
             return obj.decode()
-        elif isinstance(obj, (u.UnitBase, u.FunctionUnitBase)):
-            if obj == u.dimensionless_unscaled:
-                obj = 'dimensionless_unit'
-            else:
-                return obj.to_string()
-
         return json.JSONEncoder.default(self, obj)
 
 
