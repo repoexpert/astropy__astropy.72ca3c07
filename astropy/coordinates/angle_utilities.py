@@ -447,7 +447,10 @@ def degrees_to_dms(d):
     (mf, m) = np.modf(df * 60.)  # (minute fraction, minute)
     s = mf * 60.
 
-    return np.floor(sign * d), sign * np.floor(m), sign * s
+    _check_minute_range(m)
+    _check_second_range(s)
+
+    return np.floor(sign * d), np.floor(m), s
 
 
 def dms_to_degrees(d, m, s=None):
@@ -556,7 +559,9 @@ def hours_to_hms(h):
     (mf, m) = np.modf(hf * 60.0)  # (minute fraction, minute)
     s = mf * 60.0
 
-    return (np.floor(sign * h), sign * np.floor(m), sign * s)
+    check_hms_ranges(h, m, s)  # throws exception if out of range
+
+    return (np.floor(sign * h), np.floor(m), s)
 
 
 def radians_to_degrees(r):
