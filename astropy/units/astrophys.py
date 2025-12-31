@@ -29,7 +29,7 @@ def_unit((['AU', 'au'], ['astronomical_unit']), _si.au, namespace=_ns, prefixes=
 def_unit(['pc', 'parsec'], _si.pc, namespace=_ns, prefixes=True,
          doc="parsec: approximately 3.26 light-years.")
 
-def_unit(['solRad', 'R_sun', 'Rsun'], _si.R_sun, namespace=_ns,
+def_unit(['solRad', 'Rsun'], _si.R_sun, namespace=_ns,
          doc="Solar radius", prefixes=False,
          format={'latex': r'R_{\odot}', 'unicode': 'R⊙'})
 def_unit(['jupiterRad', 'R_jup', 'Rjup', 'R_jupiter', 'Rjupiter'],
@@ -41,14 +41,14 @@ def_unit(['earthRad', 'R_earth', 'Rearth'], _si.R_earth, namespace=_ns,
          # LaTeX earth symbol requires wasysym
          format={'latex': r'R_{\oplus}', 'unicode': 'R⊕'})
 
-def_unit(['lyr', 'lightyear'], (_si.c * si.yr).to(si.m),
+def_unit(['lyr'], (_si.c * si.yr).to(si.m),
          namespace=_ns, prefixes=True, doc="Light year")
 
 
 ###########################################################################
 # MASS
 
-def_unit(['solMass', 'M_sun', 'Msun'], _si.M_sun, namespace=_ns,
+def_unit(['solMass', 'Msun'], _si.M_sun, namespace=_ns,
          prefixes=False, doc="Solar mass",
          format={'latex': r'M_{\odot}', 'unicode': 'M⊙'})
 def_unit(['jupiterMass', 'M_jup', 'Mjup', 'M_jupiter', 'Mjupiter'],
@@ -77,7 +77,7 @@ def_unit(['Ry', 'rydberg'],
 ###########################################################################
 # ILLUMINATION
 
-def_unit(['solLum', 'L_sun', 'Lsun'], _si.L_sun, namespace=_ns,
+def_unit(['solLum', 'Lsun'], _si.L_sun, namespace=_ns,
          prefixes=False, doc="Solar luminance",
          format={'latex': r'L_{\odot}', 'unicode': 'L⊙'})
 
