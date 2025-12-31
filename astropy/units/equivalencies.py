@@ -24,7 +24,7 @@ __all__ = ['parallax', 'spectral', 'spectral_density', 'doppler_radio',
            'doppler_optical', 'doppler_relativistic', 'mass_energy',
            'brightness_temperature', 'thermodynamic_temperature',
            'beam_angular_area', 'dimensionless_angles', 'logarithmic',
-           'temperature', 'temperature_energy', 'molar_mass_amu',
+           'temperature', 'molar_mass_amu',
            'pixel_scale', 'plate_scale', 'with_H0']
 
 
@@ -726,13 +726,6 @@ def temperature():
         (deg_R, deg_F, lambda x: x - 459.67, lambda x: x + 459.67),
         (deg_R, si.deg_C, lambda x: (x - 491.67) * (5/9), lambda x: x * 1.8 + 491.67),
         (deg_R, si.K, lambda x: x * (5/9), lambda x: x * 1.8)], "temperature")
-
-
-def temperature_energy():
-    """Convert between Kelvin and keV(eV) to an equivalent amount."""
-    return Equivalency([
-        (si.K, si.eV, lambda x: x / (_si.e.value / _si.k_B.value),
-         lambda x: x * (_si.e.value / _si.k_B.value))], "temperature_energy")
 
 
 def assert_is_spectral_unit(value):
