@@ -13,11 +13,12 @@ regardless of whether or not they currently exist or pass.  Use
 
 Example uses of fitscheck:
 
-1. Add checksums::
+1. Verify and update checksums, tolerating non-standard checksums, updating to
+   standard checksum::
 
-    $ fitscheck --write *.fits
+    $ fitscheck --checksum either --write *.fits
 
-2. Write new checksums, even if existing checksums are bad or missing::
+2. Write new checksums,  even if existing checksums are bad or missing::
 
     $ fitscheck --write --force *.fits
 
@@ -25,28 +26,34 @@ Example uses of fitscheck:
 
     $ fitscheck --compliance *.fits
 
-4. Only check and fix compliance problems,  ignoring checksums::
+4. Verify original nonstandard checksums only::
+
+    $ fitscheck --checksum nonstandard *.fits
+
+5. Only check and fix compliance problems,  ignoring checksums::
 
     $ fitscheck --checksum none --compliance --write *.fits
 
-5. Verify standard interoperable checksums::
+6. Verify standard interoperable checksums::
 
     $ fitscheck *.fits
 
-6. Delete checksum keywords::
+7. Delete checksum keywords::
 
-    $ fitscheck --checksum remove --write *.fits
+    $ fitscheck --checksum none --write *.fits
 
 """
 
 
-import sys
 import logging
-import argparse
+import optparse
+import sys
+import textwrap
 import warnings
 
-from astropy.io import fits
-from astropy import __version__
+from ....tests.helper import catch_warnings
+from ... import fits
+
 
 log = logging.getLogger('fitscheck')
 
@@ -62,65 +69,56 @@ https://docs.astropy.org/en/latest/io/fits/usage/scripts.html#module-astropy.io.
 for further documentation.
 """.strip()
 
+warnings.filterwarnings('error', message='Checksum verification failed')
+warnings.filterwarnings('error', message='Datasum verification failed')
+warnings.filterwarnings('ignore', message='Overwriting existing file')
+
 
 def handle_options(args):
     if not len(args):
         args = ['-h']
 
-    parser = argparse.ArgumentParser(
-        description=DESCRIPTION,
-        formatter_class=argparse.RawDescriptionHelpFormatter)
+    parser = optparse.OptionParser(
+        usage=f'usage: %prog [options] file [file ...]\n\n{textwrap.fill(DESCRIPTION)}',
+        version=f'%prog {fits.__version__}')
 
-    parser.add_argument(
-        '--version', action='version',
-        version=f'%(prog)s {__version__}')
-
-    parser.add_argument(
-        'fits_files', metavar='file', nargs='+',
-        help='.fits files to process.')
-
-    parser.add_argument(
+    parser.add_option(
         '-k', '--checksum', dest='checksum_kind',
-        choices=['standard', 'remove', 'none'],
+        type='choice', choices=['standard', 'nonstandard', 'either', 'none'],
         help='Choose FITS checksum mode or none.  Defaults standard.',
-        default='standard')
+        default='standard', metavar='[standard | nonstandard | either | none]')
 
-    parser.add_argument(
+    parser.add_option(
         '-w', '--write', dest='write_file',
         help='Write out file checksums and/or FITS compliance fixes.',
         default=False, action='store_true')
 
-    parser.add_argument(
+    parser.add_option(
         '-f', '--force', dest='force',
         help='Do file update even if original checksum was bad.',
         default=False, action='store_true')
 
-    parser.add_argument(
+    parser.add_option(
         '-c', '--compliance', dest='compliance',
         help='Do FITS compliance checking; fix if possible.',
         default=False, action='store_true')
 
-    parser.add_argument(
+    parser.add_option(
         '-i', '--ignore-missing', dest='ignore_missing',
         help='Ignore missing checksums.',
         default=False, action='store_true')
 
-    parser.add_argument(
+    parser.add_option(
         '-v', '--verbose', dest='verbose', help='Generate extra output.',
         default=False, action='store_true')
 
     global OPTIONS
-    OPTIONS = parser.parse_args(args)
+    (OPTIONS, fits_files) = parser.parse_args(args)
 
     if OPTIONS.checksum_kind == 'none':
         OPTIONS.checksum_kind = False
-    elif OPTIONS.checksum_kind == 'standard':
-        OPTIONS.checksum_kind = True
-    elif OPTIONS.checksum_kind == 'remove':
-        OPTIONS.write_file = True
-        OPTIONS.force = True
 
-    return OPTIONS.fits_files
+    return fits_files
 
 
 def setup_logging():
@@ -140,42 +138,39 @@ def verify_checksums(filename):
     """
     Prints a message if any HDU in `filename` has a bad checksum or datasum.
     """
-    with warnings.catch_warnings(record=True) as wlist:
-        warnings.simplefilter('always')
-        with fits.open(filename, checksum=OPTIONS.checksum_kind) as hdulist:
-            for i, hdu in enumerate(hdulist):
-                # looping on HDUs is needed to read them and verify the
-                # checksums
-                if not OPTIONS.ignore_missing:
-                    if not hdu._checksum:
-                        log.warning('MISSING {!r} .. Checksum not found '
-                                    'in HDU #{}'.format(filename, i))
-                        return 1
-                    if not hdu._datasum:
-                        log.warning('MISSING {!r} .. Datasum not found '
-                                    'in HDU #{}'.format(filename, i))
-                        return 1
-
-    for w in wlist:
-        if str(w.message).startswith(('Checksum verification failed',
-                                      'Datasum verification failed')):
-            log.warning('BAD %r %s', filename, str(w.message))
-            return 1
-
-    log.info(f'OK {filename!r}')
-    return 0
+    errors = 0
+    try:
+        hdulist = fits.open(filename, checksum=OPTIONS.checksum_kind)
+    except UserWarning as w:
+        remainder = '.. ' + ' '.join(str(w).split(' ')[1:]).strip()
+        # if "Checksum" in str(w) or "Datasum" in str(w):
+        log.warning('BAD {!r} {}'.format(filename, remainder))
+        return 1
+    if not OPTIONS.ignore_missing:
+        for i, hdu in enumerate(hdulist):
+            if not hdu._checksum:
+                log.warning('MISSING {!r} .. Checksum not found '
+                            'in HDU #{}'.format(filename, i))
+                return 1
+            if not hdu._datasum:
+                log.warning('MISSING {!r} .. Datasum not found '
+                            'in HDU #{}'.format(filename, i))
+                return 1
+    if not errors:
+        log.info('OK {!r}'.format(filename))
+    return errors
 
 
 def verify_compliance(filename):
     """Check for FITS standard compliance."""
 
-    with fits.open(filename) as hdulist:
-        try:
-            hdulist.verify('exception')
-        except fits.VerifyError as exc:
-            log.warning('NONCOMPLIANT %r .. %s',
-                        filename, str(exc).replace('\n', ' '))
-            return 1
+    hdulist = fits.open(filename)
+    try:
+        hdulist.verify('exception')
+    except fits.VerifyError as exc:
+        log.warning('NONCOMPLIANT {!r} .. {}'.format(
+                filename), str(exc).replace('\n', ' '))
+        return 1
     return 0
 
 
@@ -186,18 +181,15 @@ def update(filename):
     Also updates fixes standards violations if possible and requested.
     """
 
-    output_verify = 'silentfix' if OPTIONS.compliance else 'ignore'
-
-    # For unit tests we reset temporarily the warning filters. Indeed, before
-    # updating the checksums, fits.open will verify the existing checksums and
-    # raise warnings, which are later catched and converted to log.warning...
-    # which is an issue when testing, using the "error" action to convert
-    # warnings to exceptions.
-    with warnings.catch_warnings():
-        warnings.resetwarnings()
-        with fits.open(filename, do_not_scale_image_data=True,
-                       checksum=OPTIONS.checksum_kind, mode='update') as hdulist:
-            hdulist.flush(output_verify=output_verify)
+    hdulist = fits.open(filename, do_not_scale_image_data=True)
+    try:
+        output_verify = 'silentfix' if OPTIONS.compliance else 'ignore'
+        hdulist.writeto(filename, checksum=OPTIONS.checksum_kind,
+                        overwrite=True, output_verify=output_verify)
+    except fits.VerifyError:
+        pass  # unfixable errors already noted during verification phase
+    finally:
+        hdulist.close()
 
 
 def process_file(filename):
@@ -216,21 +208,21 @@ def process_file(filename):
             update(filename)
         return checksum_errors + compliance_errors
     except Exception as e:
-        log.error(f'EXCEPTION {filename!r} .. {e}')
+        log.error('EXCEPTION {!r} .. {}'.format(filename, e))
         return 1
 
 
-def main(args=None):
+def main():
     """
     Processes command line parameters into options and files,  then checks
     or update FITS DATASUM and CHECKSUM keywords for the specified files.
     """
 
     errors = 0
-    fits_files = handle_options(args or sys.argv[1:])
+    fits_files = handle_options(sys.argv[1:])
     setup_logging()
     for filename in fits_files:
         errors += process_file(filename)
     if errors:
-        log.warning(f'{errors} errors')
+        log.warning('{} errors'.format(errors))
     return int(bool(errors))
