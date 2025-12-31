@@ -137,7 +137,7 @@ class FastBasic(metaclass=core.MetaBaseReader):
         """Actually make the output table give the data and comments."""
         meta = OrderedDict()
         if comments:
-            meta['comments'] = comments
+            meta['comment_lines'] = comments
 
         names = core._deduplicate_names(self.engine.get_names())
         return Table(data, names=names, meta=meta)

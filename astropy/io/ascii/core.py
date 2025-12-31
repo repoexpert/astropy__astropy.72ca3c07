@@ -564,7 +564,7 @@ class BaseHeader:
         comment_lines = [re.sub('^' + self.comment, '', x).strip()
                          for x in comment_lines]
         if comment_lines:
-            meta.setdefault('table', {})['comments'] = comment_lines
+            meta.setdefault('table', {})['comment_lines'] = comment_lines
 
     def get_cols(self, lines):
         """Initialize the header Column objects from the table ``lines``.
@@ -614,7 +614,7 @@ class BaseHeader:
 
     def write_comments(self, lines, meta):
         if self.write_comment is not False:
-            for comment in meta.get('comments', []):
+            for comment in meta.get('comment_lines', []):
                 lines.append(self.write_comment + comment)
 
     def write(self, lines):
@@ -1345,7 +1345,7 @@ class BaseReader(metaclass=MetaBaseReader):
     def comment_lines(self):
         """Return lines in the table that match header.comment regexp"""
         if not hasattr(self, 'lines'):
-            raise ValueError('Table must be read prior to accessing the header comment lines')
+            raise ValueError('Table must be read prior to accessing the header_comment_lines')
         if self.header.comment:
             re_comment = re.compile(self.header.comment)
             comment_lines = [x for x in self.lines if re_comment.match(x)]
