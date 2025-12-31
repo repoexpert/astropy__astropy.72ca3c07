@@ -590,7 +590,7 @@ class BaseHeader:
                                              'column names')
             n_data_cols = len(first_data_vals)
             self.names = [self.auto_format.format(i)
-                          for i in range(1, n_data_cols + 1)]
+                          for i in range(1, n_data_cols+1)]
 
         else:
             for i, line in enumerate(self.process_lines(lines)):
@@ -837,8 +837,7 @@ class BaseData:
                 else:
                     affect_cols = replacement[2:]
 
-                for i, key in ((i, x) for i, x in enumerate(self.header.colnames)
-                               if x in affect_cols):
+                for i, key in ((i, x) for i, x in enumerate(self.header.colnames) if x in affect_cols):
                     cols[i].fill_values[replacement[0]] = str(replacement[1])
 
     def _set_masks(self, cols):
@@ -1515,13 +1514,6 @@ def _get_reader(Reader, Inputter=None, Outputter=None, **kwargs):
     if Outputter is not None:
         reader.outputter = Outputter()
 
-    # Issue #855 suggested to set data_start to header_start + default_header_length
-    # Thus, we need to retrieve this from the class definition before resetting these numbers.
-    try:
-        default_header_length = reader.data.start_line - reader.header.start_line
-    except TypeError:  # Start line could be None or an instancemethod
-        default_header_length = None
-
     # csv.reader is hard-coded to recognise either '\r' or '\n' as end-of-line,
     # therefore DefaultSplitter cannot handle these as delimiters.
     if 'delimiter' in kwargs:
@@ -1541,17 +1533,7 @@ def _get_reader(Reader, Inputter=None, Outputter=None, **kwargs):
     if 'data_end' in kwargs:
         reader.data.end_line = kwargs['data_end']
     if 'header_start' in kwargs:
-        if (reader.header.start_line is not None):
-            reader.header.start_line = kwargs['header_start']
-            # For FixedWidthTwoLine the data_start is calculated relative to the position line.
-            # However, position_line is given as absolute number and not relative to header_start.
-            # So, ignore this Reader here.
-            if (('data_start' not in kwargs) and (default_header_length is not None)
-                    and reader._format_name not in ['fixed_width_two_line', 'commented_header']):
-                reader.data.start_line = reader.header.start_line + default_header_length
-        elif kwargs['header_start'] is not None:
-            # User trying to set a None header start to some value other than None
-            raise ValueError('header_start cannot be modified for this Reader')
+        reader.header.start_line = kwargs['header_start']
     if 'converters' in kwargs:
         reader.outputter.converters = kwargs['converters']
     if 'data_Splitter' in kwargs:
