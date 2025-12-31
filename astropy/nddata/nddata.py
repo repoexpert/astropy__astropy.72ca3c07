@@ -127,7 +127,7 @@ class NDData(NDDataBase):
 
         # Check if data is any type from which to collect some implicitly
         # passed parameters.
-        if isinstance(data, NDData):  # don't use self.__class__ (issue #4137)
+        if isinstance(data, self.__class__):
             # Of course we need to check the data because subclasses with other
             # init-logic might be passed in here. We could skip these
             # tests if we compared for self.__class__ but that has other
