@@ -1,6 +1,6 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 """
-This module contains models representing polynomials and polynomial series.
+This module contains predefined polynomial models.
 
 """
 # pylint: disable=invalid-name
@@ -15,7 +15,7 @@ from .utils import poly_map_domain, comb, _validate_domain_window
 
 __all__ = [
     'Chebyshev1D', 'Chebyshev2D', 'Hermite1D', 'Hermite2D',
-    'InverseSIP', 'Legendre1D', 'Legendre2D', 'Polynomial1D',
+    'InverseSIP','Legendre1D', 'Legendre2D', 'Polynomial1D',
     'Polynomial2D', 'SIP', 'OrthoPolynomialBase',
     'PolynomialModel'
 ]
@@ -409,17 +409,9 @@ class OrthoPolynomialBase(PolynomialBase):
         return (x, y), format_info
 
 
-class Chebyshev1D(_PolyDomainWindow1D):
-    r"""
-    Univariate Chebyshev series.
-
-    It is defined as:
-
-    .. math::
-
-        P(x) = \sum_{i=0}^{i=n}C_{i} * T_{i}(x)
-
-    where ``T_i(x)`` is the corresponding Chebyshev polynomial of the 1st kind.
+class Chebyshev1D(PolynomialModel):
+    """
+    1D Chebyshev polynomial of the 1st kind.
 
     For explanation of ```domain``, and ``window`` see
     :ref:`Notes regarding usage of domain and window <domain-window-note>`.
@@ -516,17 +508,9 @@ class Chebyshev1D(_PolyDomainWindow1D):
         return c0 + c1 * x
 
 
-class Hermite1D(_PolyDomainWindow1D):
-    r"""
-    Univariate Hermite series.
-
-    It is defined as:
-
-    .. math::
-
-        P(x) = \sum_{i=0}^{i=n}C_{i} * H_{i}(x)
-
-    where ``H_i(x)`` is the corresponding Hermite polynomial ("Physicist's kind").
+class Hermite1D(PolynomialModel):
+    """
+    1D Hermite Polynomials ("Physicist's kind")
 
     For explanation of ``domain``, and ``window`` see
     :ref:`Notes regarding usage of domain and window <domain-window-note>`.
@@ -625,13 +609,11 @@ class Hermite1D(_PolyDomainWindow1D):
 
 class Hermite2D(OrthoPolynomialBase):
     r"""
-    Bivariate Hermite series.
+    2D Hermite polynomial.
 
     It is defined as
 
-    .. math:: P_{nm}(x,y) = \sum_{n,m=0}^{n=d,m=d}C_{nm} H_n(x) H_m(y)
-
-    where ``H_n(x)`` and ``H_m(y)`` are Hermite polynomials.
+    .. math:: P_{n_m}(x,y) = \sum c_{n_m}  H_n(x) H_m(y)
 
     For explanation of ``x_domain``, ``y_domain``, ``x_window`` and ``y_window``
     see :ref:`Notes regarding usage of domain and window <domain-window-note>`.
@@ -754,17 +736,9 @@ class Hermite2D(OrthoPolynomialBase):
         return np.rollaxis(d, 0, d.ndim)
 
 
-class Legendre1D(_PolyDomainWindow1D):
-    r"""
-    Univariate Legendre series.
-
-    It is defined as:
-
-    .. math::
-
-        P(x) = \sum_{i=0}^{i=n}C_{i} * L_{i}(x)
-
-    where ``L_i(x)`` is the corresponding Legendre polynomial.
+class Legendre1D(PolynomialModel):
+    """
+    1D Legendre polynomial.
 
     For explanation of ``domain``, and ``window`` see
     :ref:`Notes regarding usage of domain and window <domain-window-note>`.
@@ -861,15 +835,9 @@ class Legendre1D(_PolyDomainWindow1D):
         return c0 + c1 * x
 
 
-class Polynomial1D(_PolyDomainWindow1D):
-    r"""
+class Polynomial1D(PolynomialModel):
+    """
     1D Polynomial model.
-
-    It is defined as:
-
-    .. math::
-
-        P = \sum_{i=0}^{i=n}C_{i} * x^{i}
 
     For explanation of ``domain``, and ``window`` see
     :ref:`Notes regarding usage of domain and window <domain-window-note>`.
@@ -885,7 +853,6 @@ class Polynomial1D(_PolyDomainWindow1D):
         Fitters will remap the domain to this window
     **params : dict
         keyword: value pairs, representing parameter_name: value
-
     """
 
     n_inputs = 1
@@ -1204,16 +1171,12 @@ class Polynomial2D(PolynomialModel):
 
 class Chebyshev2D(OrthoPolynomialBase):
     r"""
-    Bivariate Chebyshev series..
+    2D Chebyshev polynomial of the 1st kind.
 
     It is defined as
 
-    .. math:: P_{nm}(x,y) = \sum_{n,m=0}^{n=d,m=d}C_{nm}  T_n(x ) T_m(y)
+    .. math:: P_{n_m}(x,y) = \sum C_{n_m}  T_n(x) T_m(y)
 
-    where ``T_n(x)`` and ``T_m(y)`` are Chebyshev polynomials of the first kind.
-
-    For explanation of ``x_domain``, ``y_domain``, ``x_window`` and ``y_window``
-    see :ref:`Notes regarding usage of domain and window <domain-window-note>`.
 
     Parameters
     ----------
@@ -1336,14 +1299,12 @@ class Chebyshev2D(OrthoPolynomialBase):
 
 
 class Legendre2D(OrthoPolynomialBase):
-    r"""
-    Bivariate Legendre series.
+    """
+    Legendre 2D polynomial.
 
     Defined as:
 
-    .. math:: P_{n_m}(x,y) = \sum_{n,m=0}^{n=d,m=d}C_{nm}  L_n(x ) L_m(y)
-
-    where ``L_n(x)`` and ``L_m(y)`` are Legendre polynomials.
+    .. math:: P_{nm}(x,y) = C_{n_m}  L_n(x ) L_m(y)
 
     For explanation of ``x_domain``, ``y_domain``, ``x_window`` and ``y_window``
     see :ref:`Notes regarding usage of domain and window <domain-window-note>`.
@@ -1369,23 +1330,6 @@ class Legendre2D(OrthoPolynomialBase):
         Fitters will remap the domain to this window
     **params : dict
         keyword: value pairs, representing parameter_name: value
-
-    Notes
-    -----
-    Model formula:
-
-    .. math::
-
-        P(x) = \sum_{i=0}^{i=n}C_{i} * L_{i}(x)
-
-    where ``L_{i}`` is the corresponding Legendre polynomial.
-
-    This model does not support the use of units/quantities, because each term
-    in the sum of Legendre polynomials is a polynomial in x - since the
-    coefficients within each Legendre polynomial are fixed, we can't use
-    quantities for x since the units would not be compatible. For example, the
-    third Legendre polynomial (P2) is 1.5x^2-0.5, but if x was specified with
-    units, 1.5x^2 and -0.5 would have incompatible units.
     """
     _separable = False
 
@@ -1605,6 +1549,9 @@ class SIP(Model):
     n_outputs = 2
 
     _separable = False
+
+    inputs = ('u', 'v')
+    outputs = ('x', 'y')
 
     def __init__(self, crpix, a_order, b_order, a_coeff={}, b_coeff={},
                  ap_order=None, bp_order=None, ap_coeff={}, bp_coeff={},
