@@ -5,7 +5,6 @@ import time
 import re
 import sys
 import datetime
-import warnings
 from decimal import Decimal
 from collections import OrderedDict, defaultdict
 from pathlib import Path
@@ -14,7 +13,6 @@ import numpy as np
 import erfa
 
 from astropy.utils.decorators import lazyproperty, classproperty
-from astropy.utils.exceptions import AstropyDeprecationWarning
 from astropy import units as u
 
 from . import utils
@@ -1724,9 +1722,16 @@ class TimeDatetime64(TimeISOT):
 
 class TimeFITS(TimeString):
     """
-    FITS format: "[±Y]YYYY-MM-DD[THH:MM:SS[.sss]]".
+    FITS format: "[±Y]YYYY-MM-DD[THH:MM:SS[.sss]][(SCALE[(REALIZATION)])]".
 
-    ISOT but can give signed five-digit year (mostly for negative years);
+    ISOT with two extensions:
+    - Can give signed five-digit year (mostly for negative years);
+    - A possible time scale (and realization) appended in parentheses.
+
+    Note: FITS supports some deprecated names for timescales; these are
+    translated to the formal names upon initialization.  Furthermore, any
+    specific realization information is stored only as long as the time scale
+    is not changed.
 
     The allowed subformats are:
 
@@ -1754,15 +1759,15 @@ class TimeFITS(TimeString):
          r'(?P<year>[+-]\d{5})-(?P<mon>\d\d)-(?P<mday>\d\d)',
          '{year:+06d}-{mon:02d}-{day:02d}'))
     # Add the regex that parses the scale and possible realization.
-    # Support for this is deprecated.  Read old style but no longer write
-    # in this style.
     subfmts = tuple(
         (subfmt[0],
          subfmt[1] + r'(\((?P<scale>\w+)(\((?P<realization>\w+)\))?\))?',
          subfmt[2]) for subfmt in subfmts)
+    _fits_scale = None
+    _fits_realization = None
 
     def parse_string(self, timestr, subfmts):
-        """Read time and deprecated scale if present"""
+        """Read time and set scale according to trailing scale codes."""
         # Try parsing with any of the allowed sub-formats.
         for _, regex, _ in subfmts:
             tm = re.match(regex, timestr)
@@ -1771,31 +1776,41 @@ class TimeFITS(TimeString):
         else:
             raise ValueError(f'Time {timestr} does not match {self.name} format')
         tm = tm.groupdict()
-        # Scale and realization are deprecated and strings in this form
-        # are no longer created.  We issue a warning but still use the value.
         if tm['scale'] is not None:
-            warnings.warn("FITS time strings should no longer have embedded time scale.",
-                          AstropyDeprecationWarning)
             # If a scale was given, translate from a possible deprecated
             # timescale identifier to the scale used by Time.
             fits_scale = tm['scale'].upper()
             scale = FITS_DEPRECATED_SCALES.get(fits_scale, fits_scale.lower())
             if scale not in TIME_SCALES:
-                raise ValueError("Scale {!r} is not in the allowed scales {}"
+                raise ValueError("Scale {0!r} is not in the allowed scales {1}"
                                  .format(scale, sorted(TIME_SCALES)))
             # If no scale was given in the initialiser, set the scale to
-            # that given in the string.  Realization is ignored
-            # and is only supported to allow old-style strings to be
-            # parsed.
-            if self._scale is None:
-                self._scale = scale
-            if scale != self.scale:
-                raise ValueError("Input strings for {} class must all "
+            # that given in the string.  Also store a possible realization,
+            # so we can round-trip (as long as no scale changes are made).
+            fits_realization = (tm['realization'].upper()
+                                if tm['realization'] else None)
+            if self._fits_scale is None:
+                self._fits_scale = fits_scale
+                self._fits_realization = fits_realization
+                if self._scale is None:
+                    self._scale = scale
+            if (scale != self.scale or fits_scale != self._fits_scale or
+                fits_realization != self._fits_realization):
+                raise ValueError("Input strings for {0} class must all "
                                  "have consistent time scales."
                                  .format(self.name))
         return [int(tm['year']), int(tm['mon']), int(tm['mday']),
                 int(tm.get('hour', 0)), int(tm.get('min', 0)),
                 float(tm.get('sec', 0.))]
+
+    def format_string(self, str_fmt, **kwargs):
+        """Format time-string: append the scale to the normal ISOT format."""
+        time_str = super().format_string(str_fmt, **kwargs)
+        if self._fits_scale and self._fits_realization:
+            return '{0}({1}({2}))'.format(time_str, self._fits_scale,
+                                          self._fits_realization)
+        else:
+            return '{0}({1})'.format(time_str, self._scale.upper())
 
     @property
     def value(self):
