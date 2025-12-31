@@ -1025,7 +1025,7 @@ class BaseOutputter:
                     # doesn't fit in native C long). Put string at the top of
                     # the converters list for the next while iteration.
                     warnings.warn(
-                        "OverflowError converting to {} in column {}, reverting to String."
+                        "OverflowError converting to {} for column {}, using string instead."
                         .format(converter_type.__name__, col.name), AstropyWarning)
                     col.converters.insert(0, convert_numpy(numpy.str))
                     last_err = err
