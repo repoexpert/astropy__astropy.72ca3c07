@@ -136,7 +136,7 @@ def read_table_fits(input, hdu=None, astropy_native=False, memmap=False,
 
     Parameters
     ----------
-    input : str or file-like object or compatible `astropy.io.fits` HDU object
+    input : str or fileobj or compatible `astropy.io.fits` HDU object
         If a string, the filename to read the table from. If a file object, or
         a compatible HDU object, the object to extract the table from. The
         following `astropy.io.fits` HDU objects can be used as input:
@@ -165,142 +165,107 @@ def read_table_fits(input, hdu=None, astropy_native=False, memmap=False,
         memory-mapped even if ``memmap`` is `True`.
     """
 
-    if isinstance(input, HDUList):
+    if isinstance(input, basestring) or hasattr(input, 'read'):
+        input = fits_open(input)
+        to_close = input
+    else:
+        to_close = None
+
+    try:
 
         # Parse all table objects
-        tables = dict()
-        for ihdu, hdu_item in enumerate(input):
-            if isinstance(hdu_item, (TableHDU, BinTableHDU, GroupsHDU)):
-                tables[ihdu] = hdu_item
+        tables = OrderedDict()
+        if isinstance(input, HDUList):
+            for ihdu, hdu_item in enumerate(input):
+                if isinstance(hdu_item, (TableHDU, BinTableHDU, GroupsHDU)):
+                    tables[ihdu] = hdu_item
 
-        if len(tables) > 1:
-            if hdu is None:
-                warnings.warn("hdu= was not specified but multiple tables"
-                              " are present, reading in first available"
-                              f" table (hdu={first(tables)})",
-                              AstropyUserWarning)
-                hdu = first(tables)
+            if len(tables) > 1:
 
-            # hdu might not be an integer, so we first need to convert it
-            # to the correct HDU index
-            hdu = input.index_of(hdu)
+                if hdu is None:
+                    warnings.warn("hdu= was not specified but multiple tables"
+                                  " are present, reading in first available"
+                                  " table (hdu={0})".format(tables.keys()[0]))
+                    hdu = tables.keys()[0]
 
-            if hdu in tables:
-                table = tables[hdu]
-            else:
-                raise ValueError(f"No table found in hdu={hdu}")
+                # hdu might not be an integer, so we first need to convert it
+                # to the correct HDU index
+                hdu = input.index_of(hdu)
 
-        elif len(tables) == 1:
-            if hdu is not None:
-                msg = None
-                try:
-                    hdi = input.index_of(hdu)
-                except KeyError:
-                    msg = f"Specified hdu={hdu} not found"
+                if hdu in tables:
+                    table = tables[hdu]
                 else:
-                    if hdi >= len(input):
-                        msg = f"Specified hdu={hdu} not found"
-                    elif hdi not in tables:
-                        msg = f"No table found in specified hdu={hdu}"
-                if msg is not None:
-                    warnings.warn(f"{msg}, reading in first available table "
-                                  f"(hdu={first(tables)}) instead. This will"
-                                  " result in an error in future versions!",
-                                  AstropyDeprecationWarning)
-            table = tables[first(tables)]
+                    raise ValueError("No table found in hdu={0}".format(hdu))
+
+            elif len(tables) == 1:
+                table = tables[tables.keys()[0]]
+            else:
+                raise ValueError("No table found")
+
+        elif isinstance(input, (TableHDU, BinTableHDU, GroupsHDU)):
+
+            table = input
 
         else:
-            raise ValueError("No table found")
 
-    elif isinstance(input, (TableHDU, BinTableHDU, GroupsHDU)):
+            raise ValueError(
+                "Input should be a string, readable file-like object, "
+                "an HDUList, TableHDU, BinTableHDU, or GroupsHDU instance")
 
-        table = input
-
-    else:
-
-        hdulist = fits_open(input, character_as_bytes=character_as_bytes,
-                            memmap=memmap)
-
-        try:
-            return read_table_fits(hdulist, hdu=hdu,
-                                   astropy_native=astropy_native)
-        finally:
-            hdulist.close()
-
-    # Check if table is masked
-    masked = any(col.null is not None for col in table.columns)
-
-    # TODO: in future, it may make more sense to do this column-by-column,
-    # rather than via the structured array.
-
-    # In the loop below we access the data using data[col.name] rather than
-    # col.array to make sure that the data is scaled correctly if needed.
-    data = table.data
-
-    columns = []
-    for col in data.columns:
-
-        # Set column data
-        if masked:
-            column = MaskedColumn(data=data[col.name], name=col.name, copy=False)
+        # Check if table is masked
+        masked = False
+        for col in table.columns:
             if col.null is not None:
-                column.set_fill_value(col.null)
-                column.mask[column.data == col.null] = True
-        else:
-            column = Column(data=data[col.name], name=col.name, copy=False)
+                masked = True
+                break
+
+        # Convert to an astropy.table.Table object
+        t = Table(table.data, masked=masked)
+
+        # Copy over null values if needed
+        if masked:
+            for col in table.columns:
+                t[col.name].set_fill_value(col.null)
+                t[col.name].mask[t[col.name] == col.null] = True
 
         # Copy over units
-        if col.unit is not None:
-            column.unit = u.Unit(col.unit, format='fits', parse_strict='silent')
+        for col in table.columns:
+            if col.unit is not None:
+                t[col.name].units = u.Unit(
+                    col.unit, format='fits', parse_strict='warn')
 
-        # Copy over display format
-        if col.disp is not None:
-            column.format = _fortran_to_python_format(col.disp)
+        # TODO: deal properly with unsigned integers
 
-        columns.append(column)
+        for key, value, comment in table.header.cards:
 
-    # Create Table object
-    t = Table(columns, masked=masked, copy=False)
+            if key in ['COMMENT', 'HISTORY']:
+                if key in t.meta:
+                    t.meta[key].append(value)
+                else:
+                    t.meta[key] = [value]
 
-    # TODO: deal properly with unsigned integers
+            elif key in t.meta:  # key is duplicate
 
-    hdr = table.header
-    if astropy_native:
-        # Avoid circular imports, and also only import if necessary.
-        from .fitstime import fits_to_time
-        hdr = fits_to_time(hdr, t)
+                if isinstance(t.meta[key], list):
+                    t.meta[key].append(value)
+                else:
+                    t.meta[key] = [t.meta[key], value]
 
-    for key, value, comment in hdr.cards:
+            elif (is_column_keyword(key.upper()) or
+                  key.upper() in REMOVE_KEYWORDS):
 
-        if key in ['COMMENT', 'HISTORY']:
-            # Convert to io.ascii format
-            if key == 'COMMENT':
-                key = 'comments'
+                pass
 
-            if key in t.meta:
-                t.meta[key].append(value)
             else:
-                t.meta[key] = [value]
 
-        elif key in t.meta:  # key is duplicate
+                t.meta[key] = value
 
-            if isinstance(t.meta[key], list):
-                t.meta[key].append(value)
-            else:
-                t.meta[key] = [t.meta[key], value]
+        # TODO: implement masking
 
-        elif is_column_keyword(key) or key in REMOVE_KEYWORDS:
+    finally:
 
-            pass
-
-        else:
-
-            t.meta[key] = value
-
-    # TODO: implement masking
-
-    # Decode any mixin columns that have been stored as standard Columns.
-    t = _decode_mixins(t)
+        if to_close is not None:
+            to_close.close()
 
     return t
 
