@@ -660,7 +660,7 @@ class UnitBase:
 
     def __rdiv__(self, m):
         if isinstance(m, (bytes, str)):
-            return Unit(m) / self
+            return Unit(m) / Quantity(1, self)
 
         try:
             # Cannot handle this as Unit.  Here, m cannot be a Quantity,
@@ -700,7 +700,7 @@ class UnitBase:
 
     def __rmul__(self, m):
         if isinstance(m, (bytes, str)):
-            return Unit(m) * self
+            return Unit(m) * Quantity(1, self)
 
         # Cannot handle this as Unit.  Here, m cannot be a Quantity,
         # so we make it into one, fasttracking when it does not have a unit
