@@ -81,8 +81,7 @@ class Gaussian1DKernel(Kernel1D):
     _is_bool = False
 
     def __init__(self, stddev, **kwargs):
-        self._model = models.Gaussian1D(1. / (np.sqrt(2 * np.pi) * stddev),
-                                        0, stddev)
+        self._model = models.Gaussian1D(1. / (np.sqrt(2 * np.pi) * stddev), 0, stddev)
         self._default_size = _round_up_to_odd_integer(8 * stddev)
         super().__init__(**kwargs)
         self._truncation = np.abs(1. - self._array.sum())
@@ -154,9 +153,7 @@ class Gaussian2DKernel(Kernel2D):
     def __init__(self, x_stddev, y_stddev=None, theta=0.0, **kwargs):
         if y_stddev is None:
             y_stddev = x_stddev
-        self._model = models.Gaussian2D(1. / (2 * np.pi * x_stddev * y_stddev),
-                                        0, 0, x_stddev=x_stddev,
-                                        y_stddev=y_stddev, theta=theta)
+        self._model = models.Gaussian2D(1. / (2 * np.pi * x_stddev * y_stddev), 0, 0, x_stddev=x_stddev, y_stddev=y_stddev, theta=theta)
         self._default_size = _round_up_to_odd_integer(
             8 * np.max([x_stddev, y_stddev]))
         super().__init__(**kwargs)
@@ -171,7 +168,7 @@ class Box1DKernel(Kernel1D):
     and can produce artifacts, when applied repeatedly to the same data.
 
     By default the Box kernel uses the ``linear_interp`` discretization mode,
-    which allows non-shifting, even-sized kernels.  This is achieved by
+    which allows non shifting, even sized kernels.  This is achieved by
     weighting the edge pixels with 1/2. E.g a Box kernel with an effective
     smoothing of 4 pixel would have the following array: [0.5, 1, 1, 1, 0.5].
 
@@ -239,7 +236,7 @@ class Box2DKernel(Kernel2D):
     and can produce artifact, when applied repeatedly to the same data.
 
     By default the Box kernel uses the ``linear_interp`` discretization mode,
-    which allows non-shifting, even-sized kernels.  This is achieved by
+    which allows non shifting, even sized kernels.  This is achieved by
     weighting the edge pixels with 1/2.
 
 
@@ -305,8 +302,8 @@ class Tophat2DKernel(Kernel2D):
     """
     2D Tophat filter kernel.
 
-    The Tophat filter is an isotropic smoothing filter. It can produce
-    artifacts when applied repeatedly on the same data.
+    The Tophat filter is an isotropic smoothing filter. It can produce artifact,
+    when applied repeatedly on the same data.
 
     Parameters
     ----------
@@ -413,7 +410,7 @@ class Ring2DKernel(Kernel2D):
     def __init__(self, radius_in, width, **kwargs):
         radius_out = radius_in + width
         self._model = models.Ring2D(1. / (np.pi * (radius_out ** 2 - radius_in ** 2)),
-                                    0, 0, radius_in, width)
+                                        0, 0, radius_in, width)
         self._default_size = _round_up_to_odd_integer(2 * radius_out)
         super().__init__(**kwargs)
         self._truncation = 0
@@ -1002,6 +999,7 @@ class CustomKernel(Kernel):
         >>> kernel.dimension
         2
     """
+
     def __init__(self, array):
         self.array = array
         super().__init__(self._array)
@@ -1025,16 +1023,19 @@ class CustomKernel(Kernel):
         else:
             raise TypeError("Must be list or array.")
 
-        # Check if array is odd in all axes
-        if has_even_axis(self):
-            raise_even_kernel_exception()
+        #Check if array is odd in all axis
+        odd = np.all([axes_size % 2 != 0 for axes_size in self.shape])
+
+        if not odd:
+            raise KernelSizeError("Kernel size must be odd in all axes.")
 
         # Check if array is bool
         ones = self._array == 1.
         zeros = self._array == 0
-        self._is_bool = bool(np.all(np.logical_or(ones, zeros)))
+        self._is_bool = np.all(np.logical_or(ones, zeros))
 
-        self._truncation = 0.0
+        # Set normalization
+        self._normalization = 1. / self._array.sum()
 
 
 @deprecated('4.0', alternative='RickerWavelet1DKernel')
