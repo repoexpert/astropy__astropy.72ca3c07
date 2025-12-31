@@ -506,21 +506,28 @@ class BaseRepresentationOrDifferential(ShapedLikeNDArray):
         return unitstr
 
     def __str__(self):
-        return f'{_array2string(self._values)} {self._unitstr:s}'
+        if self.isscalar and len(set(self._units.values())) > 1:
+            return '({0})'.format(', '.join(
+                ['{0}'.format(getattr(self, component))
+                 for component in self.components]))
+        else:
+            return '{0} {1:s}'.format(self._values, self._unitstr)
 
     def __repr__(self):
-        prefixstr = '    '
-        arrstr = _array2string(self._values, prefix=prefixstr)
+        if self.isscalar:
+            return '<{0} {1}>'.format(
+                self.__class__.__name__,
+                ', '.join(['{0}={1}'.format(component,
+                                            getattr(self, component))
+                           for component in self.components]))
+        else:
+            prefixstr = '    '
+            arrstr = np.array2string(self._values, separator=', ',
+                                     prefix=prefixstr)
 
-        diffstr = ''
-        if getattr(self, 'differentials', None):
-            diffstr = '\n (has differentials w.r.t.: {})'.format(
-                ', '.join([repr(key) for key in self.differentials.keys()]))
-
-        unitstr = ('in ' + self._unitstr) if self._unitstr else '[dimensionless]'
-        return '<{} ({}) {:s}\n{}{}{}>'.format(
-            self.__class__.__name__, ', '.join(self.components),
-            unitstr, prefixstr, arrstr, diffstr)
+            return '<{0} ({1}) in {2:s}\n{3}{4}>'.format(
+                self.__class__.__name__, ', '.join(self.components),
+                self._unitstr, prefixstr, arrstr)
 
 
 def _make_getter(component):
