@@ -858,8 +858,8 @@ def median_absolute_deviation(data, axis=None, func=None, ignore_nan=False):
     return result
 
 
-def mad_std(data, axis=None, func=None, ignore_nan=False):
-    r"""
+def mad_std(data):
+    """
     Calculate a robust standard deviation using the `median absolute
     deviation (MAD)
     <https://en.wikipedia.org/wiki/Median_absolute_deviation>`_.
@@ -876,27 +876,13 @@ def mad_std(data, axis=None, func=None, ignore_nan=False):
 
     Parameters
     ----------
-    data : array_like
+    data : array-like
         Data array or object that can be converted to an array.
-    axis : `None`, int, or tuple of ints, optional
-        The axis or axes along which the robust standard deviations are
-        computed.  The default (`None`) is to compute the robust
-        standard deviation of the flattened array.
-    func : callable, optional
-        The function used to compute the median. Defaults to `numpy.ma.median`
-        for masked arrays, otherwise to `numpy.median`.
-    ignore_nan : bool
-        Ignore NaN values (treat them as if they are not in the array) when
-        computing the median.  This will use `numpy.ma.median` if ``axis`` is
-        specified, or `numpy.nanmedian` if ``axis=None`` and numpy's version is
-        >1.10 because nanmedian is slightly faster in this case.
 
     Returns
     -------
-    mad_std : float or `~numpy.ndarray`
-        The robust standard deviation of the input data.  If ``axis`` is
-        `None` then a scalar will be returned, otherwise a
-        `~numpy.ndarray` will be returned.
+    mad_std : float
+        The robust standard deviation of the input data.
 
     Examples
     --------
@@ -913,9 +899,7 @@ def mad_std(data, axis=None, func=None, ignore_nan=False):
     """
 
     # NOTE: 1. / scipy.stats.norm.ppf(0.75) = 1.482602218505602
-    MAD = median_absolute_deviation(
-        data, axis=axis, func=func, ignore_nan=ignore_nan)
-    return MAD * 1.482602218505602
+    return median_absolute_deviation(data) * 1.482602218505602
 
 
 def signal_to_noise_oir_ccd(t, source_eps, sky_eps, dark_eps, rd, npix,
