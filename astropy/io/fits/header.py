@@ -87,8 +87,7 @@ class Header:
         Parameters
         ----------
         cards : A list of `Card` objects, optional
-            The cards to initialize the header with. Also allowed are other
-            `Header` (or `dict`-like) objects.
+            The cards to initialize the header with.
 
             .. versionchanged:: 1.2
                 Allowed ``cards`` to be a `dict`-like object.
@@ -107,8 +106,6 @@ class Header:
             if copy:
                 cards = cards.copy()
             cards = cards.cards
-        elif isinstance(cards, dict):
-            cards = cards.items()
 
         for card in cards:
             self.append(card, end=True)
