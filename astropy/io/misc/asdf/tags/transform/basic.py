@@ -6,7 +6,7 @@ from asdf.versioning import AsdfVersion
 from astropy.modeling import mappings
 from astropy.modeling import functional_models
 from astropy.modeling.core import CompoundModel
-from astropy.io.misc.asdf.types import AstropyAsdfType, AstropyType
+from astropy.io.misc.asdf.types import AstropyAsdfType
 from . import _parameter_to_value
 
 
@@ -198,64 +198,3 @@ class GenericType(TransformType):
             'n_inputs': data.n_inputs,
             'n_outputs': data.n_outputs
         }
-
-
-class UnitsMappingType(AstropyType):
-    name = "transform/units_mapping"
-    version = "1.0.0"
-    types = [mappings.UnitsMapping]
-
-    @classmethod
-    def to_tree(cls, node, ctx):
-        tree = {}
-
-        if node.name is not None:
-            tree["name"] = node.name
-
-        inputs = []
-        outputs = []
-        for i, o, m in zip(node.inputs, node.outputs, node.mapping):
-            input = {
-                "name": i,
-                "allow_dimensionless": node.input_units_allow_dimensionless[i],
-            }
-            if m[0] is not None:
-                input["unit"] = m[0]
-            if node.input_units_equivalencies is not None and i in node.input_units_equivalencies:
-                input["equivalencies"] = node.input_units_equivalencies[i]
-            inputs.append(input)
-
-            output = {
-                "name": o,
-            }
-            if m[-1] is not None:
-                output["unit"] = m[-1]
-            outputs.append(output)
-
-        tree["inputs"] = inputs
-        tree["outputs"] = outputs
-
-        return tree
-
-    @classmethod
-    def from_tree(cls, tree, ctx):
-        mapping = tuple((i.get("unit"), o.get("unit"))
-                        for i, o in zip(tree["inputs"], tree["outputs"]))
-
-        equivalencies = None
-        for i in tree["inputs"]:
-            if "equivalencies" in i:
-                if equivalencies is None:
-                    equivalencies = {}
-                equivalencies[i["name"]] = i["equivalencies"]
-
-        kwargs = {
-            "input_units_equivalencies": equivalencies,
-            "input_units_allow_dimensionless": {
-                i["name"]: i.get("allow_dimensionless", False) for i in tree["inputs"]},
-        }
-
-        if "name" in tree:
-            kwargs["name"] = tree["name"]
-
-        return mappings.UnitsMapping(mapping, **kwargs)
