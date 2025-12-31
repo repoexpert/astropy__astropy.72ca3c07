@@ -383,8 +383,8 @@ class Quantity(np.ndarray):
                             "Numpy numeric type.")
 
         # by default, cast any integer, boolean, etc., to float
-        if dtype is None and value.dtype.kind in 'iuO':
-            value = value.astype(float)
+        if dtype is None and not np.can_cast(np.float32, value.dtype):
+            value = value.astype(np.float)
 
         # if we allow subclasses, allow a class from the unit.
         if subok:
