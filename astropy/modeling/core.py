@@ -129,7 +129,6 @@ class _ModelMeta(abc.ABCMeta):
 
     def __init__(cls, name, bases, members):
         super(_ModelMeta, cls).__init__(name, bases, members)
-        cls._create_inverse_property(members)
         cls._create_bounding_box_property(members)
         pdict = {}
         for base in bases:
@@ -244,25 +243,6 @@ class _ModelMeta(abc.ABCMeta):
         new_cls.__qualname__ = name
 
         return new_cls
-
-    def _create_inverse_property(cls, members):
-        inverse = members.get('inverse')
-        if inverse is None or cls.__bases__[0] is object:
-            # The latter clause is the prevent the below code from running on
-            # the Model base class, which implements the default getter and
-            # setter for .inverse
-            return
-
-        if isinstance(inverse, property):
-            # We allow the @property decorator to be omitted entirely from
-            # the class definition, though its use should be encouraged for
-            # clarity
-            inverse = inverse.fget
-
-        # Store the inverse getter internally, then delete the given .inverse
-        # attribute so that cls.inverse resolves to Model.inverse instead
-        cls._inverse = inverse
-        del cls.inverse
 
     def _create_bounding_box_property(cls, members):
         """
@@ -662,7 +642,6 @@ class Model(metaclass=_ModelMeta):
     # whether their inverse is *actually* an inverse to the model they assign
     # it to.
     _inverse = None
-    _user_inverse = None
 
     _bounding_box = None
     _user_bounding_box = None
@@ -1099,67 +1078,16 @@ class Model(metaclass=_ModelMeta):
 
         return True
 
-    @property
     def inverse(self):
-        """
-        Returns a new `~astropy.modeling.Model` instance which performs the
-        inverse transform, if an analytic inverse is defined for this model.
+        """Returns a callable object which performs the inverse transform."""
 
-        Even on models that don't have an inverse defined, this property can be
-        set with a manually-defined inverse, such a pre-computed or
-        experimentally determined inverse (often given as a
-        `~astropy.modeling.polynomial.PolynomialModel`, but not by
-        requirement).
+        raise NotImplementedError("An analytical inverse transform has not "
+                                  "been implemented for this model.")
 
-        A custom inverse can be deleted with ``del model.inverse``.  In this
-        case the model's inverse is reset to its default, if a default exists
-        (otherwise the default is to raise `NotImplementedError`).
+    def invert(self):
+        """Invert coordinates iteratively if possible."""
 
-        Note to authors of `~astropy.modeling.Model` subclasses:  To define an
-        inverse for a model simply override this property to return the
-        appropriate model representing the inverse.  The machinery that will
-        make the inverse manually-overridable is added automatically by the
-        base class.
-        """
-        if self._user_inverse is not None:
-            return self._user_inverse
-        elif self._inverse is not None:
-            result = self._inverse()
-            if result is not NotImplemented:
-                return result
-
-        raise NotImplementedError("No analytical or user-supplied inverse transform "
-                                  "has been implemented for this model.")
-
-    @inverse.setter
-    def inverse(self, value):
-        if not isinstance(value, (Model, type(None))):
-            raise ValueError(
-                "The ``inverse`` attribute may be assigned a `Model` "
-                "instance or `None` (where `None` explicitly forces the "
-                "model to have no inverse.")
-
-        self._user_inverse = value
-
-    @inverse.deleter
-    def inverse(self):
-        """
-        Resets the model's inverse to its default (if one exists, otherwise
-        the model will have no inverse).
-        """
-
-        try:
-            del self._user_inverse
-        except AttributeError:
-            pass
-
-    @property
-    def has_user_inverse(self):
-        """
-        A flag indicating whether or not a custom inverse model has been
-        assigned to this model by a user, via assignment to ``model.inverse``.
-        """
-        return self._user_inverse is not None
+        raise NotImplementedError("Subclasses should implement this")
 
     @property
     def bounding_box(self):
@@ -3057,6 +2985,9 @@ class CompoundModel(Model):
         ]
         return super()._format_str(keywords=keywords)
 
+    def invert(self):
+        raise NotImplementedError("Subclasses should implement this")
+
     def rename(self, name):
         self.name = name
         return self
@@ -3065,12 +2996,11 @@ class CompoundModel(Model):
     def isleaf(self):
         return False
 
-    @property
     def inverse(self):
         if self.op == '|':
-            return self.right.inverse | self.left.inverse
+            return self.right.inverse() | self.left.inverse()
         elif self.op == '&':
-            return self.left.inverse & self.right.inverse
+            return self.left.inverse() & self.right.inverse()
         else:
             return NotImplemented
 

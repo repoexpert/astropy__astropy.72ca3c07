@@ -107,7 +107,6 @@ class Projection(Model):
 
     _separable = False
 
-    @property
     @abc.abstractmethod
     def inverse(self):
         """
@@ -229,7 +228,6 @@ class Pix2Sky_ZenithalPerspective(Pix2SkyProjection, Zenithal):
             raise InputParameterError(
                 "Zenithal perspective projection is not defined for mu = -1")
 
-    @property
     def inverse(self):
         return Sky2Pix_ZenithalPerspective(self.mu.value, self.gamma.value)
 
@@ -275,7 +273,6 @@ class Sky2Pix_ZenithalPerspective(Sky2PixProjection, Zenithal):
             raise InputParameterError(
                 "Zenithal perspective projection is not defined for mu = -1")
 
-    @property
     def inverse(self):
         return Pix2Sky_AZP(self.mu.value, self.gamma.value)
 
@@ -389,7 +386,6 @@ class Pix2Sky_Gnomonic(Pix2SkyProjection, Zenithal):
         \theta = \tan^{-1}\left(\frac{180^{\circ}}{\pi R_\theta}\right)
     """
 
-    @property
     def inverse(self):
         return Sky2Pix_Gnomonic()
 
@@ -413,7 +409,6 @@ class Sky2Pix_Gnomonic(Sky2PixProjection, Zenithal):
         R_\theta = \frac{180^{\circ}}{\pi}\cot \theta
     """
 
-    @property
     def inverse(self):
         return Pix2Sky_Gnomonic()
 
@@ -437,7 +432,6 @@ class Pix2Sky_Stereographic(Pix2SkyProjection, Zenithal):
         \theta = 90^{\circ} - 2 \tan^{-1}\left(\frac{\pi R_\theta}{360^{\circ}}\right)
     """
 
-    @property
     def inverse(self):
         return Sky2Pix_Stereographic()
 
@@ -461,7 +455,6 @@ class Sky2Pix_Stereographic(Sky2PixProjection, Zenithal):
         R_\theta = \frac{180^{\circ}}{\pi}\frac{2 \cos \theta}{1 + \sin \theta}
     """
 
-    @property
     def inverse(self):
         return Pix2Sky_Stereographic()
 
@@ -506,7 +499,6 @@ class Pix2Sky_SlantOrthographic(Pix2SkyProjection, Zenithal):
     xi = Parameter(default=0.0)
     eta = Parameter(default=0.0)
 
-    @property
     def inverse(self):
         return Sky2Pix_SlantOrthographic(self.xi.value, self.eta.value)
 
@@ -542,7 +534,6 @@ class Sky2Pix_SlantOrthographic(Sky2PixProjection, Zenithal):
     xi = Parameter(default=0.0)
     eta = Parameter(default=0.0)
 
-    @property
     def inverse(self):
         return Pix2Sky_SlantOrthographic(self.xi.value, self.eta.value)
 
@@ -761,7 +752,6 @@ class Pix2Sky_CylindricalPerspective(Pix2SkyProjection, Cylindrical):
             raise InputParameterError(
                 "CYP projection is not defined for lambda = -mu")
 
-    @property
     def inverse(self):
         return Sky2Pix_CylindricalPerspective(self.mu.value, self.lam.value)
 
@@ -808,7 +798,6 @@ class Sky2Pix_CylindricalPerspective(Sky2PixProjection, Cylindrical):
             raise InputParameterError(
                 "CYP projection is not defined for lambda = -mu")
 
-    @property
     def inverse(self):
         return Pix2Sky_CylindricalPerspective(self.mu, self.lam)
 
@@ -838,7 +827,6 @@ class Pix2Sky_CylindricalEqualArea(Pix2SkyProjection, Cylindrical):
 
     lam = Parameter(default=1)
 
-    @property
     def inverse(self):
         return Sky2Pix_CylindricalEqualArea(self.lam)
 
@@ -868,7 +856,6 @@ class Sky2Pix_CylindricalEqualArea(Sky2PixProjection, Cylindrical):
 
     lam = Parameter(default=1)
 
-    @property
     def inverse(self):
         return Pix2Sky_CylindricalEqualArea(self.lam)
 
@@ -891,7 +878,6 @@ class Pix2Sky_PlateCarree(Pix2SkyProjection, Cylindrical):
         \theta &= y
     """
 
-    @property
     def inverse(self):
         return Sky2Pix_PlateCarree()
 
@@ -918,7 +904,6 @@ class Sky2Pix_PlateCarree(Sky2PixProjection, Cylindrical):
         y &= \theta
     """
 
-    @property
     def inverse(self):
         return Pix2Sky_PlateCarree()
 
@@ -945,7 +930,6 @@ class Pix2Sky_Mercator(Pix2SkyProjection, Cylindrical):
         \theta &= 2 \tan^{-1}\left(e^{y \pi / 180^{\circ}}\right)-90^{\circ}
     """
 
-    @property
     def inverse(self):
         return Sky2Pix_Mercator()
 
@@ -968,7 +952,6 @@ class Sky2Pix_Mercator(Sky2PixProjection, Cylindrical):
         y &= \frac{180^{\circ}}{\pi}\ln \tan \left(\frac{90^{\circ} + \theta}{2}\right)
     """
 
-    @property
     def inverse(self):
         return Pix2Sky_Mercator()
 
@@ -1997,7 +1980,6 @@ class AffineTransformation2D(Model):
         self.inputs = ("x", "y")
         self.outputs = ("x", "y")
 
-    @property
     def inverse(self):
         """
         Inverse transformation.

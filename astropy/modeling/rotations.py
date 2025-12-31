@@ -347,7 +347,6 @@ class RotateNative2Celestial(_SkyRotation):
         alpha_C, delta_C = super()._evaluate(phi_N, theta_N, phi, theta, psi)
         return alpha_C, delta_C
 
-    @property
     def inverse(self):
         # convert to angles on the celestial sphere
         return RotateCelestial2Native(self.lon, self.lat, self.lon_pole)
@@ -422,7 +421,6 @@ class RotateCelestial2Native(_SkyRotation):
 
         return phi_N, theta_N
 
-    @property
     def inverse(self):
         return RotateNative2Celestial(self.lon, self.lat, self.lon_pole)
 
@@ -450,7 +448,6 @@ class Rotation2D(Model):
         self._inputs = ("x", "y")
         self._outputs = ("x", "y")
 
-    @property
     def inverse(self):
         """Inverse rotation."""
 

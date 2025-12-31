@@ -461,6 +461,9 @@ class Shift(Fittable1DModel):
             return None
         return {self.inputs[0]: self.offset.unit}
 
+    # TODO: Might need to do some work to ensure that cases like this work
+    # consistently.  Should iterating over self.offsets mean iterating over its
+    # parameter sets?  Maybe something like this should just work seamlessly
     @property
     def inverse(self):
         """One dimensional inverse Shift model function"""
@@ -519,7 +522,6 @@ class Scale(Fittable1DModel):
             return None
         return {self.inputs[0]: self.factor.unit}
 
-    @property
     def inverse(self):
         """One dimensional inverse Scale model function"""
         inv = self.copy()
@@ -613,7 +615,6 @@ class RedshiftScaleFactor(Fittable1DModel):
         d_z = x
         return [d_z]
 
-    @property
     def inverse(self):
         """Inverse RedshiftScaleFactor model"""
 
