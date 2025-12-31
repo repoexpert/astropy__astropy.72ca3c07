@@ -494,11 +494,8 @@ def read(cls, *args, format=None, cache=False, **kwargs):
             fileobj = None
 
             if len(args):
-                if isinstance(args[0], PATH_TYPES) and not os.path.isdir(args[0]):
+                if isinstance(args[0], basestring):
                     from astropy.utils.data import get_readable_fileobj
-                    # path might be a pathlib.Path object
-                    if isinstance(args[0], pathlib.Path):
-                        args = (str(args[0]),) + args[1:]
                     path = args[0]
                     try:
                         ctx = get_readable_fileobj(args[0], encoding='binary', cache=cache)
@@ -546,10 +543,7 @@ def write(data, *args, format=None, **kwargs):
         path = None
         fileobj = None
         if len(args):
-            if isinstance(args[0], PATH_TYPES):
-                # path might be a pathlib.Path object
-                if isinstance(args[0], pathlib.Path):
-                    args = (str(args[0]),) + args[1:]
+            if isinstance(args[0], basestring):
                 path = args[0]
                 fileobj = None
             elif hasattr(args[0], 'read'):

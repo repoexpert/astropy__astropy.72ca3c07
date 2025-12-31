@@ -5,6 +5,8 @@ not meant to be used directly, but instead are available as readers/writers in
 `astropy.table`. See :ref:`table_io` for more details.
 """
 
+from __future__ import print_function
+
 import os
 import warnings
 
@@ -290,7 +292,7 @@ def write_table_hdf5(table, output, path=None, compression=False,
         else:
             output_group = output
 
-    elif isinstance(output, str):
+    elif isinstance(output, basestring):
 
         if os.path.exists(output) and not append:
             if overwrite and not append:
