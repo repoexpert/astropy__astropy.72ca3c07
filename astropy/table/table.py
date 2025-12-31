@@ -7,7 +7,6 @@ from collections import OrderedDict, defaultdict
 from collections.abc import Mapping
 import warnings
 from copy import deepcopy
-import types
 import itertools
 import weakref
 
@@ -698,9 +697,6 @@ class Table:
         if rows is not None:
             if data is not None:
                 raise ValueError('Cannot supply both `data` and `rows` values')
-            if isinstance(rows, types.GeneratorType):
-                # Without this then the all(..) test below uses up the generator
-                rows = list(rows)
 
             # Get column names if `rows` is a list of dict, otherwise this is None
             names_from_list_of_dict = _get_names_from_list_of_dict(rows)
