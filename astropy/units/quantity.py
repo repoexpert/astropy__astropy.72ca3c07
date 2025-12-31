@@ -1239,26 +1239,6 @@ class Quantity(np.ndarray):
         # NOTE: This should change to display format in a future release
         return self.to_string(format='latex', subfmt='inline')
 
-    def __format__(self, format_spec):
-        """
-        Format quantities using the new-style python formatting codes
-        as specifiers for the number.
-
-        If the format specifier correctly applies itself to the value,
-        then it is used to format only the value. If it cannot be
-        applied to the value, then it is applied to the whole string.
-
-        """
-        try:
-            value = format(self.value, format_spec)
-            full_format_spec = "s"
-        except ValueError:
-            value = self.value
-            full_format_spec = format_spec
-
-        return format(f"{value}{self._unitstr:s}",
-                      full_format_spec)
-
     def decompose(self, bases=[]):
         """
         Generates a new `Quantity` with the units
