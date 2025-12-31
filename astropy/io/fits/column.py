@@ -157,7 +157,7 @@ TFORMAT_RE = re.compile(r'(?P<repeat>^[0-9]*)(?P<format>[LXBIJKAEDCMPQ])'
 # TFORMn for ASCII tables; two different versions depending on whether
 # the format is floating-point or not; allows empty values for width
 # in which case defaults are used
-TFORMAT_ASCII_RE = re.compile(r'(?:(?P<format>[AIJ])(?P<width>[0-9]+)?)|'
+TFORMAT_ASCII_RE = re.compile(r'(?:(?P<format>[AIJ])(?P<width>[0-9]*))|'
                               r'(?:(?P<formatf>[FED])'
                               r'(?:(?P<widthf>[0-9]+)\.'
                               r'(?P<precision>[0-9]+))?)')
@@ -315,10 +315,9 @@ class _AsciiColumnFormat(_BaseColumnFormat):
     possible and may result in a `ValueError`.
     """
 
-    def __new__(cls, format, strict=False):
+    def __new__(cls, format):
         self = super().__new__(cls, format)
-        self.format, self.width, self.precision = \
-            _parse_ascii_tformat(format, strict)
+        self.format, self.width, self.precision = _parse_ascii_tformat(format)
 
         # If no width has been specified, set the dtype here to default as well
         if format == self.format:
@@ -928,8 +927,6 @@ class Column(NotifierMixin):
         TODO: There should be an abc base class for column format classes
         """
 
-        # Short circuit in case we're already a _BaseColumnFormat--there is at
-        # least one case in which this can happen
         if isinstance(format, _BaseColumnFormat):
             return format, format.recformat
 
