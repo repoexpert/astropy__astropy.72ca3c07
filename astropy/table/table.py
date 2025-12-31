@@ -887,9 +887,7 @@ class Table:
                 setattr(self[name].info, attr, value)
 
     def __getstate__(self):
-        columns = OrderedDict((key, col if isinstance(col, BaseColumn) else col_copy(col))
-                              for key, col in self.columns.items())
-        return (columns, self.meta)
+        return (self.columns.values(), self.meta)
 
     def __setstate__(self, state):
         columns, meta = state
@@ -3848,6 +3846,11 @@ class QTable(Table):
         a mixin column.
         """
         return has_info_class(col, MixinInfo)
+
+    def __getstate__(self):
+        columns = dict((key, col if isinstance(col, BaseColumn) else col_copy(col))
+                for key, col in self.columns.items())
+        return (columns, self.meta)
 
     def _convert_col_for_table(self, col):
         if isinstance(col, Column) and getattr(col, 'unit', None) is not None:
