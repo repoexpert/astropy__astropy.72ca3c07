@@ -490,7 +490,7 @@ class _BoundingBox(tuple):
 
             if len(bounding_box) == 1:
                 return cls((tuple(bounding_box[0]),))
-            return cls(tuple(bounding_box))
+            return cls((tuple(bounding_box),))
         else:
             MESSAGE = f"""Bounding box for {model.__class__.__name__} model must be a sequence
             of length {model.n_inputs} (the number of model inputs) consisting of pairs of
