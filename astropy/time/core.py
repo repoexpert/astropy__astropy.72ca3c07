@@ -1438,11 +1438,10 @@ class Time(TimeBase):
 
     Parameters
     ----------
-    val : sequence, ndarray, number, str, bytes, or `~astropy.time.Time` object
-        Value(s) to initialize the time or times.  Bytes are decoded as ascii.
-    val2 : sequence, ndarray, or number; optional
-        Value(s) to initialize the time or times.  Only used for numerical
-        input, to help preserve precision.
+    val : sequence, str, number, or `~astropy.time.Time` object
+        Value(s) to initialize the time or times.
+    val2 : sequence, str, or number; optional
+        Value(s) to initialize the time or times.
     format : str, optional
         Format of input value(s)
     scale : str, optional
@@ -2146,12 +2145,10 @@ class TimeDelta(TimeBase):
 
     Parameters
     ----------
-    val : sequence, ndarray, number, `~astropy.units.Quantity` or `~astropy.time.TimeDelta` object
-        Value(s) to initialize the time difference(s). Any quantities will
-        be converted appropriately (with care taken to avoid rounding
-        errors for regular time units).
-    val2 : sequence, ndarray, number, or `~astropy.units.Quantity`; optional
-        Additional values, as needed to preserve precision.
+    val : numpy ndarray, list, str, number, or `~astropy.time.TimeDelta` object
+        Data to initialize table.
+    val2 : numpy ndarray, list, str, or number; optional
+        Data to initialize table.
     format : str, optional
         Format of input value(s)
     scale : str, optional
