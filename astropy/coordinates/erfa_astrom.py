@@ -298,6 +298,10 @@ class ErfaAstromInterpolator(ErfaAstrom):
         '''
         lon, lat, height = frame_or_coord.location.to_geodetic('WGS84')
         obstime = frame_or_coord.obstime
+        # no point in interpolating for a single value
+        if obstime.size == 1:
+            return super().apci(frame_or_coord)
+
         support = self._get_support_points(obstime)
         jd1_tt, jd2_tt = get_jd12(obstime, 'tt')
 
@@ -343,6 +347,10 @@ class ErfaAstromInterpolator(ErfaAstrom):
             For this function, a GCRS frame is expected.
         '''
         obstime = frame_or_coord.obstime
+        # no point in interpolating for a single value
+        if obstime.size == 1:
+            return super().apci(frame_or_coord)
+
         support = self._get_support_points(obstime)
 
         # get the position and velocity arrays for the observatory.  Need to
