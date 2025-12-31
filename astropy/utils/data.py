@@ -17,10 +17,10 @@ import sys
 import urllib.request
 import urllib.error
 import urllib.parse
+import shelve
 import zipfile
-import ftplib
 
-from tempfile import NamedTemporaryFile, gettempdir, TemporaryDirectory, mkdtemp
+from tempfile import NamedTemporaryFile, gettempdir, TemporaryDirectory
 from warnings import warn
 
 import astropy.config.paths
@@ -1007,26 +1007,9 @@ def check_free_space_in_dir(path, size):
                       f"only {human_file_size(space)} left")
 
 
-class _ftptlswrapper(urllib.request.ftpwrapper):
-    def init(self):
-        self.busy = 0
-        self.ftp = ftplib.FTP_TLS()
-        self.ftp.connect(self.host, self.port, self.timeout)
-        self.ftp.login(self.user, self.passwd)
-        self.ftp.prot_p()
-        _target = '/'.join(self.dirs)
-        self.ftp.cwd(_target)
-
-
-class _FTPTLSHandler(urllib.request.FTPHandler):
-    def connect_ftp(self, user, passwd, host, port, dirs, timeout):
-        return _ftptlswrapper(user, passwd, host, port, dirs, timeout,
-                              persistent=False)
-
-
 def _download_file_from_source(source_url, show_progress=True, timeout=None,
                                remote_url=None, cache=False, pkgname='astropy',
-                               http_headers=None, ftp_tls=None):
+                               http_headers=None):
     from astropy.utils.console import ProgressBarOrSpinner
 
     if timeout == 0:
@@ -1048,29 +1031,11 @@ def _download_file_from_source(source_url, show_progress=True, timeout=None,
     if http_headers is None:
         http_headers = {}
 
-    if ftp_tls is None and urllib.parse.urlparse(remote_url).scheme == "ftp":
-        try:
-            return _download_file_from_source(source_url,
-                                              show_progress=show_progress,
-                                              timeout=timeout,
-                                              remote_url=remote_url,
-                                              cache=cache,
-                                              pkgname=pkgname,
-                                              http_headers=http_headers,
-                                              ftp_tls=False)
-        except urllib.error.URLError as e:
-            # e.reason might not be a string, e.g. socket.gaierror
-            if str(e.reason).startswith("ftp error: error_perm"):
-                ftp_tls = True
-            else:
-                raise
-    if ftp_tls:
-        urlopener = urllib.request.build_opener(_FTPTLSHandler())
-    else:
-        urlopener = urllib.request.build_opener()
-
     req = urllib.request.Request(source_url, headers=http_headers)
-    with urlopener.open(req, timeout=timeout) as remote:
+    with urllib.request.urlopen(req, timeout=timeout) as remote:
+        # keep a hash to rename the local file to the hashed name
+        hasher = hashlib.md5()
+
         info = remote.info()
         try:
             size = int(info['Content-Length'])
@@ -1100,6 +1065,7 @@ def _download_file_from_source(source_url, show_progress=True, timeout=None,
                     block = remote.read(conf.download_block_size)
                     while block:
                         f.write(block)
+                        hasher.update(block)
                         bytes_read += len(block)
                         p.update(bytes_read)
                         block = remote.read(conf.download_block_size)
@@ -1120,7 +1086,7 @@ def _download_file_from_source(source_url, show_progress=True, timeout=None,
                         except OSError:
                             pass
                     raise
-    return f.name
+    return f.name, hasher.hexdigest()
 
 
 def download_file(remote_url, cache=False, show_progress=True, timeout=None,
@@ -1241,7 +1207,7 @@ def download_file(remote_url, cache=False, show_progress=True, timeout=None,
     errors = {}
     for source_url in sources:
         try:
-            f_name = _download_file_from_source(
+            f_name, hexdigest = _download_file_from_source(
                     source_url,
                     timeout=timeout,
                     show_progress=show_progress,
@@ -1284,7 +1250,7 @@ def download_file(remote_url, cache=False, show_progress=True, timeout=None,
 
     if cache:
         try:
-            return import_file_to_cache(url_key, f_name,
+            return import_file_to_cache(url_key, f_name, hexdigest,
                                         remove_original=True,
                                         replace=(cache == 'update'),
                                         pkgname=pkgname)
