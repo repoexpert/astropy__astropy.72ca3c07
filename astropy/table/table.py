@@ -1856,32 +1856,25 @@ class Table:
     def __getitem__(self, item):
         if isinstance(item, str):
             return self.columns[item]
-        elif isinstance(item, (int, np.integer)):
-            return self.Row(self, item)
-        elif (isinstance(item, np.ndarray) and item.shape == () and item.dtype.kind == 'i'):
-            return self.Row(self, item.item())
-        elif self._is_list_or_tuple_of_str(item):
-            out = self.__class__([self[x] for x in item],
-                                 copy_indices=self._copy_indices)
-            out._groups = groups.TableGroups(out, indices=self.groups._indices,
-                                             keys=self.groups._keys)
-            out.meta = self.meta.copy()  # Shallow copy for meta
-            return out
-        elif ((isinstance(item, np.ndarray) and item.size == 0)
-              or (isinstance(item, (tuple, list)) and not item)):
-            # If item is an empty array/list/tuple then return the table with no rows
-            return self._new_from_slice([])
-        elif (isinstance(item, slice)
-              or isinstance(item, np.ndarray)
-              or isinstance(item, list)
-              or isinstance(item, tuple) and all(isinstance(x, np.ndarray)
-                                                 for x in item)):
-            # here for the many ways to give a slice; a tuple of ndarray
-            # is produced by np.where, as in t[np.where(t['a'] > 2)]
-            # For all, a new table is constructed with slice of all columns
+        elif isinstance(item, int):
+            return Row(self, item)
+        elif isinstance(item, tuple):
+            if all(isinstance(x, np.ndarray) for x in item):
+                # Item is a tuple of ndarrays as in the output of np.where, e.g.
+                # t[np.where(t['a'] > 2)]
+                return self._new_from_slice(item)
+            elif (all(x in self.colnames for x in item)):
+                # Item is a tuple of strings that are valid column names
+                return self.__class__([self[x] for x in item], meta=deepcopy(self.meta))
+            else:
+                raise ValueError('Illegal item for table item access')
+
+        elif (isinstance(item, slice) or isinstance(item, np.ndarray)
+              or isinstance(item, list)):
             return self._new_from_slice(item)
         else:
-            raise ValueError(f'Illegal type {type(item)} for table item access')
+            raise ValueError('Illegal type {0} for table item access'
+                             .format(type(item)))
 
     def __setitem__(self, item, value):
         # If the item is a string then it must be the name of a column.
@@ -3914,3 +3907,9 @@ class NdarrayMixin(np.ndarray):
         nd_state, own_state = state
         super().__setstate__(nd_state)
         self.__dict__.update(own_state)
+
+    def __eq__(self, other):
+        return self._rows_equal(other)
+
+    def __ne__(self, other):
+        return ~self.__eq__(other)
