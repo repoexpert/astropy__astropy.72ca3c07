@@ -3202,50 +3202,6 @@ class Table:
                     # predictable for arbitrary mixin.
                     self[col.info.name] = new_col
 
-    def reverse(self):
-        '''
-        Reverse the row order of table rows.  The table is reversed
-        in place and there are no function arguments.
-
-        Examples
-        --------
-        Create a table with three columns::
-
-            >>> t = Table([['Max', 'Jo', 'John'], ['Miller','Miller','Jackson'],
-            ...         [12,15,18]], names=('firstname','name','tel'))
-            >>> print(t)
-            firstname   name  tel
-            --------- ------- ---
-                  Max  Miller  12
-                   Jo  Miller  15
-                 John Jackson  18
-
-        Reversing order::
-
-            >>> t.reverse()
-            >>> print(t)
-            firstname   name  tel
-            --------- ------- ---
-                 John Jackson  18
-                   Jo  Miller  15
-                  Max  Miller  12
-        '''
-        for col in self.columns.values():
-            # First statement in try: will succeed if the column supports an in-place
-            # update, and matches the legacy behavior of astropy Table.  However,
-            # some mixin classes may not support this, so in that case just drop
-            # in the entire new column. See #9836, #9553, and #9536 for discussion.
-            new_col = col[::-1]
-            try:
-                col[:] = new_col
-            except Exception:
-                # In-place update failed for some reason, exception class not
-                # predictable for arbitrary mixin.
-                self[col.info.name] = new_col
-
-        for index in self.indices:
-            index.reverse()
-
     def round(self, decimals=0):
         '''
         Round numeric columns in-place to the specified number of decimals.
