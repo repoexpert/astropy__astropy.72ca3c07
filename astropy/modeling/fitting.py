@@ -357,7 +357,6 @@ class LinearLSQFitter(metaclass=_FitterMeta):
     """
 
     supported_constraints = ['fixed']
-    supports_masked_input = True
 
     def __init__(self, calc_uncertainties=False):
         self.fit_info = {'residuals': None,
@@ -492,21 +491,13 @@ class LinearLSQFitter(metaclass=_FitterMeta):
         model : `~astropy.modeling.FittableModel`
             model to fit to x, y, z
         x : array
-            Input coordinates
-        y : array_like
-            Input coordinates
-        z : array_like, optional
-            Input coordinates.
-            If the dependent (``y`` or ``z``) co-ordinate values are provided
-            as a `numpy.ma.MaskedArray`, any masked points are ignored when
-            fitting. Note that model set fitting is significantly slower when
-            there are masked points (not just an empty mask), as the matrix
-            equation has to be solved for each model separately when their
-            co-ordinate grids differ.
-        weights : array, optional
-            Weights for fitting.
-            For data with Gaussian uncertainties, the weights should be
-            1/sigma.
+            input coordinates
+        y : array
+            input coordinates
+        z : array (optional)
+            input coordinates
+        weights : array (optional)
+            weights
         rcond :  float, optional
             Cut-off ratio for small singular values of ``a``.
             Singular values are set to zero if they are smaller than ``rcond``
@@ -656,14 +647,6 @@ class LinearLSQFitter(metaclass=_FitterMeta):
         if model_copy.col_fit_deriv:
             lhs = np.asarray(lhs).T
 
-        # Some models (eg. Polynomial1D) don't flatten multi-dimensional inputs
-        # when constructing their Vandermonde matrix, which can lead to obscure
-        # failures below. Ultimately, np.linalg.lstsq can't handle >2D matrices,
-        # so just raise a slightly more informative error when this happens:
-        if np.asanyarray(lhs).ndim > 2:
-            raise ValueError('{} gives unsupported >2D derivative matrix for '
-                             'this x/y'.format(type(model_copy).__name__))
-
         # Subtract any terms fixed by the user from (a copy of) the RHS, in
         # order to fit the remaining terms correctly:
         if has_fixed:
@@ -702,67 +685,7 @@ class LinearLSQFitter(metaclass=_FitterMeta):
                 rhs = rhs * weights
 
         scl = (lhs * lhs).sum(0)
-        lhs /= scl
-
-        masked = np.any(np.ma.getmask(rhs))
-        if weights is not None and not masked and np.any(np.isnan(lhs)):
-            raise ValueError('Found NaNs in the coefficient matrix, which '
-                             'should not happen and would crash the lapack '
-                             'routine. Maybe check that weights are not null.')
-
-        a = None  # need for calculating covarience
-
-        if ((masked and len(model_copy) > 1) or
-                (weights is not None and weights.ndim > 1)):
-
-            # Separate masks or weights for multiple models case: Numpy's
-            # lstsq supports multiple dimensions only for rhs, so we need to
-            # loop manually on the models. This may be fixed in the future
-            # with https://github.com/numpy/numpy/pull/15777.
-
-            # Initialize empty array of coefficients and populate it one model
-            # at a time. The shape matches the number of coefficients from the
-            # Vandermonde matrix and the number of models from the RHS:
-            lacoef = np.zeros(lhs.shape[1:2] + rhs.shape[-1:], dtype=rhs.dtype)
-
-            # Arrange the lhs as a stack of 2D matrices that we can iterate
-            # over to get the correctly-orientated lhs for each model:
-            if lhs.ndim > 2:
-                lhs_stack = np.rollaxis(lhs, -1, 0)
-            else:
-                lhs_stack = np.broadcast_to(lhs, rhs.shape[-1:] + lhs.shape)
-
-            # Loop over the models and solve for each one. By this point, the
-            # model set axis is the second of two. Transpose rather than using,
-            # say, np.moveaxis(array, -1, 0), since it's slightly faster and
-            # lstsq can't handle >2D arrays anyway. This could perhaps be
-            # optimized by collecting together models with identical masks
-            # (eg. those with no rejected points) into one operation, though it
-            # will still be relatively slow when calling lstsq repeatedly.
-            for model_lhs, model_rhs, model_lacoef in zip(lhs_stack, rhs.T, lacoef.T):
-
-                # Cull masked points on both sides of the matrix equation:
-                good = ~model_rhs.mask if masked else slice(None)
-                model_lhs = model_lhs[good]
-                model_rhs = model_rhs[good][..., np.newaxis]
-                a = model_lhs
-
-                # Solve for this model:
-                t_coef, resids, rank, sval = np.linalg.lstsq(model_lhs,
-                                                             model_rhs, rcond)
-                model_lacoef[:] = t_coef.T
-
-        else:
-
-            # If we're fitting one or more models over a common set of points,
-            # we only have to solve a single matrix equation, which is an order
-            # of magnitude faster than calling lstsq() once per model below:
-
-            good = ~rhs.mask if masked else slice(None)  # latter is a no-op
-            a = lhs[good]
-            # Solve for one or more models:
-            lacoef, resids, rank, sval = np.linalg.lstsq(lhs[good],
-                                                         rhs[good], rcond)
+        lacoef, resids, rank, sval = np.linalg.lstsq(lhs / scl, rhs, rcond)
 
         self.fit_info['residuals'] = resids
         self.fit_info['rank'] = rank
@@ -1530,11 +1453,11 @@ class JointFitter(metaclass=_FitterMeta):
 def _convert_input(x, y, z=None, n_models=1, model_set_axis=0):
     """Convert inputs to float arrays."""
 
-    x = np.asanyarray(x, dtype=float)
-    y = np.asanyarray(y, dtype=float)
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
 
     if z is not None:
-        z = np.asanyarray(z, dtype=float)
+        z = np.asarray(z, dtype=float)
         data_ndim, data_shape = z.ndim, z.shape
     else:
         data_ndim, data_shape = y.ndim, y.shape
