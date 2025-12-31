@@ -554,17 +554,9 @@ class BaseHeader:
         """
         Extract any table-level metadata, e.g. keywords, comments, column metadata, from
         the table ``lines`` and update the OrderedDict ``meta`` in place.  This base
-        method extracts comment lines and stores them in ``meta`` for output.
+        method does nothing.
         """
-        if self.comment:
-            re_comment = re.compile(self.comment)
-            comment_lines = [x for x in lines if re_comment.match(x)]
-        else:
-            comment_lines = []
-        comment_lines = [re.sub('^' + self.comment, '', x).strip()
-                         for x in comment_lines]
-        if comment_lines:
-            meta.setdefault('table', {})['comments'] = comment_lines
+        pass
 
     def get_cols(self, lines):
         """Initialize the header Column objects from the table ``lines``.
@@ -611,11 +603,6 @@ class BaseHeader:
         for line in lines:
             if line.strip() and (not self.comment or not re_comment.match(line)):
                 yield line
-
-    def write_comments(self, lines, meta):
-        if self.write_comment is not False:
-            for comment in meta.get('comments', []):
-                lines.append(self.write_comment + comment)
 
     def write(self, lines):
         if self.start_line is not None:
@@ -1374,7 +1361,6 @@ class BaseReader(metaclass=MetaBaseReader):
         return table
 
     def write_header(self, lines, meta):
-        self.header.write_comments(lines, meta)
         self.header.write(lines)
 
     def write(self, table):

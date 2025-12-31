@@ -124,14 +124,8 @@ class FastBasic(metaclass=core.MetaBaseReader):
             try_float = {}
             try_string = {}
 
-        with _set_locale('C'):
-            data, comments = self.engine.read(try_int, try_float, try_string)
-        out = self.make_table(data, comments)
-
-        if self.return_header_chars:
-            out.meta['__ascii_fast_reader_header_chars__'] = self.engine.header_chars
-
-        return out
+        data = self.engine.read(try_int, try_float, try_string)
+        return Table(data, names=list(self.engine.get_names()))
 
     def make_table(self, data, comments):
         """Actually make the output table give the data and comments."""
