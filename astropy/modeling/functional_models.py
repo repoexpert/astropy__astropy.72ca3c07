@@ -448,30 +448,32 @@ class Shift(Fittable1DModel):
 
     Parameters
     ----------
-    offset : float
-        Offset to add to a coordinate.
+    offsets : float or a list of floats
+        offsets to be applied to a coordinate
+        if a list - each value in the list is an offset to be applied to a
+        column in the input coordinate array
     """
 
-    offset = Parameter(default=0)
+    offsets = Parameter(default=0)
     linear = True
 
     @property
     def input_units(self):
-        if self.offset.unit is None:
+        if self.offsets.unit is None:
             return None
-        return {self.inputs[0]: self.offset.unit}
+        return {self.inputs[0]: self.offsets.unit}
 
     @property
     def inverse(self):
         """One dimensional inverse Shift model function"""
         inv = self.copy()
-        inv.offset *= -1
+        inv.offsets *= -1
         return inv
 
     @staticmethod
-    def evaluate(x, offset):
+    def evaluate(x, offsets):
         """One dimensional Shift model function"""
-        return x + offset
+        return x + offsets
 
     @staticmethod
     def sum_of_implicit_terms(x):
@@ -482,11 +484,11 @@ class Shift(Fittable1DModel):
     def fit_deriv(x, *params):
         """One dimensional Shift model derivative with respect to parameter"""
 
-        d_offset = np.ones_like(x)
-        return [d_offset]
+        d_offsets = np.ones_like(x)
+        return [d_offsets]
 
     def _parameter_units_for_data_units(self, inputs_unit, outputs_unit):
-        return {'offset': outputs_unit[self.outputs[0]]}
+        return {'offsets': outputs_unit[self.outputs[0]]}
 
 
 class Scale(Fittable1DModel):
@@ -495,18 +497,18 @@ class Scale(Fittable1DModel):
 
     Parameters
     ----------
-    factor : float
-        Factor by which to scale a coordinate.
+    factors : float or a list of floats
+        scale for a coordinate
 
     Notes
     -----
 
-    If ``factor`` is a `~astropy.units.Quantity` then the units will be
+    If ``factors`` is a `~astropy.units.Quantity` then the units will be
     stripped before the scaling operation.
 
     """
 
-    factor = Parameter(default=1)
+    factors = Parameter(default=1)
     linear = True
     fittable = True
 
@@ -515,34 +517,34 @@ class Scale(Fittable1DModel):
 
     @property
     def input_units(self):
-        if self.factor.unit is None:
+        if self.factors.unit is None:
             return None
-        return {self.inputs[0]: self.factor.unit}
+        return {self.inputs[0]: self.factors.unit}
 
     @property
     def inverse(self):
         """One dimensional inverse Scale model function"""
         inv = self.copy()
-        inv.factor = 1 / self.factor
+        inv.factors = 1 / self.factors
         return inv
 
     @staticmethod
-    def evaluate(x, factor):
+    def evaluate(x, factors):
         """One dimensional Scale model function"""
-        if isinstance(factor, u.Quantity):
-            factor = factor.value
+        if isinstance(factors, u.Quantity):
+            factors = factors.value
 
-        return factor * x
+        return factors * x
 
     @staticmethod
     def fit_deriv(x, *params):
         """One dimensional Scale model derivative with respect to parameter"""
 
-        d_factor = x
-        return [d_factor]
+        d_factors = x
+        return [d_factors]
 
     def _parameter_units_for_data_units(self, inputs_unit, outputs_unit):
-        return {'factor': outputs_unit[self.outputs[0]]}
+        return {'factors': outputs_unit[self.outputs[0]]}
 
 
 class Multiply(Fittable1DModel):
