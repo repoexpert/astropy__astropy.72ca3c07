@@ -798,23 +798,11 @@ class Table:
 
         elif data is None:
             if names is None:
-                if dtype is None:
-                    if meta is not None:
-                        self.meta = deepcopy(meta) if copy else meta
-                    return
-                try:
-                    # No data nor names but dtype is available.  This must be
-                    # valid to initialize a structured array.
-                    dtype = np.dtype(dtype)
-                    names = dtype.names
-                    dtype = [dtype[name] for name in names]
-                except Exception:
-                    raise ValueError('dtype was specified but could not be '
-                                     'parsed for column names')
-            # names is guaranteed to be set at this point
-            init_func = self._init_from_list
-            n_cols = len(names)
-            data = [[]] * n_cols
+                return  # Empty table
+            else:
+                init_func = self._init_from_list
+                n_cols = len(names)
+                data = [[]] * n_cols
 
         else:
             raise ValueError(f'Data type {type(data)} not allowed to init Table')
