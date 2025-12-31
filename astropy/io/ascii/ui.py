@@ -480,7 +480,7 @@ def _guess(table, read_kwargs, format, fast_reader):
     # processing invalid inputs.  Note that OSError must fall through here
     # so one cannot simply catch any exception.
     guess_exception_classes = (core.InconsistentTableError, ValueError, TypeError,
-                               AttributeError, core.OptionalTableImportError,
+                               core.OptionalTableImportError,
                                core.ParameterError, cparser.CParserError)
 
     # Now cycle through each possible reader and associated keyword arguments.
