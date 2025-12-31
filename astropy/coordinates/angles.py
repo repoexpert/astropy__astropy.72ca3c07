@@ -357,11 +357,7 @@ class Angle(u.SpecificTypeQuantity):
             return s
 
         format_ufunc = np.vectorize(do_format, otypes=['U'])
-        result = format_ufunc(values)
-
-        if result.ndim == 0:
-            result = result[()]
-        return result
+        return format_ufunc(values)
 
     def wrap_at(self, wrap_angle, inplace=False):
         """
