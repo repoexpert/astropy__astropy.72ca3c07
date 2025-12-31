@@ -165,13 +165,6 @@ class CommentedHeader(Basic):
 
         return out
 
-    def write_header(self, lines, meta):
-        """
-        Write comment lines after, rather than before, the header.
-        """
-        self.header.write(lines)
-        self.header.write_comments(lines, meta)
-
 
 class TabHeaderSplitter(core.DefaultSplitter):
     """Split lines on tab and do not remove whitespace"""
