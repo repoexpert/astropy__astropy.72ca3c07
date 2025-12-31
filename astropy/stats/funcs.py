@@ -25,7 +25,7 @@ __all__ = ['gaussian_fwhm_to_sigma', 'gaussian_sigma_to_fwhm',
 
 __doctest_skip__ = ['binned_binom_proportion']
 __doctest_requires__ = {'binom_conf_interval': ['scipy'],
-                        'poisson_conf_interval': ['scipy']}
+                        'poisson_conf_interval': ['scipy.special']}
 
 
 gaussian_sigma_to_fwhm = 2.0 * math.sqrt(2.0 * math.log(2.0))
@@ -494,37 +494,19 @@ def binned_binom_proportion(x, success, bins=10, range=None,
     return bin_ctr, bin_halfwidth, p, perr
 
 
-def _check_poisson_conf_inputs(sigma, background, confidence_level, name):
-    if sigma != 1:
-        raise ValueError(f"Only sigma=1 supported for interval {name}")
-    if background != 0:
-        raise ValueError(f"background not supported for interval {name}")
-    if confidence_level is not None:
-        raise ValueError(f"confidence_level not supported for interval {name}")
-
-
-@deprecated_renamed_argument('conflevel', 'confidence_level', '4.0')
-def poisson_conf_interval(n, interval='root-n', sigma=1, background=0,
-                          confidence_level=None):
+def poisson_conf_interval(n, interval='root-n', sigma=1):
     r"""Poisson parameter confidence interval given observed counts
 
     Parameters
     ----------
     n : int or numpy.ndarray
         Number of counts (0 <= ``n``).
-    interval : {'root-n','root-n-0','pearson','sherpagehrels','frequentist-confidence', 'kraft-burrows-nousek'}, optional
+    interval : {'root-n','root-n-0','pearson','sherpagehrels','frequentist-confidence'}, optional
         Formula used for confidence interval. See notes for details.
         Default is ``'root-n'``.
     sigma : float, optional
         Number of sigma for confidence interval; only supported for
         the 'frequentist-confidence' mode.
-    background : float, optional
-        Number of counts expected from the background; only supported for
-        the 'kraft-burrows-nousek' mode. This number is assumed to be determined
-        from a large region so that the uncertainty on its value is negligible.
-    confidence_level : float, optional
-        Confidence level between 0 and 1; only supported for the
-        'kraft-burrows-nousek' mode.
 
     Returns
     -------
@@ -606,47 +588,6 @@ def poisson_conf_interval(n, interval='root-n', sigma=1, background=0,
     <https://ui.adsabs.harvard.edu/abs/2011arXiv1102.0822M>`_ for further
     details.
 
-    **6. 'kraft-burrows-nousek'** This is a Bayesian approach which allows
-    for the presence of a known background :math:`B` in the source signal
-    :math:`N`.
-    For a given confidence level :math:`CL` the confidence interval
-    :math:`[S_\mathrm{min}, S_\mathrm{max}]` is given by:
-
-    .. math::
-
-       CL = \int^{S_\mathrm{max}}_{S_\mathrm{min}} f_{N,B}(S)dS
-
-    where the function :math:`f_{N,B}` is:
-
-    .. math::
-
-       f_{N,B}(S) = C \frac{e^{-(S+B)}(S+B)^N}{N!}
-
-    and the normalization constant :math:`C`:
-
-    .. math::
-
-       C = \left[ \int_0^\infty \frac{e^{-(S+B)}(S+B)^N}{N!} dS \right] ^{-1}
-       = \left( \sum^N_{n=0} \frac{e^{-B}B^n}{n!}  \right)^{-1}
-
-    See `Kraft, Burrows, and Nousek (1991)
-    <https://ui.adsabs.harvard.edu/abs/1991ApJ...374..344K>`_ for further
-    details.
-
-    These formulas implement a positive, uniform prior.
-    `Kraft, Burrows, and Nousek (1991)
-    <https://ui.adsabs.harvard.edu/abs/1991ApJ...374..344K>`_ discuss this
-    choice in more detail and show that the problem is relatively
-    insensitive to the choice of prior.
-
-    This function has an optional dependency: Either `Scipy
-    <https://www.scipy.org/>`_ or `mpmath <http://mpmath.org/>`_  need
-    to be available (Scipy works only for N < 100).
-    This code is very intense numerically, which makes it much slower than
-    the other methods, in particular for large count numbers (above 1000
-    even with ``mpmath``). Fortunately, some of the other methods or a
-    Gaussian approximation usually work well in this regime.
-
     Examples
     --------
     >>> poisson_conf_interval(np.arange(10), interval='root-n').T
@@ -702,22 +643,19 @@ def poisson_conf_interval(n, interval='root-n', sigma=1, background=0,
     ...     7, interval='frequentist-confidence').T
     array([  4.41852954,  10.77028072])
 
-    >>> poisson_conf_interval(
-    ...     10, background=1.5, confidence_level=0.95,
-    ...     interval='kraft-burrows-nousek').T  # doctest: +FLOAT_CMP
-    array([[ 3.47894005, 16.113329533]])
-
     """  # noqa
 
     if not np.isscalar(n):
         n = np.asanyarray(n)
 
     if interval == 'root-n':
-        _check_poisson_conf_inputs(sigma, background, confidence_level, interval)
+        if sigma != 1:
+            raise ValueError("Only sigma=1 supported for interval %s" % interval)
         conf_interval = np.array([n - np.sqrt(n),
                                   n + np.sqrt(n)])
     elif interval == 'root-n-0':
-        _check_poisson_conf_inputs(sigma, background, confidence_level, interval)
+        if sigma != 1:
+            raise ValueError("Only sigma=1 supported for interval %s" % interval)
         conf_interval = np.array([n - np.sqrt(n),
                                   n + np.sqrt(n)])
         if np.isscalar(n):
@@ -726,15 +664,16 @@ def poisson_conf_interval(n, interval='root-n', sigma=1, background=0,
         else:
             conf_interval[1, n == 0] = 1
     elif interval == 'pearson':
-        _check_poisson_conf_inputs(sigma, background, confidence_level, interval)
+        if sigma != 1:
+            raise ValueError("Only sigma=1 supported for interval %s" % interval)
         conf_interval = np.array([n + 0.5 - np.sqrt(n + 0.25),
                                   n + 0.5 + np.sqrt(n + 0.25)])
     elif interval == 'sherpagehrels':
-        _check_poisson_conf_inputs(sigma, background, confidence_level, interval)
+        if sigma != 1:
+            raise ValueError("Only sigma=1 supported for interval %s" % interval)
         conf_interval = np.array([n - 1 - np.sqrt(n + 0.75),
                                   n + 1 + np.sqrt(n + 0.75)])
     elif interval == 'frequentist-confidence':
-        _check_poisson_conf_inputs(1., background, confidence_level, interval)
         import scipy.stats
         alpha = scipy.stats.norm.sf(sigma)
         conf_interval = np.array([0.5 * scipy.stats.chi2(2 * n).ppf(alpha),
@@ -744,29 +683,8 @@ def poisson_conf_interval(n, interval='root-n', sigma=1, background=0,
                 conf_interval[0] = 0
         else:
             conf_interval[0, n == 0] = 0
-    elif interval == 'kraft-burrows-nousek':
-        # Deprecation warning in Python 3.9 when N is float, so we force int,
-        # see https://github.com/astropy/astropy/issues/10832
-        if np.isscalar(n):
-            if not isinstance(n, int):
-                raise TypeError('Number of counts must be integer.')
-        elif not issubclass(n.dtype.type, np.integer):
-            raise TypeError('Number of counts must be integer.')
-
-        if confidence_level is None:
-            raise ValueError('Set confidence_level for method {}. (sigma is '
-                             'ignored.)'.format(interval))
-        confidence_level = np.asanyarray(confidence_level)
-        if np.any(confidence_level <= 0) or np.any(confidence_level >= 1):
-            raise ValueError('confidence_level must be a number between 0 and 1.')
-        background = np.asanyarray(background)
-        if np.any(background < 0):
-            raise ValueError('Background must be >= 0.')
-        conf_interval = np.vectorize(_kraft_burrows_nousek,
-                                     cache=True)(n, background, confidence_level)
-        conf_interval = np.vstack(conf_interval)
     else:
-        raise ValueError(f"Invalid method for Poisson confidence intervals: {interval}")
+        raise ValueError("Invalid method for Poisson confidence intervals: %s" % interval)
     return conf_interval
 
 
@@ -1072,231 +990,6 @@ def bootstrap(data, bootnum=100, samples=None, bootfunc=None):
             boot[i] = bootfunc(data[bootarr])
 
     return boot
-
-
-def _scipy_kraft_burrows_nousek(N, B, CL):
-    '''Upper limit on a poisson count rate
-
-    The implementation is based on Kraft, Burrows and Nousek
-    `ApJ 374, 344 (1991) <https://ui.adsabs.harvard.edu/abs/1991ApJ...374..344K>`_.
-    The XMM-Newton upper limit server uses the same formalism.
-
-    Parameters
-    ----------
-    N : int or np.int32/np.int64
-        Total observed count number
-    B : float or np.float32/np.float64
-        Background count rate (assumed to be known with negligible error
-        from a large background area).
-    CL : float or np.float32/np.float64
-       Confidence level (number between 0 and 1)
-
-    Returns
-    -------
-    S : source count limit
-
-    Notes
-    -----
-    Requires `scipy`. This implementation will cause Overflow Errors for about
-    N > 100 (the exact limit depends on details of how scipy was compiled).
-    See `~astropy.stats.mpmath_poisson_upper_limit` for an implementation that
-    is slower, but can deal with arbitrarily high numbers since it is based on
-    the `mpmath <http://mpmath.org/>`_ library.
-    '''
-
-    from scipy.optimize import brentq
-    from scipy.integrate import quad
-    from scipy.special import factorial
-
-    from math import exp
-
-    def eqn8(N, B):
-        n = np.arange(N + 1, dtype=np.float64)
-        return 1. / (exp(-B) * np.sum(np.power(B, n) / factorial(n)))
-
-    # The parameters of eqn8 do not vary between calls so we can calculate the
-    # result once and reuse it. The same is True for the factorial of N.
-    # eqn7 is called hundred times so "caching" these values yields a
-    # significant speedup (factor 10).
-    eqn8_res = eqn8(N, B)
-    factorial_N = float(math.factorial(N))
-
-    def eqn7(S, N, B):
-        SpB = S + B
-        return eqn8_res * (exp(-SpB) * SpB**N / factorial_N)
-
-    def eqn9_left(S_min, S_max, N, B):
-        return quad(eqn7, S_min, S_max, args=(N, B), limit=500)
-
-    def find_s_min(S_max, N, B):
-        '''
-        Kraft, Burrows and Nousek suggest to integrate from N-B in both
-        directions at once, so that S_min and S_max move similarly (see
-        the article for details). Here, this is implemented differently:
-        Treat S_max as the optimization parameters in func and then
-        calculate the matching s_min that has has eqn7(S_max) =
-        eqn7(S_min) here.
-        '''
-        y_S_max = eqn7(S_max, N, B)
-        if eqn7(0, N, B) >= y_S_max:
-            return 0.
-        else:
-            return brentq(lambda x: eqn7(x, N, B) - y_S_max, 0, N - B)
-
-    def func(s):
-        s_min = find_s_min(s, N, B)
-        out = eqn9_left(s_min, s, N, B)
-        return out[0] - CL
-
-    S_max = brentq(func, N - B, 100)
-    S_min = find_s_min(S_max, N, B)
-    return S_min, S_max
-
-
-def _mpmath_kraft_burrows_nousek(N, B, CL):
-    '''Upper limit on a poisson count rate
-
-    The implementation is based on Kraft, Burrows and Nousek in
-    `ApJ 374, 344 (1991) <https://ui.adsabs.harvard.edu/abs/1991ApJ...374..344K>`_.
-    The XMM-Newton upper limit server used the same formalism.
-
-    Parameters
-    ----------
-    N : int or np.int32/np.int64
-        Total observed count number
-    B : float or np.float32/np.float64
-        Background count rate (assumed to be known with negligible error
-        from a large background area).
-    CL : float or np.float32/np.float64
-       Confidence level (number between 0 and 1)
-
-    Returns
-    -------
-    S : source count limit
-
-    Notes
-    -----
-    Requires the `mpmath <http://mpmath.org/>`_ library.  See
-    `~astropy.stats.scipy_poisson_upper_limit` for an implementation
-    that is based on scipy and evaluates faster, but runs only to about
-    N = 100.
-    '''
-    from mpmath import mpf, factorial, findroot, fsum, power, exp, quad
-
-    # We convert these values to float. Because for some reason,
-    # mpmath.mpf cannot convert from numpy.int64
-    N = mpf(float(N))
-    B = mpf(float(B))
-    CL = mpf(float(CL))
-    tol = 1e-4
-
-    def eqn8(N, B):
-        sumterms = [power(B, n) / factorial(n) for n in range(int(N) + 1)]
-        return 1. / (exp(-B) * fsum(sumterms))
-
-    eqn8_res = eqn8(N, B)
-    factorial_N = factorial(N)
-
-    def eqn7(S, N, B):
-        SpB = S + B
-        return eqn8_res * (exp(-SpB) * SpB**N / factorial_N)
-
-    def eqn9_left(S_min, S_max, N, B):
-        def eqn7NB(S):
-            return eqn7(S, N, B)
-        return quad(eqn7NB, [S_min, S_max])
-
-    def find_s_min(S_max, N, B):
-        '''
-        Kraft, Burrows and Nousek suggest to integrate from N-B in both
-        directions at once, so that S_min and S_max move similarly (see
-        the article for details). Here, this is implemented differently:
-        Treat S_max as the optimization parameters in func and then
-        calculate the matching s_min that has has eqn7(S_max) =
-        eqn7(S_min) here.
-        '''
-        y_S_max = eqn7(S_max, N, B)
-        # If B > N, then N-B, the "most probable" values is < 0
-        # and thus s_min is certainly 0.
-        # Note: For small N, s_max is also close to 0 and root finding
-        # might find the wrong root, thus it is important to handle this
-        # case here and return the analytical answer (s_min = 0).
-        if (B >= N) or (eqn7(0, N, B) >= y_S_max):
-            return 0.
-        else:
-            def eqn7ysmax(x):
-                return eqn7(x, N, B) - y_S_max
-            return findroot(eqn7ysmax, [0., N - B], solver='ridder',
-                            tol=tol)
-
-    def func(s):
-        s_min = find_s_min(s, N, B)
-        out = eqn9_left(s_min, s, N, B)
-        return out - CL
-
-    # Several numerical problems were found prevent the solvers from finding
-    # the roots unless the starting values are very close to the final values.
-    # Thus, this primitive, time-wasting, brute-force stepping here to get
-    # an interval that can be fed into the ridder solver.
-    s_max_guess = max(N - B, 1.)
-    while func(s_max_guess) < 0:
-        s_max_guess += 1
-    S_max = findroot(func, [s_max_guess - 1, s_max_guess], solver='ridder',
-                     tol=tol)
-    S_min = find_s_min(S_max, N, B)
-    return float(S_min), float(S_max)
-
-
-def _kraft_burrows_nousek(N, B, CL):
-    '''Upper limit on a poisson count rate
-
-    The implementation is based on Kraft, Burrows and Nousek in
-    `ApJ 374, 344 (1991) <https://ui.adsabs.harvard.edu/abs/1991ApJ...374..344K>`_.
-    The XMM-Newton upper limit server used the same formalism.
-
-    Parameters
-    ----------
-    N : int or np.int32/np.int64
-        Total observed count number
-    B : float or np.float32/np.float64
-        Background count rate (assumed to be known with negligible error
-        from a large background area).
-    CL : float or np.float32/np.float64
-       Confidence level (number between 0 and 1)
-
-    Returns
-    -------
-    S : source count limit
-
-    Notes
-    -----
-    This functions has an optional dependency: Either `scipy` or `mpmath
-    <http://mpmath.org/>`_  need to be available. (Scipy only works for
-    N < 100).
-    '''
-    try:
-        import scipy  # noqa
-        HAS_SCIPY = True
-    except ImportError:
-        HAS_SCIPY = False
-
-    try:
-        import mpmath  # noqa
-        HAS_MPMATH = True
-    except ImportError:
-        HAS_MPMATH = False
-
-    if HAS_SCIPY and N <= 100:
-        try:
-            return _scipy_kraft_burrows_nousek(N, B, CL)
-        except OverflowError:
-            if not HAS_MPMATH:
-                raise ValueError('Need mpmath package for input numbers this '
-                                 'large.')
-    if HAS_MPMATH:
-        return _mpmath_kraft_burrows_nousek(N, B, CL)
-
-    raise ImportError('Either scipy or mpmath are required.')
 
 
 def kuiper_false_positive_probability(D, N):
