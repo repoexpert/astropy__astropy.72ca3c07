@@ -158,11 +158,6 @@ def get_reader(Reader=None, Inputter=None, Outputter=None, **kwargs):
         List of names to include in fill_values.
     fill_exclude_names : list
         List of names to exclude from fill_values (applied after ``fill_include_names``).
-
-    Returns
-    -------
-    reader : `~astropy.io.ascii.BaseReader` subclass
-        ASCII format reader instance
     """
     # This function is a light wrapper around core._get_reader to provide a
     # public interface with a default Reader.
@@ -296,52 +291,8 @@ def read(table, guess=None, **kwargs):
         guess = _GUESS
 
     if guess:
-        # If ``table`` is probably an HTML file then tell guess function to add
-        # the HTML reader at the top of the guess list.  This is in response to
-        # issue #3691 (and others) where libxml can segfault on a long non-HTML
-        # file, thus prompting removal of the HTML reader from the default
-        # guess list.
-        new_kwargs['guess_html'] = _probably_html(table)
-
-        # If `table` is a filename or readable file object then read in the
-        # file now.  This prevents problems in Python 3 with the file object
-        # getting closed or left at the file end.  See #3132, #3013, #3109,
-        # #2001.  If a `readme` arg was passed that implies CDS format, in
-        # which case the original `table` as the data filename must be left
-        # intact.
-        if 'readme' not in new_kwargs:
-            encoding = kwargs.get('encoding')
-            try:
-                with get_readable_fileobj(table, encoding=encoding) as fileobj:
-                    table = fileobj.read()
-            except ValueError:  # unreadable or invalid binary file
-                raise
-            except Exception:
-                pass
-            else:
-                # Ensure that `table` has at least one \r or \n in it
-                # so that the core.BaseInputter test of
-                # ('\n' not in table and '\r' not in table)
-                # will fail and so `table` cannot be interpreted there
-                # as a filename.  See #4160.
-                if not re.search(r'[\r\n]', table):
-                    table = table + os.linesep
-
-                # If the table got successfully read then look at the content
-                # to see if is probably HTML, but only if it wasn't already
-                # identified as HTML based on the filename.
-                if not new_kwargs['guess_html']:
-                    new_kwargs['guess_html'] = _probably_html(table)
-
-        # Get the table from guess in ``dat``.  If ``dat`` comes back as None
-        # then there was just one set of kwargs in the guess list so fall
-        # through below to the non-guess way so that any problems result in a
-        # more useful traceback.
         dat = _guess(table, new_kwargs, format, fast_reader)
-        if dat is None:
-            guess = False
-
-    if not guess:
+    else:
         if format is None:
             reader = get_reader(**new_kwargs)
             format = reader._format_name
@@ -385,70 +336,39 @@ read.__doc__ = core.READ_DOCSTRING
 
 
 def _guess(table, read_kwargs, format, fast_reader):
-    """
-    Try to read the table using various sets of keyword args.  Start with the
-    standard guess list and filter to make it unique and consistent with
-    user-supplied read keyword args.  Finally, if none of those work then
-    try the original user-supplied keyword args.
+    """Try to read the table using various sets of keyword args. First try the
+    original args supplied in the read() call. Then try the standard guess
+    keyword args. For each key/val pair specified explicitly in the read()
+    call make sure that if there is a corresponding definition in the guess
+    then it must have the same val.  If not then skip this guess."""
 
-    Parameters
-    ----------
-    table : str, file-like, list
-        Input table as a file name, file-like object, list of strings, or
-        single newline-separated string.
-    read_kwargs : dict
-        Keyword arguments from user to be supplied to reader
-    format : str
-        Table format
-    fast_reader : dict
-        Options for the C engine fast reader.  See read() function for details.
-
-    Returns
-    -------
-    dat : `~astropy.table.Table` or None
-        Output table or None if only one guess format was available
-    """
+    # If `table` is a readable file object then read in the file now.  This
+    # prevents problems in Python 3 with the file object getting closed or
+    # left at the file end.  See #3132, #3013, #3109, #2001.  If a `readme`
+    # arg was passed that implies CDS format, in which case the original
+    # `table` as the data filename must be left intact.
+    if 'readme' not in read_kwargs:
+        try:
+            with get_readable_fileobj(table) as fileobj:
+                table = fileobj.read()
+        except Exception:
+            pass
 
     # Keep a trace of all failed guesses kwarg
     failed_kwargs = []
-
-    # Get an ordered list of read() keyword arg dicts that will be cycled
-    # through in order to guess the format.
     full_list_guess = _get_guess_kwargs_list(read_kwargs)
 
-    # If a fast version of the reader is available, try that before the slow version
-    if (fast_reader['enable'] and format is not None and f'fast_{format}' in
-            core.FAST_CLASSES):
-        fast_kwargs = copy.deepcopy(read_kwargs)
+    if fast_reader and format is not None and f'fast_{format}' in \
+            core.FAST_CLASSES:
+        # If a fast version of the reader is available, try that before the slow version
+        fast_kwargs = read_kwargs.copy()
         fast_kwargs['Reader'] = core.FAST_CLASSES[f'fast_{format}']
         full_list_guess = [fast_kwargs] + full_list_guess
     else:
         fast_kwargs = None
 
-    # Filter the full guess list so that each entry is consistent with user kwarg inputs.
-    # This also removes any duplicates from the list.
-    filtered_guess_kwargs = []
-    fast_reader = read_kwargs.get('fast_reader')
-
+    # First try guessing
     for guess_kwargs in full_list_guess:
-        # If user specified slow reader then skip all fast readers
-        if (fast_reader['enable'] is False
-                and guess_kwargs['Reader'] in core.FAST_CLASSES.values()):
-            _read_trace.append({'kwargs': copy.deepcopy(guess_kwargs),
-                                'Reader': guess_kwargs['Reader'].__class__,
-                                'status': 'Disabled: reader only available in fast version',
-                                'dt': f'{0.0:.3f} ms'})
-            continue
-
-        # If user required a fast reader then skip all non-fast readers
-        if (fast_reader['enable'] == 'force'
-                and guess_kwargs['Reader'] not in core.FAST_CLASSES.values()):
-            _read_trace.append({'kwargs': copy.deepcopy(guess_kwargs),
-                                'Reader': guess_kwargs['Reader'].__class__,
-                                'status': 'Disabled: no fast version of reader available',
-                                'dt': f'{0.0:.3f} ms'})
-            continue
-
         guess_kwargs_ok = True  # guess_kwargs are consistent with user_kwargs?
         for key, val in read_kwargs.items():
             # Do guess_kwargs.update(read_kwargs) except that if guess_args has
@@ -464,30 +384,6 @@ def _guess(table, read_kwargs, format, fast_reader):
             # user supplies delimiter="|" but the guess wants to try delimiter=" ",
             # so skip the guess entirely.
             continue
-
-        # Add the guess_kwargs to filtered list only if it is not already there.
-        if guess_kwargs not in filtered_guess_kwargs:
-            filtered_guess_kwargs.append(guess_kwargs)
-
-    # If there are not at least two formats to guess then return no table
-    # (None) to indicate that guessing did not occur.  In that case the
-    # non-guess read() will occur and any problems will result in a more useful
-    # traceback.
-    if len(filtered_guess_kwargs) <= 1:
-        return None
-
-    # Define whitelist of exceptions that are expected from readers when
-    # processing invalid inputs.  Note that OSError must fall through here
-    # so one cannot simply catch any exception.
-    guess_exception_classes = (core.InconsistentTableError, ValueError, TypeError,
-                               AttributeError, core.OptionalTableImportError,
-                               core.ParameterError, cparser.CParserError)
-
-    # Now cycle through each possible reader and associated keyword arguments.
-    # Try to read the table using those args, and if an exception occurs then
-    # keep track of the failed guess and move on.
-    for guess_kwargs in filtered_guess_kwargs:
-        t0 = time.time()
         try:
             # If guessing will try all Readers then use strict req'ts on column names
             if 'Reader' not in read_kwargs:
@@ -496,32 +392,20 @@ def _guess(table, read_kwargs, format, fast_reader):
             reader = get_reader(**guess_kwargs)
 
             reader.guessing = True
-            dat = reader.read(table)
-            _read_trace.append({'kwargs': copy.deepcopy(guess_kwargs),
-                                'Reader': reader.__class__,
-                                'status': 'Success (guessing)',
-                                'dt': f'{(time.time() - t0) * 1000:.3f} ms'})
-            return dat
+            return reader.read(table)
 
-        except guess_exception_classes as err:
-            _read_trace.append({'kwargs': copy.deepcopy(guess_kwargs),
-                                'status': f'{err.__class__.__name__}: {str(err)}',
-                                'dt': f'{(time.time() - t0) * 1000:.3f} ms'})
+        except (core.InconsistentTableError, ValueError, TypeError,
+                AttributeError, core.OptionalTableImportError,
+                core.ParameterError, cparser.CParserError):
             failed_kwargs.append(guess_kwargs)
     else:
-        # Failed all guesses, try the original read_kwargs without column requirements
+        # failed all guesses, try the original read_kwargs without column requirements
         try:
             reader = get_reader(**read_kwargs)
-            dat = reader.read(table)
-            _read_trace.append({'kwargs': copy.deepcopy(read_kwargs),
-                                'Reader': reader.__class__,
-                                'status': 'Success with original kwargs without strict_names '
-                                          '(guessing)'})
-            return dat
+            return reader.read(table)
 
-        except guess_exception_classes as err:
-            _read_trace.append({'kwargs': copy.deepcopy(guess_kwargs),
-                                'status': f'{err.__class__.__name__}: {str(err)}'})
+        except (core.InconsistentTableError, ValueError, ImportError,
+                core.OptionalTableImportError, core.ParameterError, cparser.CParserError):
             failed_kwargs.append(read_kwargs)
             lines = ['\nERROR: Unable to guess table format with the guesses listed below:']
             for kwargs in failed_kwargs:
@@ -561,27 +445,8 @@ def _get_guess_kwargs_list(read_kwargs):
 
     This list can (and usually does) include duplicates.  This is a result
     of the order tuning, but these duplicates get removed later.
-
-    Parameters
-    ----------
-    read_kwargs : dict
-       User-supplied read keyword args
-
-    Returns
-    -------
-    guess_kwargs_list : list
-        List of read format keyword arg dicts
     """
     guess_kwargs_list = []
-
-    # If the table is probably HTML based on some heuristics then start with the
-    # HTML reader.
-    if read_kwargs.pop('guess_html', None):
-        guess_kwargs_list.append(dict(Reader=html.HTML))
-
-    # Start with ECSV because an ECSV file will be read by Basic.  This format
-    # has very specific header requirements and fails out quickly.
-    guess_kwargs_list.append(dict(Reader=ecsv.Ecsv))
 
     # Now try readers that accept the user-supplied keyword arguments
     # (actually include all here - check for compatibility of arguments later).
@@ -592,15 +457,25 @@ def _get_guess_kwargs_list(read_kwargs):
                    fastbasic.FastRdb, basic.Rdb,
                    fastbasic.FastTab, basic.Tab,
                    cds.Cds, daophot.Daophot, sextractor.SExtractor,
-                   ipac.Ipac, latex.Latex, latex.AASTex):
+                   ipac.Ipac, latex.Latex, latex.AASTex,
+                   html.HTML):
         guess_kwargs_list.append(dict(Reader=reader))
+
+    # The fast readers don't support all options, so fall back to the slow
+    # versions if the fast version fails.
+    guess_kwargs_list.extend([dict(Reader=basic.CommentedHeader),
+                              dict(Reader=basic.Rdb),
+                              dict(Reader=basic.Tab),
+                              dict(Reader=basic.Basic),
+                              dict(Reader=basic.NoHeader),
+                              dict(Reader=html.HTML)
+                              ])
 
     # Cycle through the basic-style readers using all combinations of delimiter
     # and quotechar.
-    for Reader in (fastbasic.FastCommentedHeader, basic.CommentedHeader,
-                   fastbasic.FastBasic, basic.Basic,
+    for Reader in (basic.CommentedHeader, fastbasic.FastBasic, basic.Basic,
                    fastbasic.FastNoHeader, basic.NoHeader):
-        for delimiter in ("|", ",", " ", r"\s"):
+        for delimiter in ("|", ",", " ", "\s"):
             for quotechar in ('"', "'"):
                 guess_kwargs_list.append(dict(
                     Reader=Reader, delimiter=delimiter, quotechar=quotechar))
@@ -760,11 +635,6 @@ def get_writer(Writer=None, fast_writer=True, **kwargs):
         List of names to exclude from output (applied after ``include_names``)
     fast_writer : bool
         Whether to use the fast Cython writer.
-
-    Returns
-    -------
-    writer : `~astropy.io.ascii.BaseReader` subclass
-        ASCII format writer instance
     """
     if Writer is None:
         Writer = basic.Basic
