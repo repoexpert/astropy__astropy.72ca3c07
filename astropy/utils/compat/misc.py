@@ -7,7 +7,8 @@ be accessed from there.
 """
 
 import sys
-import functools
+import os
+from functools import wraps
 from contextlib import suppress
 
 
@@ -54,7 +55,7 @@ def override__dir__(f):
     """
     # http://bugs.python.org/issue12166
 
-    @functools.wraps(f)
+    @wraps(f)
     def override__dir__wrapper(self):
         members = set(object.__dir__(self))
         members.update(f(self))

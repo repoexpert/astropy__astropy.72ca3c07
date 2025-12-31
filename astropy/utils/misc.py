@@ -17,7 +17,6 @@ import traceback
 import unicodedata
 import locale
 import threading
-import re
 
 from contextlib import contextmanager
 from collections import defaultdict, OrderedDict

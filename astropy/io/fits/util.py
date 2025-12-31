@@ -1,5 +1,6 @@
 # Licensed under a 3-clause BSD style license - see PYFITS.rst
 
+import functools
 import gzip
 import itertools
 import io
@@ -208,7 +209,7 @@ def ignore_sigint(func):
     until the wrapped function is completed.
     """
 
-    @wraps(func)
+    @functools.wraps(func)
     def wrapped(*args, **kwargs):
         # Get the name of the current thread and determine if this is a single
         # threaded application
