@@ -1334,30 +1334,13 @@ class Quantity(np.ndarray):
         try:
             _value = value.to_value(self.unit)
         except AttributeError:
-            # We're not a Quantity, so let's try a more general conversion.
-            # Plain arrays will be converted to dimensionless in the process,
-            # but anything with a unit attribute will use that.
             try:
-                as_quantity = Quantity(value)
-                _value = as_quantity.to_value(self.unit)
-            except TypeError:
-                # Could not make a Quantity.  Maybe masked printing?
-                # Note: masked quantities do not work very well, but no reason
-                # to break even repr and str.
-                if (value is np.ma.masked_print_option and
-                        self.dtype.kind == 'O'):
-                    return value
+                _value = dimensionless_unscaled.to(self.unit, value)
+            except UnitsError as exc:
+                if can_have_arbitrary_unit(value):
+                    _value = value
                 else:
-                    raise
-
-            except UnitsError:
-                # last chance: if this was not something with a unit
-                # and is all 0, inf, or nan, we treat it as arbitrary unit.
-                if (not hasattr(value, 'unit') and
-                        can_have_arbitrary_unit(as_quantity.value)):
-                    _value = as_quantity.value
-                else:
-                    raise
+                    raise exc
 
         if check_precision:
             # If, e.g., we are casting double to float, we want to fail if
