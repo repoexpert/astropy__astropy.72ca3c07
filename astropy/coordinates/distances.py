@@ -61,17 +61,12 @@ class Distance(u.SpecificTypeQuantity):
         See `~astropy.units.Quantity`.
     ndmin : int, optional
         See `~astropy.units.Quantity`.
-    allow_negative : bool, optional
-        Whether to allow negative distances (which are possible is some
-        cosmologies).  Default: ``False``.
 
     Raises
     ------
     `~astropy.units.UnitsError`
         If the ``unit`` is not a distance.
     ValueError
-        If value specified is less than 0 and ``allow_negative=False``.
-
         If ``z`` is provided with a ``unit`` or ``cosmology`` is provided
         when ``z`` is *not* given, or ``value`` is given as well as ``z``.
 
@@ -95,7 +90,7 @@ class Distance(u.SpecificTypeQuantity):
 
     def __new__(cls, value=None, unit=None, z=None, cosmology=None,
                 distmod=None, parallax=None, dtype=None, copy=True, order=None,
-                subok=False, ndmin=0, allow_negative=False):
+                subok=False, ndmin=0):
 
         if z is not None:
             if value is not None or distmod is not None:
@@ -150,24 +145,6 @@ class Distance(u.SpecificTypeQuantity):
                 # but a copy is already made, so no longer necessary
                 copy = False
 
-                if np.any(parallax < 0):
-                    if allow_negative:
-                        warnings.warn(
-                            "Negative parallaxes are converted to NaN "
-                            "distances even when `allow_negative=True`, "
-                            "because negative parallaxes cannot be transformed "
-                            "into distances. See discussion in this paper: "
-                            "https://arxiv.org/abs/1507.02105", AstropyWarning)
-                    else:
-                        raise ValueError("Some parallaxes are negative, which "
-                                         "are notinterpretable as distances. "
-                                         "See the discussion in this paper: "
-                                         "https://arxiv.org/abs/1507.02105 . "
-                                         "If you want parallaxes to pass "
-                                         "through, with negative parallaxes "
-                                         "instead becoming NaN, use the "
-                                         "`allow_negative=True` argument.")
-
             elif value is None:
                 raise ValueError('None of `value`, `z`, `distmod`, or '
                                  '`parallax` were given to Distance '
@@ -177,15 +154,6 @@ class Distance(u.SpecificTypeQuantity):
         distance = super().__new__(
             cls, value, unit, dtype=dtype, copy=copy, order=order,
             subok=subok, ndmin=ndmin)
-
-        # This invalid catch block can be removed when the minimum numpy
-        # version is >= 1.19 (NUMPY_LT_1_19)
-        with np.errstate(invalid='ignore'):
-            any_negative = np.any(distance.value < 0)
-
-        if not allow_negative and any_negative:
-            raise ValueError("Distance must be >= 0.  Use the argument "
-                             "'allow_negative=True' to allow negative values.")
 
         return distance
 
