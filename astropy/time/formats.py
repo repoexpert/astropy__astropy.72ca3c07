@@ -29,7 +29,7 @@ __all__ = ['TimeFormat', 'TimeJD', 'TimeMJD', 'TimeFromEpoch', 'TimeUnix',
            'TimeDeltaFormat', 'TimeDeltaSec', 'TimeDeltaJD',
            'TimeEpochDateString', 'TimeBesselianEpochString',
            'TimeJulianEpochString', 'TIME_FORMATS', 'TIME_DELTA_FORMATS',
-           'TimezoneInfo', 'TimeDeltaDatetime', 'TimeDatetime64', 'TimeYMDHMS',
+           'TimezoneInfo', 'TimeDatetime64', 'TimeYMDHMS',
            'TimeNumeric', 'TimeDeltaNumeric']
 
 __doctest_skip__ = ['TimePlotDate']
@@ -1956,47 +1956,6 @@ class TimeDeltaJD(TimeDeltaNumeric):
     """Time delta in Julian days (86400 SI seconds)"""
     name = 'jd'
     unit = 1.
-
-
-class TimeDeltaDatetime(TimeDeltaFormat, TimeUnique):
-    """Time delta in datetime.timedelta"""
-    name = 'datetime'
-
-    def _check_val_type(self, val1, val2):
-        if not all(isinstance(val, datetime.timedelta) for val in val1.flat):
-            raise TypeError('Input values for {} class must be '
-                            'datetime.timedelta objects'.format(self.name))
-        if val2 is not None:
-            raise ValueError(
-                f'{self.name} objects do not accept a val2 but you provided {val2}')
-        return val1, None
-
-    def set_jds(self, val1, val2):
-        self._check_scale(self._scale)  # Validate scale.
-        iterator = np.nditer([val1, None, None],
-                             flags=['refs_ok', 'zerosize_ok'],
-                             op_dtypes=[None, np.double, np.double])
-
-        day = datetime.timedelta(days=1)
-        for val, jd1, jd2 in iterator:
-            jd1[...], other = divmod(val.item(), day)
-            jd2[...] = other / day
-
-        self.jd1, self.jd2 = day_frac(iterator.operands[-2],
-                                      iterator.operands[-1])
-
-    @property
-    def value(self):
-        iterator = np.nditer([self.jd1, self.jd2, None],
-                             flags=['refs_ok', 'zerosize_ok'],
-                             op_dtypes=[None, None, object])
-
-        for jd1, jd2, out in iterator:
-            jd1_, jd2_ = day_frac(jd1, jd2)
-            out[...] = datetime.timedelta(days=jd1_,
-                                          microseconds=jd2_ * 86400 * 1e6)
-
-        return self.mask_if_needed(iterator.operands[-1])
 
 
 def _validate_jd_for_storage(jd):

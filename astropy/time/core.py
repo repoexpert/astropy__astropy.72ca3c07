@@ -10,7 +10,7 @@ astronomy.
 import os
 import copy
 import operator
-from datetime import datetime, date, timedelta
+from datetime import datetime, date
 from time import strftime
 from warnings import warn
 
@@ -628,6 +628,7 @@ class TimeBase(ShapedLikeNDArray):
         tuple.  Note that if different instances share some but not all
         underlying data, setting the shape of one instance can make the other
         instance unusable.  Hence, it is strongly recommended to get new,
+
         reshaped instances with the ``reshape`` method.
 
         Raises
@@ -2079,7 +2080,7 @@ class Time(TimeBase):
                 other = getattr(other, out.scale)
         else:
             if other.scale is None:
-                out._set_scale('tai')
+                    out._set_scale('tai')
             else:
                 if self.scale not in TIME_TYPES[other.scale]:
                     raise TypeError("Cannot add Time and TimeDelta instances "
@@ -2128,7 +2129,7 @@ class TimeDelta(TimeBase):
     The allowed values for ``format`` can be listed with::
 
       >>> list(TimeDelta.FORMATS)
-      ['sec', 'jd', 'datetime']
+      ['sec', 'jd']
 
     Note that for time differences, the scale can be among three groups:
     geocentric ('tai', 'tt', 'tcg'), barycentric ('tcb', 'tdb'), and rotational
@@ -2187,7 +2188,8 @@ class TimeDelta(TimeBase):
                 self._set_scale(scale)
         else:
             if format is None:
-                format = 'datetime' if isinstance(val, timedelta) else 'jd'
+                from datetime import timedelta
+                format = 'jd'
 
             self._init_from_vals(val, val2, format, scale, copy)
 
@@ -2198,13 +2200,6 @@ class TimeDelta(TimeBase):
         out = super().replicate(*args, **kwargs)
         out.SCALES = self.SCALES
         return out
-
-    def to_datetime(self):
-        """
-        Convert to ``datetime.timedelta`` object.
-        """
-        tm = self.replicate(format='datetime')
-        return tm._shaped_like_input(tm._time.value)
 
     def _set_scale(self, scale):
         """
