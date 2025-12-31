@@ -227,7 +227,7 @@ class Pix2Sky_ZenithalPerspective(Pix2SkyProjection, Zenithal):
     def mu(self, value):
         if np.any(value == -1):
             raise InputParameterError(
-                "Zenithal perspective projection is not defined for mu = -1")
+                "Zenithal perspective projection is not defined for mu=-1")
 
     @property
     def inverse(self):
@@ -273,7 +273,7 @@ class Sky2Pix_ZenithalPerspective(Sky2PixProjection, Zenithal):
     def mu(self, value):
         if np.any(value == -1):
             raise InputParameterError(
-                "Zenithal perspective projection is not defined for mu = -1")
+                "Zenithal perspective projection is not defined for mu=-1")
 
     @property
     def inverse(self):
@@ -751,15 +751,9 @@ class Pix2Sky_CylindricalPerspective(Pix2SkyProjection, Cylindrical):
 
     @mu.validator
     def mu(self, value):
-        if np.any(value == -self.lam):
+        if np.any(value == -1):
             raise InputParameterError(
-                "CYP projection is not defined for mu = -lambda")
-
-    @lam.validator
-    def lam(self, value):
-        if np.any(value == -self.mu):
-            raise InputParameterError(
-                "CYP projection is not defined for lambda = -mu")
+                "CYP projection is not defined for mu=-lambda")
 
     @property
     def inverse(self):
@@ -798,15 +792,9 @@ class Sky2Pix_CylindricalPerspective(Sky2PixProjection, Cylindrical):
 
     @mu.validator
     def mu(self, value):
-        if np.any(value == -self.lam):
+        if np.any(value == -1):
             raise InputParameterError(
-                "CYP projection is not defined for mu = -lambda")
-
-    @lam.validator
-    def lam(self, value):
-        if np.any(value == -self.mu):
-            raise InputParameterError(
-                "CYP projection is not defined for lambda = -mu")
+                "CYP projection is not defined for mu=-lambda")
 
     @property
     def inverse(self):
@@ -898,8 +886,8 @@ class Pix2Sky_PlateCarree(Pix2SkyProjection, Cylindrical):
     @staticmethod
     def evaluate(x, y):
         # The intermediate variables are only used here for clarity
-        phi = np.array(x, copy=True)
-        theta = np.array(y, copy=True)
+        phi = np.rad2deg(x)
+        theta = np.rad2deg(y)
 
         return phi, theta
 
@@ -925,8 +913,8 @@ class Sky2Pix_PlateCarree(Sky2PixProjection, Cylindrical):
     @staticmethod
     def evaluate(phi, theta):
         # The intermediate variables are only used here for clarity
-        x = np.array(phi, copy=True)
-        y = np.array(theta, copy=True)
+        x = np.asarray(np.deg2rad(phi)) +0.
+        y = np.asarray(np.deg2rad(theta)) +0.
 
         return x, y
 
