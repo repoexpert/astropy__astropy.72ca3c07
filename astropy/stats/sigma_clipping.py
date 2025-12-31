@@ -417,9 +417,7 @@ class SigmaClip:
         if masked:
             # create an output masked array
             if copy:
-                filtered_data = np.ma.MaskedArray(data,
-                                                  ~np.isfinite(filtered_data),
-                                                  copy=True)
+                filtered_data = np.ma.masked_invalid(filtered_data)
             else:
                 # ignore RuntimeWarnings for comparisons with NaN data values
                 with np.errstate(invalid='ignore'):
