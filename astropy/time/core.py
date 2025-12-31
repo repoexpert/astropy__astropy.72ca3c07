@@ -331,19 +331,12 @@ class TimeBase(ShapedLikeNDArray):
     def __getnewargs__(self):
         return (self._time,)
 
-    def _init_from_vals(self, val, val2, format, scale, copy,
-                        precision=None, in_subfmt=None, out_subfmt=None):
+    def _init_from_vals(self, val, val2, format, scale, copy):
         """
         Set the internal _format, scale, and _time attrs from user
         inputs.  This handles coercion into the correct shapes and
         some basic input validation.
         """
-        if precision is None:
-            precision = 3
-        if in_subfmt is None:
-            in_subfmt = '*'
-        if out_subfmt is None:
-            out_subfmt = '*'
 
         # Coerce val into an array
         val = _make_array(val, copy)
@@ -369,8 +362,7 @@ class TimeBase(ShapedLikeNDArray):
         mask, val, val2 = _check_for_masked_and_fill(val, val2)
 
         # Parse / convert input values into internal jd1, jd2 based on format
-        self._time = self._get_time_fmt(val, val2, format, scale,
-                                        precision, in_subfmt, out_subfmt)
+        self._time = self._get_time_fmt(val, val2, format, scale)
         self._format = self._time.name
 
         # Hack from #9969 to allow passing the location value that has been
@@ -388,8 +380,7 @@ class TimeBase(ShapedLikeNDArray):
             self._time.jd1[mask] = 2451544.5  # Set to JD for 2000-01-01
             self._time.jd2[mask] = np.nan
 
-    def _get_time_fmt(self, val, val2, format, scale,
-                      precision, in_subfmt, out_subfmt):
+    def _get_time_fmt(self, val, val2, format, scale):
         """
         Given the supplied val, val2, format and scale try to instantiate
         the corresponding TimeFormat class to convert the input values into
@@ -427,7 +418,7 @@ class TimeBase(ShapedLikeNDArray):
         problems = {}
         for name, cls in formats:
             try:
-                return cls(val, val2, scale, precision, in_subfmt, out_subfmt)
+                return cls(val, val2, scale, self.precision, self.in_subfmt, self.out_subfmt)
             except UnitConversionError:
                 raise
             except (ValueError, TypeError) as err:
@@ -584,15 +575,14 @@ class TimeBase(ShapedLikeNDArray):
         Decimal precision when outputting seconds as floating point (int
         value between 0 and 9 inclusive).
         """
-        return self._time.precision
+        return self._precision
 
     @precision.setter
     def precision(self, val):
-        del self.cache
         if not isinstance(val, int) or val < 0 or val > 9:
             raise ValueError('precision attribute must be an int between '
                              '0 and 9')
-        self._time.precision = val
+        self._precision = val
 
     @property
     def in_subfmt(self):
@@ -600,25 +590,23 @@ class TimeBase(ShapedLikeNDArray):
         Unix wildcard pattern to select subformats for parsing string input
         times.
         """
-        return self._time.in_subfmt
+        return self._in_subfmt
 
     @in_subfmt.setter
     def in_subfmt(self, val):
-        self._time.in_subfmt = val
-        del self.cache
+        self._in_subfmt = val
 
     @property
     def out_subfmt(self):
         """
         Unix wildcard pattern to select subformats for outputting times.
         """
-        return self._time.out_subfmt
+        return self._out_subfmt
 
     @out_subfmt.setter
     def out_subfmt(self, val):
         # Setting the out_subfmt property here does validation of ``val``
-        self._time.out_subfmt = val
-        del self.cache
+        self._out_subfmt = val
 
     @property
     def shape(self):
@@ -645,7 +633,6 @@ class TimeBase(ShapedLikeNDArray):
 
     @shape.setter
     def shape(self, shape):
-        del self.cache
 
         # We have to keep track of arrays that were already reshaped,
         # since we may have to return those to their original shape if a later
@@ -797,7 +784,7 @@ class TimeBase(ShapedLikeNDArray):
     @property
     def value(self):
         """Time value(s) in current format"""
-        return self.to_value(self.format, None)
+        return self._shaped_like_input(self._time.to_value(parent=self))
 
     @property
     def masked(self):
@@ -985,6 +972,7 @@ class TimeBase(ShapedLikeNDArray):
 
         If ``copy`` is set to `True` then a full copy of the internal time arrays
         will be made.  By default the replica will use a reference to the
+
         original arrays when possible to save memory.  The internal time arrays
         are normally not changeable by the user so in most cases it should not
         be necessary to set ``copy`` to `True`.
@@ -1293,37 +1281,18 @@ class TimeBase(ShapedLikeNDArray):
         return self[self._advanced_index(self.argsort(axis), axis,
                                          keepdims=True)]
 
-    @property
-    def cache(self):
-        """
-        Return the cache associated with this instance.
-        """
-        return self._time.cache
-
-    @cache.deleter
-    def cache(self):
-        del self._time.cache
-
     def __getattr__(self, attr):
         """
         Get dynamic attributes to output format or do timescale conversion.
         """
         if attr in self.SCALES and self.scale is not None:
-            cache = self.cache['scale']
-            if attr not in cache:
-                if attr == self.scale:
-                    tm = self
-                else:
-                    tm = self.replicate()
-                    tm._set_scale(attr)
-                    if tm.shape:
-                        # Prevent future modification of cached array-like object
-                        tm.writeable = False
-                cache[attr] = tm
-            return cache[attr]
+            tm = self.replicate()
+            tm._set_scale(attr)
+            return tm
 
         elif attr in self.FORMATS:
-            return self.to_value(attr, subfmt=None)
+            tm = self.replicate(format=attr)
+            return tm.value
 
         elif attr in TIME_SCALES:  # allowed ones done above (self.SCALES)
             if self.scale is None:
@@ -1465,6 +1434,10 @@ class Time(TimeBase):
     copy : bool, optional
         Make a copy of the input values
     """
+    _precision = 3  # Precision when for seconds as floating point
+    _in_subfmt = '*'  # Select subformat for inputting string times
+    _out_subfmt = '*'  # Select subformat for outputting string times
+
     SCALES = TIME_SCALES
     """List of time scales"""
 
@@ -1509,20 +1482,19 @@ class Time(TimeBase):
             if not hasattr(self, 'location'):
                 self.location = None
 
-        if isinstance(val, Time):
-            # Update _time formatting parameters if explicitly specified
-            if precision is not None:
-                self._time.precision = precision
-            if in_subfmt is not None:
-                self._time.in_subfmt = in_subfmt
-            if out_subfmt is not None:
-                self._time.out_subfmt = out_subfmt
+        if precision is not None:
+            self.precision = precision
+        if in_subfmt is not None:
+            self.in_subfmt = in_subfmt
+        if out_subfmt is not None:
+            self.out_subfmt = out_subfmt
+
+        if isinstance(val, self.__class__):
             self.SCALES = TIME_TYPES[self.scale]
             if scale is not None:
                 self._set_scale(scale)
         else:
-            self._init_from_vals(val, val2, format, scale, copy,
-                                 precision, in_subfmt, out_subfmt)
+            self._init_from_vals(val, val2, format, scale, copy)
             self.SCALES = TIME_TYPES[self.scale]
 
         if self.location is not None and (self.location.size > 1
@@ -1937,7 +1909,6 @@ class Time(TimeBase):
         return self._delta_ut1_utc
 
     def _set_delta_ut1_utc(self, val):
-        del self.cache
         if hasattr(val, 'to'):  # Matches Quantity but also TimeDelta.
             val = val.to(u.second).value
         val = self._match_shape(val)
@@ -1988,7 +1959,6 @@ class Time(TimeBase):
         return self._delta_tdb_tt
 
     def _set_delta_tdb_tt(self, val):
-        del self.cache
         if hasattr(val, 'to'):  # Matches Quantity but also TimeDelta.
             val = val.to(u.second).value
         val = self._match_shape(val)
@@ -2013,19 +1983,13 @@ class Time(TimeBase):
 
             # we need a constant scale to calculate, which is guaranteed for
             # TimeDelta, but not for Time (which can be UTC)
-            out = self.replicate()
             if self.scale in other.SCALES:
+                out = self.replicate()
                 if other.scale not in (out.scale, None):
                     other = getattr(other, out.scale)
             else:
-                if other.scale is None:
-                    out._set_scale('tai')
-                else:
-                    if self.scale not in TIME_TYPES[other.scale]:
-                        raise TypeError("Cannot subtract Time and TimeDelta instances "
-                                        "with scales '{}' and '{}'"
-                                        .format(self.scale, other.scale))
-                    out._set_scale(other.scale)
+                out = getattr(self, (other.scale if other.scale is not None
+                                     else 'tai'))
             # remove attributes that are invalidated by changing time
             for attr in ('_delta_ut1_utc', '_delta_tdb_tt'):
                 if hasattr(out, attr):
@@ -2051,9 +2015,8 @@ class Time(TimeBase):
 
         out._time.jd1, out._time.jd2 = day_frac(jd1, jd2)
 
-        if other_is_delta:
-            # Go back to left-side scale if needed
-            out._set_scale(self.scale)
+        if other_is_delta and out.scale != self.scale:
+            return getattr(out, self.scale)
 
         return out
 
@@ -2073,19 +2036,13 @@ class Time(TimeBase):
         # ideally, we calculate in the scale of the Time item, since that is
         # what we want the output in, but this may not be possible, since
         # TimeDelta cannot be converted arbitrarily
-        out = self.replicate()
         if self.scale in other.SCALES:
+            out = self.replicate()
             if other.scale not in (out.scale, None):
                 other = getattr(other, out.scale)
         else:
-            if other.scale is None:
-                out._set_scale('tai')
-            else:
-                if self.scale not in TIME_TYPES[other.scale]:
-                    raise TypeError("Cannot add Time and TimeDelta instances "
-                                    "with scales '{}' and '{}'"
-                                    .format(self.scale, other.scale))
-                out._set_scale(other.scale)
+            out = getattr(self, (other.scale if other.scale is not None
+                                 else 'tai'))
         # remove attributes that are invalidated by changing time
         for attr in ('_delta_ut1_utc', '_delta_tdb_tt'):
             if hasattr(out, attr):
@@ -2096,8 +2053,8 @@ class Time(TimeBase):
 
         out._time.jd1, out._time.jd2 = day_frac(jd1, jd2)
 
-        # Go back to left-side scale if needed
-        out._set_scale(self.scale)
+        if out.scale != self.scale:
+            return getattr(out, self.scale)
 
         return out
 
@@ -2182,7 +2139,7 @@ class TimeDelta(TimeBase):
         return self
 
     def __init__(self, val, val2=None, format=None, scale=None, copy=False):
-        if isinstance(val, TimeDelta):
+        if isinstance(val, self.__class__):
             if scale is not None:
                 self._set_scale(scale)
         else:
