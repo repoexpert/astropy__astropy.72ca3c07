@@ -23,7 +23,7 @@ from astropy.io.fits.util import (_is_pseudo_unsigned, _unsigned_zero, _is_int,
                                   _get_array_mmap)
 
 from astropy.utils import lazyproperty
-from astropy.utils.exceptions import AstropyUserWarning
+from astropy.utils.exceptions import AstropyPendingDeprecationWarning
 
 try:
     from astropy.io.fits import compression
@@ -688,7 +688,7 @@ class CompImageHDU(BinTableHDU):
             warnings.warn('Failure matching header to a compressed image '
                           'HDU: The compression module is not available.\n'
                           'The HDU will be treated as a Binary Table HDU.',
-                          AstropyUserWarning)
+                          AstropyWarning)
             return False
         else:
             # Compression is supported but disabled; just pass silently (#92)

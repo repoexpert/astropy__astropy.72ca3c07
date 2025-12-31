@@ -333,7 +333,7 @@ class Angle(u.SpecificTypeQuantity):
 
                 if precision is not None:
                     def plain_unit_format(val):
-                        return ("{0:0." + str(precision) + "f}{1}").format(
+                        return ("{0:0." + str_precision) + "f}{1}".format(
                             val, unit_string)
                     func = plain_unit_format
                 else:
