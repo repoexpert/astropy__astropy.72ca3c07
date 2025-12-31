@@ -31,7 +31,7 @@ __all__ = ['Conf', 'conf', 'earth_orientation_table',
            'IERS', 'IERS_B', 'IERS_A', 'IERS_Auto',
            'FROM_IERS_B', 'FROM_IERS_A', 'FROM_IERS_A_PREDICTION',
            'TIME_BEFORE_IERS_RANGE', 'TIME_BEYOND_IERS_RANGE',
-           'IERS_A_FILE', 'IERS_A_URL', 'IERS_A_URL_MIRROR', 'IERS_A_README',
+           'IERS_A_FILE', 'IERS_A_URL', 'IERS_A_README',
            'IERS_B_FILE', 'IERS_B_URL', 'IERS_B_README',
            'IERSRangeError', 'IERSStaleWarning',
            'LeapSeconds', 'IERS_LEAP_SECOND_FILE', 'IERS_LEAP_SECOND_URL',
@@ -39,8 +39,7 @@ __all__ = ['Conf', 'conf', 'earth_orientation_table',
 
 # IERS-A default file name, URL, and ReadMe with content description
 IERS_A_FILE = 'finals2000A.all'
-IERS_A_URL = 'ftp://anonymous:mail%40astropy.org@gdc.cddis.eosdis.nasa.gov/pub/products/iers/finals2000A.all'  # noqa: E501
-IERS_A_URL_MIRROR = 'https://datacenter.iers.org/data/9/finals2000A.all'
+IERS_A_URL = 'http://maia.usno.navy.mil/ser7/finals2000A.all'
 IERS_A_README = get_pkg_data_filename('data/ReadMe.finals2000A')
 
 # IERS-B default file name, URL, and ReadMe with content description
@@ -122,9 +121,6 @@ class Conf(_config.ConfigNamespace):
     iers_auto_url = _config.ConfigItem(
         IERS_A_URL,
         'URL for auto-downloading IERS file data.')
-    iers_auto_url_mirror = _config.ConfigItem(
-        IERS_A_URL_MIRROR,
-        'Mirror URL for auto-downloading IERS file data.')
     remote_timeout = _config.ConfigItem(
         10.0,
         'Remote timeout downloading IERS file data (seconds).')
@@ -458,8 +454,8 @@ class IERS_A(IERS):
     Notes
     -----
     The IERS A file is not part of astropy.  It can be downloaded from
-    ``iers.IERS_A_URL`` or ``iers.IERS_A_URL_MIRROR``. See ``iers.__doc__``
-    for instructions on use in ``Time``, etc.
+    ``iers.IERS_A_URL``.  See ``iers.__doc__`` for instructions on how to use
+    it in ``Time``, etc.
     """
 
     iers_table = None
@@ -657,33 +653,30 @@ class IERS_Auto(IERS_A):
 
         """
         if not conf.auto_download:
-            cls.iers_table = IERS_B.open()
+            cls.iers_table = IERS.open()
             return cls.iers_table
-
-        all_urls = (conf.iers_auto_url, conf.iers_auto_url_mirror)
 
         if cls.iers_table is not None:
 
             # If the URL has changed, we need to redownload the file, so we
             # should ignore the internally cached version.
 
-            if cls.iers_table.meta.get('data_url') in all_urls:
+            if cls.iers_table.meta.get('data_url') == conf.iers_auto_url:
                 return cls.iers_table
 
         try:
-            filename = download_file(all_urls[0], sources=all_urls, cache=True)
+            filename = download_file(conf.iers_auto_url, cache=True)
         except Exception as err:
             # Issue a warning here, perhaps user is offline.  An exception
             # will be raised downstream when actually trying to interpolate
             # predictive values.
-            warn(AstropyWarning(
-                f'failed to download {" and ".join(all_urls)}, '
-                f'using local IERS-B: {err}'))
-            cls.iers_table = IERS_B.open()
+            warn(AstropyWarning('failed to download {}, using local IERS-B: {}'
+                                .format(conf.iers_auto_url, str(err))))
+            cls.iers_table = IERS.open()
             return cls.iers_table
 
         cls.iers_table = cls.read(file=filename)
-        cls.iers_table.meta['data_url'] = all_urls[0]
+        cls.iers_table.meta['data_url'] = str(conf.iers_auto_url)
 
         return cls.iers_table
 
@@ -733,29 +726,26 @@ class IERS_Auto(IERS_A):
             raise ValueError('IERS auto_max_age configuration value must be larger than 10 days')
 
         if (max_input_mjd > predictive_mjd and
-                (now_mjd - predictive_mjd) > auto_max_age):
-
-            all_urls = (conf.iers_auto_url, conf.iers_auto_url_mirror)
+               now_mjd - predictive_mjd > auto_max_age):
 
             # Get the latest version
             try:
-                filename = download_file(
-                    all_urls[0], sources=all_urls, cache="update")
+                clear_download_cache(conf.iers_auto_url)
+                filename = download_file(conf.iers_auto_url, cache=True)
             except Exception as err:
                 # Issue a warning here, perhaps user is offline.  An exception
                 # will be raised downstream when actually trying to interpolate
                 # predictive values.
-                warn(AstropyWarning(
-                    f'failed to download {" and ".join(all_urls)}: {err}.\n'
-                    'A coordinate or time-related '
-                    'calculation might be compromised or fail because the dates are '
-                    'not covered by the available IERS file.  See the '
-                    '"IERS data access" section of the astropy documentation '
-                    'for additional information on working offline.'))
+                warn(AstropyWarning('failed to download {}: {}.\n'
+                                    'A coordinate or time-related '
+                                    'calculation might be compromised or fail because the dates are '
+                                    'not covered by the available IERS file.  See the '
+                                    '"IERS data access" section of the astropy documentation '
+                                    'for additional information on working offline.'
+                                    .format(conf.iers_auto_url, str(err))))
                 return
 
             new_table = self.__class__.read(file=filename)
-            new_table.meta['data_url'] = str(all_urls[0])
 
             # New table has new values?
             if new_table['MJD'][-1] > self['MJD'][-1]:
