@@ -1856,7 +1856,7 @@ class Table:
     def __getitem__(self, item):
         if isinstance(item, str):
             return self.columns[item]
-        elif isinstance(item, (int, np.integer)):
+        elif isinstance(item, int):
             return self.Row(self, item)
         elif (isinstance(item, np.ndarray) and item.shape == () and item.dtype.kind == 'i'):
             return self.Row(self, item.item())
