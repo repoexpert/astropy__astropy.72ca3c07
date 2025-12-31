@@ -1404,10 +1404,8 @@ class TimeString(TimeUnique):
         # Select subformats based on current self.in_subfmt
         subfmts = self._select_subfmts(self.in_subfmt)
         # Be liberal in what we accept: convert bytes to ascii.
-        # Here .item() is needed for arrays with entries of unequal length,
-        # to strip trailing 0 bytes.
         to_string = (str if val1.dtype.kind == 'U' else
-                     lambda x: str(x.item(), encoding='ascii'))
+                     lambda x: str(x, encoding='ascii'))
         iterator = np.nditer([val1, None, None, None, None, None, None],
                              flags=['zerosize_ok'],
                              op_dtypes=[None] + 5 * [np.intc] + [np.double])
@@ -1864,7 +1862,7 @@ class TimeEpochDateString(TimeString):
         epoch_prefix = self.epoch_prefix
         # Be liberal in what we accept: convert bytes to ascii.
         to_string = (str if val1.dtype.kind == 'U' else
-                     lambda x: str(x.item(), encoding='ascii'))
+                     lambda x: str(x, encoding='ascii'))
         iterator = np.nditer([val1, None], op_dtypes=[val1.dtype, np.double],
                              flags=['zerosize_ok'])
         for val, years in iterator:
