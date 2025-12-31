@@ -745,29 +745,24 @@ def assert_is_spectral_unit(value):
 
 def pixel_scale(pixscale):
     """
-    Convert between pixel distances (in units of ``pix``) and other units,
+    Convert between pixel distances (in units of ``pix``) and angular units,
     given a particular ``pixscale``.
 
     Parameters
     ----------
     pixscale : `~astropy.units.Quantity`
-        The pixel scale either in units of <unit>/pixel or pixel/<unit>.
+        The pixel scale either in units of angle/pixel or pixel/angle.
     """
-
-    decomposed = pixscale.unit.decompose()
-    dimensions = dict(zip(decomposed.bases, decomposed.powers))
-    pix_power = dimensions.get(misc.pix, 0)
-
-    if pix_power == -1:
-        physical_unit = Unit(pixscale * misc.pix)
-    elif pix_power == 1:
-        physical_unit = Unit(misc.pix / pixscale)
+    if pixscale.unit.is_equivalent(si.arcsec/misc.pix):
+        pixscale_val = pixscale.to_value(si.radian/misc.pix)
+    elif pixscale.unit.is_equivalent(misc.pix/si.arcsec):
+        pixscale_val = (1/pixscale).to_value(si.radian/misc.pix)
     else:
-        raise UnitsError(
-                "The pixel scale unit must have"
-                " pixel dimensionality of 1 or -1.")
+        raise UnitsError("The pixel scale must be in angle/pixel or "
+                         "pixel/angle")
 
-    return Equivalency([(misc.pix, physical_unit)],
+    return Equivalency([(misc.pix, si.radian,
+                         lambda px: px*pixscale_val, lambda rad: rad/pixscale_val)],
                        "pixel_scale", {'pixscale': pixscale})
 
 
