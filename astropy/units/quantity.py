@@ -20,6 +20,7 @@ from .core import (Unit, dimensionless_unscaled, get_current_unit_registry,
                    UnitBase, UnitsError, UnitConversionError, UnitTypeError)
 from .utils import is_effectively_unity
 from .format.latex import Latex
+from astropy.utils import lazyproperty
 from astropy.utils.compat.misc import override__dir__
 from astropy.utils.exceptions import AstropyDeprecationWarning, AstropyWarning
 from astropy.utils.misc import isiterable
@@ -794,7 +795,7 @@ class Quantity(np.ndarray):
         return self._new_view(self.value * cgs_unit.scale,
                               cgs_unit / cgs_unit.scale)
 
-    @property
+    @lazyproperty
     def isscalar(self):
         """
         True if the `value` of this quantity is a scalar, or False if it
@@ -806,7 +807,7 @@ class Quantity(np.ndarray):
             (e.g. ``np.array(1)``), while this is True for quantities,
             since quantities cannot represent true numpy scalars.
         """
-        return not self.shape
+        return not isiterable(self.value)
 
     # This flag controls whether convenience conversion members, such
     # as `q.m` equivalent to `q.to_value(u.m)` are available.  This is
@@ -1033,7 +1034,7 @@ class Quantity(np.ndarray):
 
     def __getitem__(self, key):
         try:
-            out = super().__getitem__(key)
+            out = super(Quantity, self).__getitem__(key)
         except IndexError:
             # We want zero-dimensional Quantity objects to behave like scalars,
             # so they should raise a TypeError rather than an IndexError.
@@ -1041,13 +1042,14 @@ class Quantity(np.ndarray):
                 raise TypeError(
                     "'{cls}' object with a scalar value does not support "
                     "indexing".format(cls=self.__class__.__name__))
+
             else:
                 raise
         # For single elements, ndarray.__getitem__ returns scalars; these
         # need a new view as a Quantity.
         if not isinstance(out, np.ndarray):
             out = self._new_view(out)
-        return out
+        return self._new_view(out)
 
     def __setitem__(self, i, value):
         # update indices in info if the info property has been accessed
