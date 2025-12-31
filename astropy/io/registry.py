@@ -673,8 +673,7 @@ class UnifiedReadWrite:
             reader_doc += header
             reader_doc += re.sub('.', '=', header)
             reader_doc += os.linesep
-            if doc is not None:
-                reader_doc += inspect.cleandoc(doc)
+            reader_doc += inspect.cleandoc(doc)
 
         if out is None:
             import pydoc
