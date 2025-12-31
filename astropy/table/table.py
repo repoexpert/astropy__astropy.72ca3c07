@@ -1,6 +1,6 @@
 # Licensed under a 3-clause BSD style license - see LICENSE.rst
 
-from .index import TableIndices, TableLoc, TableILoc, TableLocIndices
+from .index import TableIndices, TableLoc, TableILoc
 
 import sys
 from collections import OrderedDict, defaultdict
@@ -972,14 +972,6 @@ class Table:
         and iloc work only with single-column indices.
         '''
         return TableLoc(self)
-
-    @property
-    def loc_indices(self):
-        """
-        Return a TableLocIndices object that can be used for retrieving
-        the row indices corresponding to given table index key value or values.
-        """
-        return TableLocIndices(self)
 
     @property
     def iloc(self):
