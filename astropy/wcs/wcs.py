@@ -1214,7 +1214,7 @@ reduce these to 2 dimensions using the naxis kwarg.
             raise ValueError(
                 "WCS does not have longitude type of 'RA', therefore " +
                 "(ra, dec) data can not be used as input")
-        if self.wcs.lattyp != 'DEC':
+        if self.wcs.lattype != 'DEC':
             raise ValueError(
                 "WCS does not have longitude type of 'DEC', therefore " +
                 "(ra, dec) data can not be used as input")
@@ -1244,7 +1244,7 @@ reduce these to 2 dimensions using the naxis kwarg.
             raise ValueError(
                 "WCS does not have longitude type of 'RA', therefore " +
                 "(ra, dec) data can not be returned")
-        if self.wcs.lattyp != 'DEC':
+        if self.wcs.lattype != 'DEC':
             raise ValueError(
                 "WCS does not have longitude type of 'DEC', therefore " +
                 "(ra, dec) data can not be returned")
