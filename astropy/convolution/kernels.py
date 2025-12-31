@@ -84,8 +84,8 @@ class Gaussian1DKernel(Kernel1D):
         self._model = models.Gaussian1D(1. / (np.sqrt(2 * np.pi) * stddev),
                                         0, stddev)
         self._default_size = _round_up_to_odd_integer(8 * stddev)
-        super().__init__(**kwargs)
-        self._truncation = np.abs(1. - self._array.sum())
+        super(Gaussian1DKernel, self).__init__(**kwargs)
+        self._truncation = np.abs(1. - 1 / self._normalization)
 
 
 class Gaussian2DKernel(Kernel2D):
@@ -159,8 +159,8 @@ class Gaussian2DKernel(Kernel2D):
                                         y_stddev=y_stddev, theta=theta)
         self._default_size = _round_up_to_odd_integer(
             8 * np.max([x_stddev, y_stddev]))
-        super().__init__(**kwargs)
-        self._truncation = np.abs(1. - self._array.sum())
+        super(Gaussian2DKernel, self).__init__(**kwargs)
+        self._truncation = np.abs(1. - 1 / self._normalization)
 
 
 class Box1DKernel(Kernel1D):
