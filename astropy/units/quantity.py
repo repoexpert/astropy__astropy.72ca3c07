@@ -1075,21 +1075,6 @@ class Quantity(np.ndarray):
         else:
             return len(self.value)
 
-    # Numerical types
-    def __float__(self):
-        try:
-            return float(self.to_value(dimensionless_unscaled))
-        except (UnitsError, TypeError):
-            raise TypeError('only dimensionless scalar quantities can be '
-                            'converted to Python scalars')
-
-    def __int__(self):
-        try:
-            return int(self.to_value(dimensionless_unscaled))
-        except (UnitsError, TypeError):
-            raise TypeError('only dimensionless scalar quantities can be '
-                            'converted to Python scalars')
-
     def __index__(self):
         # for indices, we do not want to mess around with scaling at all,
         # so unlike for float, int, we insist here on unscaled dimensionless
