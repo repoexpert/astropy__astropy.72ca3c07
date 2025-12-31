@@ -7,7 +7,7 @@ UT1) and time representations (e.g. JD, MJD, ISO 8601) that are used in
 astronomy.
 """
 
-import os
+
 import copy
 import operator
 from datetime import datetime, date, timedelta
@@ -406,7 +406,8 @@ class TimeBase(ShapedLikeNDArray):
             # uniquely identified by the format classes.
             formats = [(name, cls) for name, cls in self.FORMATS.items()
                        if issubclass(cls, TimeUnique)]
-
+            err_msg = ('any of the formats where the format keyword is '
+                       'optional {}'.format([name for name, cls in formats]))
             # AstropyTime is a pseudo-format that isn't in the TIME_FORMATS registry,
             # but try to guess it at the end.
             formats.append(('astropy_time', TimeAstropyTime))
@@ -422,30 +423,17 @@ class TimeBase(ShapedLikeNDArray):
                                                      sorted(self.FORMATS)))
         else:
             formats = [(format, self.FORMATS[format])]
+            err_msg = f'the format class {format}'
 
-        assert formats
-        problems = {}
-        for name, cls in formats:
+        for format, FormatClass in formats:
             try:
-                return cls(val, val2, scale, precision, in_subfmt, out_subfmt)
+                return FormatClass(val, val2, scale, precision, in_subfmt, out_subfmt)
             except UnitConversionError:
                 raise
-            except (ValueError, TypeError) as err:
-                # If ``format`` specified then there is only one possibility, so raise
-                # immediately and include the upstream exception message to make it
-                # easier for user to see what is wrong.
-                if len(formats) == 1:
-                    raise ValueError(
-                        f'Input values did not match the format class {format}:'
-                        + os.linesep
-                        + f'{err.__class__.__name__}: {err}'
-                    ) from err
-                else:
-                    problems[name] = err
+            except (ValueError, TypeError):
+                pass
         else:
-            raise ValueError(f'Input values did not match any of the formats '
-                             f'where the format keyword is optional: '
-                             f'{problems}') from problems[formats[0][0]]
+            raise ValueError(f'Input values did not match {err_msg}')
 
     @property
     def writeable(self):
