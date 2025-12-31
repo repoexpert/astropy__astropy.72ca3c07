@@ -93,36 +93,20 @@ def gcrs_precession_mat(equinox):
     return erfa.fw2m(gamb, phib, psib, epsa)
 
 
-def get_location_gcrs(location, obstime, ref_to_itrs, gcrs_to_ref):
-    """Create a GCRS frame at the location and obstime.
-
-    The reference frame z axis must point to the Celestial Intermediate Pole
-    (as is the case for CIRS and TETE).
-
-    This function is here to avoid location.get_gcrs(obstime), which would
-    recalculate matrices that are already available below (and return a GCRS
-    coordinate, rather than a frame with obsgeoloc and obsgeovel).  Instead,
-    it uses the private method that allows passing in the matrices.
-
-    """
-    obsgeoloc, obsgeovel = location._get_gcrs_posvel(obstime,
-                                                     ref_to_itrs, gcrs_to_ref)
-    return GCRS(obstime=obstime, obsgeoloc=obsgeoloc, obsgeovel=obsgeovel)
-
-
 # now the actual transforms
 
 @frame_transform_graph.transform(FunctionTransformWithFiniteDifference, GCRS, TETE)
 def gcrs_to_tete(gcrs_coo, tete_frame):
+    # first apply GCRS self transform to correct time and observatory position/velocity
+    gcrs_coo2 = gcrs_coo.transform_to(GCRS(obstime=tete_frame.obstime,
+                                           obsgeoloc=tete_frame.obsgeoloc,
+                                           obsgeovel=tete_frame.obsgeovel))
+
+    jd1, jd2 = get_jd12(tete_frame.obstime, 'tt')
     # Classical NPB matrix, IAU 2006/2000A
     # (same as in builtin_frames.utils.get_cip).
-    rbpn = erfa.pnm06a(*get_jd12(tete_frame.obstime, 'tt'))
-    # Get GCRS coordinates for the target observer location and time.
-    loc_gcrs = get_location_gcrs(tete_frame.location, tete_frame.obstime,
-                                 tete_to_itrs_mat(tete_frame.obstime, rbpn=rbpn),
-                                 rbpn)
-    gcrs_coo2 = gcrs_coo.transform_to(loc_gcrs)
-    # Now we are relative to the correct observer, do the transform to TETE.
+    rbpn = erfa.pnm06a(jd1, jd2)
+
     # These rotations are defined at the geocenter, but can be applied to
     # topocentric positions as well, assuming rigid Earth. See p57 of
     # https://www.usno.navy.mil/USNO/astronomical-applications/publications/Circular_179.pdf
@@ -132,16 +116,18 @@ def gcrs_to_tete(gcrs_coo, tete_frame):
 
 @frame_transform_graph.transform(FunctionTransformWithFiniteDifference, TETE, GCRS)
 def tete_to_gcrs(tete_coo, gcrs_frame):
-    # Compute the pn matrix, and then multiply by its transpose.
-    rbpn = erfa.pnm06a(*get_jd12(tete_coo.obstime, 'tt'))
+    # compute the pn matrix, and then multiply by its transpose
+
+    jd1, jd2 = get_jd12(tete_coo.obstime, 'tt')
+    # Classical NPB matrix, IAU 2006/2000A
+    # (same as in builtin_frames.utils.get_cip).
+    rbpn = erfa.pnm06a(jd1, jd2)
     newrepr = tete_coo.cartesian.transform(matrix_transpose(rbpn))
-    # We now have a GCRS vector for the input location and obstime.
-    # Turn it into a GCRS frame instance.
-    loc_gcrs = get_location_gcrs(tete_coo.location, tete_coo.obstime,
-                                 tete_to_itrs_mat(tete_coo.obstime, rbpn=rbpn),
-                                 rbpn)
-    gcrs = loc_gcrs.realize_frame(newrepr)
-    # Finally, do any needed offsets (no-op if same obstime and location)
+
+    gcrs = GCRS(newrepr, obstime=tete_coo.obstime, obsgeoloc=tete_coo.obsgeoloc,
+                obsgeovel=tete_coo.obsgeovel)
+
+    # now do any needed offsets (no-op if same obstime and 0 pos/vel)
     return gcrs.transform_to(gcrs_frame)
 
 
@@ -149,7 +135,8 @@ def tete_to_gcrs(tete_coo, gcrs_frame):
 def tete_to_itrs(tete_coo, itrs_frame):
     # first get us to TETE at the target obstime, and geocentric position
     tete_coo2 = tete_coo.transform_to(TETE(obstime=itrs_frame.obstime,
-                                           location=EARTH_CENTER))
+                                           obsgeoloc=[0, 0, 0]*u.km,
+                                           obsgeovel=[0, 0, 0]*u.km/u.s))
 
     # now get the pmatrix
     pmat = tete_to_itrs_mat(itrs_frame.obstime)
@@ -168,13 +155,31 @@ def itrs_to_tete(itrs_coo, tete_frame):
     return tete.transform_to(tete_frame)
 
 
+def get_location_gcrs(location, obstime, gcrs_to_cirs_matrix):
+    """Create a GCRS frame at given location and obstime.
+
+    Helper function that avoids location.get_gcrs (which would
+    trigger infinite recursion), and uses the already calculated
+    GCRS to CIRS matrix to calculate obsgeoloc and obsgeovel
+    required for GCRS.
+    """
+    # TODO: ideally, GCRS would just use a location too;
+    # See gh-10996.
+    gcrs_cart = (location.get_itrs(obstime, include_velocity=True)
+                 .transform_to(CIRS(obstime=obstime))
+                 .cartesian
+                 .transform(matrix_transpose(gcrs_to_cirs_matrix)))
+    return GCRS(obstime=obstime,
+                obsgeoloc=gcrs_cart.without_differentials(),
+                obsgeovel=gcrs_cart.differentials['s'].to_cartesian())
+
+
 @frame_transform_graph.transform(FunctionTransformWithFiniteDifference, GCRS, CIRS)
 def gcrs_to_cirs(gcrs_coo, cirs_frame):
     # first get the pmatrix
     pmat = gcrs_to_cirs_mat(cirs_frame.obstime)
     # Get GCRS coordinates for the target observer location and time.
-    loc_gcrs = get_location_gcrs(cirs_frame.location, cirs_frame.obstime,
-                                 cirs_to_itrs_mat(cirs_frame.obstime), pmat)
+    loc_gcrs = get_location_gcrs(cirs_frame.location, cirs_frame.obstime, pmat)
     gcrs_coo2 = gcrs_coo.transform_to(loc_gcrs)
     # Now we are relative to the correct observer, do the transform to CIRS.
     crepr = gcrs_coo2.cartesian.transform(pmat)
@@ -183,15 +188,13 @@ def gcrs_to_cirs(gcrs_coo, cirs_frame):
 
 @frame_transform_graph.transform(FunctionTransformWithFiniteDifference, CIRS, GCRS)
 def cirs_to_gcrs(cirs_coo, gcrs_frame):
-    # Compute the pmatrix, and then multiply by its transpose,
+    # compute the pmatrix, and then multiply by its transpose
     pmat = gcrs_to_cirs_mat(cirs_coo.obstime)
     newrepr = cirs_coo.cartesian.transform(matrix_transpose(pmat))
-    # We now have a GCRS vector for the input location and obstime.
-    # Turn it into a GCRS frame instance.
-    loc_gcrs = get_location_gcrs(cirs_coo.location, cirs_coo.obstime,
-                                 cirs_to_itrs_mat(cirs_coo.obstime), pmat)
+    # Transform to GCRS but still at the CIRS location and obstime.
+    loc_gcrs = get_location_gcrs(cirs_coo.location, cirs_coo.obstime, pmat)
     gcrs = loc_gcrs.realize_frame(newrepr)
-    # Finally, do any needed offsets (no-op if same obstime and location)
+    # now do any needed offsets (no-op if same obstime and pos/vel)
     return gcrs.transform_to(gcrs_frame)
 
 
