@@ -14,7 +14,6 @@ import os
 import sys
 import copy
 import time
-import warnings
 import contextlib
 import collections
 from io import StringIO
@@ -38,7 +37,7 @@ from .docs import READ_KWARG_TYPES, WRITE_KWARG_TYPES
 
 from astropy.table import Table, MaskedColumn
 from astropy.utils.data import get_readable_fileobj
-from astropy.utils.exceptions import AstropyWarning, AstropyDeprecationWarning
+from astropy.utils.exceptions import AstropyDeprecationWarning
 
 _read_trace = []
 
@@ -828,16 +827,6 @@ def write(table, output=None, format=None, Writer=None, fast_writer=True, *,
         table = new_tbl
     else:
         table = Table(table, names=names)
-
-    table0 = table[:0].copy()
-    core._apply_include_exclude_names(table0, kwargs.get('names'),
-                                      kwargs.get('include_names'), kwargs.get('exclude_names'))
-    diff_format_with_names = set(kwargs.get('formats', [])) - set(table0.colnames)
-
-    if diff_format_with_names:
-        warnings.warn(
-            'The keys {} specified in the formats argument does not match a column name.'
-            .format(diff_format_with_names), AstropyWarning)
 
     if table.has_mixin_columns:
         fast_writer = False
