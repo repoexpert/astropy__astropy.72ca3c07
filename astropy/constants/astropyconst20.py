@@ -5,15 +5,18 @@ See :mod:`astropy.constants` for a complete listing of constants defined
 in Astropy.
 """
 import warnings
+import itertools
 
-from astropy.utils import find_current_module
-from . import utils as _utils
+from .constant import Constant
 from . import codata2014, iau2015
 
 codata = codata2014
 iaudata = iau2015
 
-_utils._set_c(codata, iaudata, find_current_module())
+for _nm, _c in itertools.chain(sorted(vars(codata2014).items()),
+                               sorted(vars(iau2015).items())):
+    if (isinstance(_c, Constant) and _c.abbrev not in locals()):
+        locals()[_c.abbrev] = _c
 
 # Overwrite the following for consistency.
 # https://github.com/astropy/astropy/issues/8920
@@ -44,5 +47,3 @@ with warnings.catch_warnings():
 
 # Clean up namespace
 del warnings
-del find_current_module
-del _utils
