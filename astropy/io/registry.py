@@ -101,8 +101,7 @@ def get_formats(data_class=None, readwrite=None):
     rows = []
 
     for format_class in format_classes:
-        if (data_class is not None and not _is_best_match(
-                data_class, format_class[1], format_classes)):
+        if data_class is not None and format_class[1] is not data_class:
             continue
 
         has_read = 'Yes' if format_class in _readers else 'No'
@@ -409,7 +408,7 @@ def identify_format(origin, data_class_required, path, fileobj, args, kwargs):
     """
     valid_formats = []
     for data_format, data_class in _identifiers:
-        if _is_best_match(data_class_required, data_class, _identifiers):
+        if data_class is data_class_required:
             if _identifiers[(data_format, data_class)](
                     origin, path, fileobj, *args, **kwargs):
                 valid_formats.append(data_format)
@@ -440,16 +439,13 @@ def get_reader(data_format, data_class):
     reader : callable
         The registered reader function for this format and class.
     """
-    readers = [(fmt, cls) for fmt, cls in _readers if fmt == data_format]
-    for reader_format, reader_class in readers:
-        if _is_best_match(data_class, reader_class, readers):
-            return _readers[(reader_format, reader_class)]
+    if (data_format, data_class) in _readers:
+        return _readers[(data_format, data_class)]
     else:
         format_table_str = _get_format_table_str(data_class, 'Read')
-        raise IORegistryError(
-            "No reader defined for format '{}' and class '{}'.\n\nThe "
-            "available formats are:\n\n{}".format(
-                data_format, data_class.__name__, format_table_str))
+        raise Exception("No reader defined for format '{0}' and class '{1}'.\n"
+                        "The available formats are:\n\n{2}".format(
+                            data_format, data_class.__name__, format_table_str))
 
 
 def get_writer(data_format, data_class):
@@ -468,16 +464,13 @@ def get_writer(data_format, data_class):
     writer : callable
         The registered writer function for this format and class.
     """
-    writers = [(fmt, cls) for fmt, cls in _writers if fmt == data_format]
-    for writer_format, writer_class in writers:
-        if _is_best_match(data_class, writer_class, writers):
-            return _writers[(writer_format, writer_class)]
+    if (data_format, data_class) in _writers:
+        return _writers[(data_format, data_class)]
     else:
         format_table_str = _get_format_table_str(data_class, 'Write')
-        raise IORegistryError(
-            "No writer defined for format '{}' and class '{}'.\n\nThe "
-            "available formats are:\n\n{}".format(
-                data_format, data_class.__name__, format_table_str))
+        raise Exception("No writer defined for format '{0}' and class '{1}'.\n"
+                        "The available formats are:\n\n{2}".format(
+                            data_format, data_class.__name__, format_table_str))
 
 
 def read(cls, *args, format=None, cache=False, **kwargs):
@@ -517,22 +510,16 @@ def read(cls, *args, format=None, cache=False, **kwargs):
                 'read', cls, path, fileobj, args, kwargs)
 
         reader = get_reader(format, cls)
-        data = reader(*args, **kwargs)
+        table = reader(*args, **kwargs)
 
-        if not isinstance(data, cls):
-            # User has read with a subclass where only the parent class is
-            # registered.  This returns the parent class, so try coercing
-            # to desired subclass.
-            try:
-                data = cls(data)
-            except Exception:
-                raise TypeError('could not convert reader output to {} '
-                                'class.'.format(cls.__name__))
+        if not isinstance(table, cls):
+            raise TypeError(
+                "reader should return a {0} instance".format(cls.__name__))
     finally:
         if ctx is not None:
             ctx.__exit__(*sys.exc_info())
 
-    return data
+    return table
 
 
 def write(data, *args, format=None, **kwargs):
@@ -561,26 +548,6 @@ def write(data, *args, format=None, **kwargs):
 
     writer = get_writer(format, data.__class__)
     writer(data, *args, **kwargs)
-
-
-def _is_best_match(class1, class2, format_classes):
-    """
-    Determine if class2 is the "best" match for class1 in the list
-    of classes.  It is assumed that (class2 in classes) is True.
-    class2 is the the best match if:
-
-    - ``class1`` is a subclass of ``class2`` AND
-    - ``class2`` is the nearest ancestor of ``class1`` that is in classes
-      (which includes the case that ``class1 is class2``)
-    """
-    if issubclass(class1, class2):
-        classes = {cls for fmt, cls in format_classes}
-        for parent in class1.__mro__:
-            if parent is class2:  # class2 is closest registered ancestor
-                return True
-            if parent in classes:  # class2 was superceded
-                return False
-    return False
 
 
 def _get_valid_format(mode, cls, path, fileobj, args, kwargs):
