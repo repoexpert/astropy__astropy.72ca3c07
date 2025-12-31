@@ -97,7 +97,7 @@ def get_formats(data_class=None, readwrite=None):
     """
     from astropy.table import Table
 
-    format_classes = sorted(set(_readers) | set(_writers), key=itemgetter(0))
+    format_classes = sorted(set(_readers) | set(_writers))
     rows = []
 
     for format_class in format_classes:
@@ -599,9 +599,9 @@ def _get_valid_format(mode, cls, path, fileobj, args, kwargs):
                               "The available formats are:\n"
                               "{}".format(format_table_str))
     elif len(valid_formats) > 1:
-        raise IORegistryError(
-            "Format is ambiguous - options are: {}".format(
-                ', '.join(sorted(valid_formats, key=itemgetter(0)))))
+        raise Exception(
+            "Format is ambiguous - options are: {0}".format(
+                ', '.join(sorted(valid_formats))))
 
     return valid_formats[0]
 
