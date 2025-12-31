@@ -16,7 +16,7 @@ from .utils import ellipse_extent
 __all__ = ['AiryDisk2D', 'Moffat1D', 'Moffat2D', 'Box1D', 'Box2D', 'Const1D',
            'Const2D', 'Ellipse2D', 'Disk2D', 'Gaussian1D', 'Gaussian2D',
            'Linear1D', 'Lorentz1D', 'RickerWavelet1D', 'RickerWavelet2D',
-           'RedshiftScaleFactor', 'Multiply', 'Planar2D', 'Scale',
+           'Multiply', 'Planar2D', 'Scale',
            'Sersic1D', 'Sersic2D', 'Shift', 'Sine1D', 'Trapezoid1D',
            'TrapezoidDisk2D', 'Ring2D', 'Voigt1D', 'KingProjectedAnalytic1D',
            'Exponential1D', 'Logarithmic1D']
@@ -580,46 +580,6 @@ class Multiply(Fittable1DModel):
 
     def _parameter_units_for_data_units(self, inputs_unit, outputs_unit):
         return {'factor': outputs_unit[self.outputs[0]]}
-
-
-class RedshiftScaleFactor(Fittable1DModel):
-    """
-    One dimensional redshift scale factor model.
-
-    Parameters
-    ----------
-    z : float
-        Redshift value.
-
-    Notes
-    -----
-    Model formula:
-
-        .. math:: f(x) = x (1 + z)
-    """
-
-    z = Parameter(description='redshift', default=0)
-
-    @staticmethod
-    def evaluate(x, z):
-        """One dimensional RedshiftScaleFactor model function"""
-
-        return (1 + z) * x
-
-    @staticmethod
-    def fit_deriv(x, z):
-        """One dimensional RedshiftScaleFactor model derivative"""
-
-        d_z = x
-        return [d_z]
-
-    @property
-    def inverse(self):
-        """Inverse RedshiftScaleFactor model"""
-
-        inv = self.copy()
-        inv.z = 1.0 / (1.0 + self.z) - 1.0
-        return inv
 
 
 class Sersic1D(Fittable1DModel):
