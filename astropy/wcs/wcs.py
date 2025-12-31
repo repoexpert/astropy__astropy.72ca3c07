@@ -749,8 +749,9 @@ reduce these to 2 dimensions using the naxis kwarg.
                 try:
                     # classes that inherit from WCS and define naxis1/2
                     # do not require a header parameter
-                    naxis1, naxis2 = self.pixel_shape
-                except (AttributeError, TypeError):
+                    naxis1 = self._naxis1
+                    naxis2 = self._naxis2
+                except AttributeError:
                     warnings.warn(
                         "Need a valid header in order to calculate footprint\n", AstropyUserWarning)
                     return None
@@ -2807,12 +2808,26 @@ reduce these to 2 dimensions using the naxis kwarg.
 
         with open(filename, mode='w') as f:
             f.write(comments)
-            f.write(f'{coordsys}\n')
+            f.write('{}\n'.format(coordsys))
             f.write('polygon(')
-            ftpr = self.calc_footprint()
-            if ftpr is not None:
-                ftpr.tofile(f, sep=',')
-                f.write(f') # color={color}, width={width:d} \n')
+            self.calc_footprint().tofile(f, sep=',')
+            f.write(') # color={0}, width={1:d} \n'.format(color, width))
+
+    @property
+    def _naxis1(self):
+        return self._naxis[0]
+
+    @_naxis1.setter
+    def _naxis1(self, value):
+        self._naxis[0] = value
+
+    @property
+    def _naxis2(self):
+        return self._naxis[1]
+
+    @_naxis2.setter
+    def _naxis2(self, value):
+        self._naxis[1] = value
 
     def _get_naxis(self, header=None):
         _naxis = []
