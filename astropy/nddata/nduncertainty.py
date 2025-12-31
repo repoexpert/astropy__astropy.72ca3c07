@@ -430,7 +430,7 @@ class UnknownUncertainty(NDUncertainty):
         """
         return None
 
-    def _convert_uncertainty(self, other_uncert):
+    def _convert_uncertainty(other_uncert):
         """Raise an Exception because unknown uncertainty types cannot
         implement propagation.
         """
