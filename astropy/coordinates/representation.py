@@ -5,7 +5,6 @@ coordinates.
 """
 
 import abc
-import functools
 import operator
 import inspect
 import warnings
