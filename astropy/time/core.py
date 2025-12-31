@@ -797,7 +797,7 @@ class TimeBase(ShapedLikeNDArray):
     @property
     def value(self):
         """Time value(s) in current format"""
-        return self.to_value(self.format, None)
+        return self._shaped_like_input(self._time.value)
 
     @property
     def masked(self):

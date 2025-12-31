@@ -334,46 +334,12 @@ class TimeFormat(metaclass=TimeFormatMeta):
         """
         raise NotImplementedError
 
-    def to_value(self, parent=None, out_subfmt=None):
-        """
-        Return time representation from internal jd1 and jd2 in specified
-        ``out_subfmt``.
-
-        This is the base method that ignores ``parent`` and uses the ``value``
-        property to compute the output. This is done by temporarily setting
-        ``self.out_subfmt`` and calling ``self.value``. This is required for
-        legacy Format subclasses prior to astropy 4.0  New code should instead
-        implement the value functionality in ``to_value()`` and then make the
-        ``value`` property be a simple call to ``self.to_value()``.
-
-        Parameters
-        ----------
-        parent : obj
-            Parent `~astropy.time.Time` object associated with this
-            `~astropy.time.TimeFormat` object
-        out_subfmt : str or `None`
-            Output subformt (use existing self.out_subfmt if `None`)
-
-        Returns
-        -------
-        value : numpy.array, numpy.ma.array
-            Array or masked array of formatted time representation values
-        """
-        # Get value via ``value`` property, overriding out_subfmt temporarily if needed.
-        if out_subfmt is not None:
-            out_subfmt_orig = self.out_subfmt
-            try:
-                self.out_subfmt = out_subfmt
-                value = self.value
-            finally:
-                self.out_subfmt = out_subfmt_orig
-        else:
-            value = self.value
-
-        return self.mask_if_needed(value)
-
     @property
     def value(self):
+        """
+        Return time representation from internal jd1 and jd2.  Must be
+        provided by derived classes.
+        """
         raise NotImplementedError
 
     @classmethod
@@ -655,33 +621,13 @@ class TimeFromEpoch(TimeNumeric):
 
         self.jd1, self.jd2 = day_frac(tm._time.jd1, tm._time.jd2)
 
-    def to_value(self, parent=None, **kwargs):
-        # Make sure that scale is the same as epoch scale so we can just
-        # subtract the epoch and convert
-        if self.scale != self.epoch_scale:
-            if parent is None:
-                raise ValueError('cannot compute value without parent Time object')
-            try:
-                tm = getattr(parent, self.epoch_scale)
-            except Exception as err:
-                raise ScaleValueError("Cannot convert from '{}' epoch scale '{}'"
-                                      "to specified scale '{}', got error:\n{}"
-                                      .format(self.name, self.epoch_scale,
-                                              self.scale, err)) from err
-
-            jd1, jd2 = tm._time.jd1, tm._time.jd2
-        else:
-            jd1, jd2 = self.jd1, self.jd2
-
-        # This factor is guaranteed to be exactly representable, which
-        # means time_from_epoch1 is calculated exactly.
-        factor = 1. / self.unit
-        time_from_epoch1 = (jd1 - self.epoch.jd1) * factor
-        time_from_epoch2 = (jd2 - self.epoch.jd2) * factor
-
-        return super().to_value(jd1=time_from_epoch1, jd2=time_from_epoch2, **kwargs)
-
-    value = property(to_value)
+    @property
+    def value(self):
+        # when we get here, getattr will already have ensured our scale
+        # equals epoch scale, so we can just subtract the epoch and convert
+        time_from_epoch = ((self.jd1 - self.epoch.jd1) +
+                           (self.jd2 - self.epoch.jd2)) / self.unit
+        return time_from_epoch
 
     @property
     def _default_scale(self):
