@@ -505,9 +505,8 @@ class TimeMJD(TimeNumeric):
 
     def set_jds(self, val1, val2):
         self._check_scale(self._scale)  # Validate scale.
-        jd1, jd2 = day_frac(val1, val2)
-        jd1 += erfa.DJM0  # erfa.DJM0=2400000.5 (from erfam.h).
-        self.jd1, self.jd2 = day_frac(jd1, jd2)
+        self.jd1, self.jd2 = day_frac(val1, val2)
+        self.jd1 += erfa.DJM0  # erfa.DJM0=2400000.5 (from erfam.h)
 
     def to_value(self, **kwargs):
         jd1 = self.jd1 - erfa.DJM0  # This cannot lose precision.
@@ -653,7 +652,8 @@ class TimeFromEpoch(TimeNumeric):
                                   .format(self.name, self.epoch_scale,
                                           self.scale, err)) from err
 
-        self.jd1, self.jd2 = day_frac(tm._time.jd1, tm._time.jd2)
+        self.jd1 = tm._time.jd1
+        self.jd2 = tm._time.jd2
 
     def to_value(self, parent=None, **kwargs):
         # Make sure that scale is the same as epoch scale so we can just
@@ -1000,9 +1000,8 @@ class TimeDatetime(TimeUnique):
             imin[...] = dt.minute
             dsec[...] = dt.second + dt.microsecond / 1e6
 
-        jd1, jd2 = erfa.dtf2d(self.scale.upper().encode('ascii'),
-                              *iterator.operands[1:])
-        self.jd1, self.jd2 = day_frac(jd1, jd2)
+        self.jd1, self.jd2 = erfa.dtf2d(self.scale.upper().encode('ascii'),
+                                        *iterator.operands[1:])
 
     def to_value(self, timezone=None, parent=None, out_subfmt=None):
         """
@@ -1416,11 +1415,8 @@ class TimeString(TimeUnique):
             iy[...], im[...], id[...], ihr[...], imin[...], dsec[...] = (
                 self.parse_string(val, subfmts))
 
-        jd1, jd2 = erfa.dtf2d(self.scale.upper().encode('ascii'),
-                              *iterator.operands[1:])
-        jd1, jd2 = day_frac(jd1, jd2)
-
-        return jd1, jd2
+        self.jd1, self.jd2 = erfa.dtf2d(self.scale.upper().encode('ascii'),
+                                        *iterator.operands[1:])
 
     def get_jds_fast(self, val1, val2):
         """Use fast C parser to parse time strings in val1 and get jd1, jd2"""
@@ -1881,8 +1877,7 @@ class TimeEpochDateString(TimeString):
 
         self._check_scale(self._scale)  # validate scale.
         epoch_to_jd = getattr(erfa, self.epoch_to_jd)
-        jd1, jd2 = epoch_to_jd(iterator.operands[-1])
-        self.jd1, self.jd2 = day_frac(jd1, jd2)
+        self.jd1, self.jd2 = epoch_to_jd(iterator.operands[-1])
 
     @property
     def value(self):
