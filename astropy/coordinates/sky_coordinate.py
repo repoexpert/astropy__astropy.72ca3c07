@@ -773,7 +773,7 @@ class SkyCoord(ShapedLikeNDArray):
                 if attr in self.frame.get_frame_attr_names():
                     return getattr(self.frame, attr)
                 else:
-                    return getattr(self, '_' + attr, None)
+                    return getattr(self, '_' + attr)
 
             # Some attributes might not fall in the above category but still
             # are available through self._sky_coord_frame.
