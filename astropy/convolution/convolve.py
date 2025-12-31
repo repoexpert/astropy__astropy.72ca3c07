@@ -53,54 +53,10 @@ __doctest_skip__ = ['*']
 BOUNDARY_OPTIONS = [None, 'fill', 'wrap', 'extend']
 
 
-def _copy_input_if_needed(input, dtype=float, order='C', nan_treatment=None,
-                          mask=None, fill_value=None):
-    # Alias input
-    input = input.array if isinstance(input, Kernel) else input
-    # strip quantity attributes
-    if hasattr(input, 'unit'):
-        input = input.value
-    output = input
-    # Copy input
-    try:
-        # Anything that's masked must be turned into NaNs for the interpolation.
-        # This requires copying. A copy is also needed for nan_treatment == 'fill'
-        # A copy prevents possible function side-effects of the input array.
-        if nan_treatment == 'fill' or np.ma.is_masked(input) or mask is not None:
-            if np.ma.is_masked(input):
-                # ``np.ma.maskedarray.filled()`` returns a copy, however there
-                # is no way to specify the return type or order etc. In addition
-                # ``np.nan`` is a ``float`` and there is no conversion to an
-                # ``int`` type. Therefore, a pre-fill copy is needed for non
-                # ``float`` masked arrays. ``subok=True`` is needed to retain
-                # ``np.ma.maskedarray.filled()``. ``copy=False`` allows the fill
-                # to act as the copy if type and order are already correct.
-                output = np.array(input, dtype=dtype, copy=False, order=order, subok=True)
-                output = output.filled(fill_value)
-            else:
-                # Since we're making a copy, we might as well use `subok=False` to save,
-                # what is probably, a negligible amount of memory.
-                output = np.array(input, dtype=dtype, copy=True, order=order, subok=False)
-
-            if mask is not None:
-                # mask != 0 yields a bool mask for all ints/floats/bool
-                output[mask != 0] = fill_value
-        else:
-            # The call below is synonymous with np.asanyarray(array, ftype=float, order='C')
-            # The advantage of `subok=True` is that it won't copy when array is an ndarray subclass. If it
-            # is and `subok=False` (default), then it will copy even if `copy=False`. This uses less memory
-            # when ndarray subclasses are passed in.
-            output = np.array(input, dtype=dtype, copy=False, order=order, subok=True)
-    except (TypeError, ValueError) as e:
-        raise TypeError('input should be a Numpy array or something '
-                        'convertible into a float array', e)
-    return output
-
-
 @support_nddata(data='array')
 def convolve(array, kernel, boundary='fill', fill_value=0.,
              nan_treatment='interpolate', normalize_kernel=True, mask=None,
-             preserve_nan=False, normalization_zero_tol=1e-8):
+             preserve_nan=False):
     """
     Convolve an array with a kernel.
 
@@ -155,10 +111,6 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
         `None`, no masking will be performed unless ``array`` is a masked array.
         If ``mask`` is not `None` *and* ``array`` is a masked array, a pixel is
         masked of it is masked in either ``mask`` *or* ``array.mask``.
-    normalization_zero_tol: float, optional
-        The absolute tolerance on whether the kernel is different than zero.
-        If the kernel sums to zero to within this precision, it cannot be
-        normalized. Default is "1e-8".
 
     Returns
     -------
@@ -197,29 +149,26 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
     # the input array was so we can cast the result to that at the end
     # if it's a floating point type.  Don't bother with this for lists --
     # just always push those as float.
-    # It is always necessary to make a copy of kernel (since it is modified),
-    # but, if we just so happen to be lucky enough to have the input array
-    # have exactly the desired type, we just alias to array_internal
-    # Convert kernel to ndarray if not already
-
-    # Copy or alias array to array_internal
-    array_internal = _copy_input_if_needed(passed_array, dtype=float, order='C',
-                                           nan_treatment=nan_treatment, mask=mask,
-                                           fill_value=np.nan)
-    array_dtype = getattr(passed_array, 'dtype', array_internal.dtype)
-    # Copy or alias kernel to kernel_internal
-    kernel_internal = _copy_input_if_needed(passed_kernel, dtype=float, order='C',
-                                            nan_treatment=None, mask=None,
-                                            fill_value=fill_value)
-
-    # Make sure kernel has all odd axes
-    if has_even_axis(kernel_internal):
-        raise_even_kernel_exception()
+    if isinstance(array, list) or (isinstance(array, np.ndarray) and
+                                   array.dtype.kind != 'f'):
+        # This will make a copy of the array, which is desirable
+        array_internal = np.asarray(array, dtype=float)
+        array_dtype = array_internal.dtype
+    elif isinstance(array, np.ndarray):
+        # Note this won't copy if it doesn't have to -- which is okay
+        # because none of what follows modifies array_internal.  However,
+        # only numpy > 1.7 has support for no-copy astype, so we use
+        # a try/except because astropy supports 1.5 and 1.6
+        array_dtype = array.dtype
+        try:
+            array_internal = array.astype(float, copy=False)
+        except TypeError:
+            array_internal = array.astype(float)
+    else:
+        raise TypeError("array should be a list or a Numpy array")
 
     # If both image array and kernel are Kernel instances
     # constrain convolution method
-    # This must occur before the main alias/copy of ``passed_kernel`` to
-    # ``kernel_internal`` as it is used for filling masked kernels.
     if isinstance(passed_array, Kernel) and isinstance(passed_kernel, Kernel):
         warnings.warn("Both array and kernel are Kernel instances, hardwiring "
                       "the following parameters: boundary='fill', fill_value=0,"
@@ -230,12 +179,31 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
         normalize_kernel = True
         nan_treatment = 'interpolate'
 
+    # Now deal with the kernel.  It is always necessary to make a copy
+    # of kernel (since it is modified below), but, if we just so happen
+    # to be lucky enough to have the input kernel have exactly the
+    # desired type, we just alias to kernel_internal
+    if isinstance(kernel, Kernel):
+        # Just in case the kernel is a Kernel instance
+        kernel_internal = kernel.array.astype(float, copy=False)
+    else:
+        # Try to avoid making a copy if possible.
+        try:
+            kernel_internal = np.asarray(kernel, dtype=float)
+        except (TypeError, ValueError) as e:
+            raise TypeError('kernel should be a Numpy array or something '
+                            'convertible into a float array', e)
+
     # -----------------------------------------------------------------------
     # From this point onwards refer only to ``array_internal`` and
     # ``kernel_internal``.
     # Assume both are base np.ndarrays and NOT subclasses e.g. NOT
     # ``Kernel`` nor ``np.ma.maskedarray`` classes.
     # -----------------------------------------------------------------------
+
+    # Check that the kernel is not larger than the array
+    if not np.all(np.array(array_internal.shape) >= np.array(kernel_internal.shape)):
+        raise KernelSizeError("Kernel is larger than the array in at least one dimension.")
 
     # Check dimensionality
     if array_internal.ndim == 0:
@@ -247,23 +215,13 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
         raise Exception('array and kernel have differing number of '
                         'dimensions.')
 
-    array_shape = np.array(array_internal.shape)
-    kernel_shape = np.array(kernel_internal.shape)
-    pad_width = kernel_shape//2
+    # Make sure kernel has all odd axes
+    if has_even_axis(kernel_internal):
+        raise_even_kernel_exception()
 
-    # For boundary=None only the center space is convolved. All array indices within a
-    # distance kernel.shape//2 from the edge are completely ignored (zeroed).
-    # E.g. (1D list) only the indices len(kernel)//2 : len(array)-len(kernel)//2
-    # are convolved. It is therefore not possible to use this method to convolve an
-    # array by a kernel that is larger (see note below) than the array - as ALL pixels would be ignored
-    # leaving an array of only zeros.
-    # Note: For even kernels the correctness condition is array_shape > kernel_shape.
-    # For odd kernels it is:
-    # array_shape >= kernel_shape OR array_shape > kernel_shape-1 OR array_shape > 2*(kernel_shape//2).
-    # Since the latter is equal to the former two for even lengths, the latter condition is complete.
-    if boundary is None and not np.all(array_shape > 2*pad_width):
-        raise KernelSizeError("for boundary=None all kernel axes must be smaller than array's - "
-                              "use boundary in ['fill', 'extend', 'wrap'] instead.")
+    # If kernel is a masked array, fill it
+    if np.ma.is_masked(kernel_internal):
+        kernel_internal = kernel_internal.filled(fill_value)
 
     # NaN interpolation significantly slows down the C convolution
     # computation. Since nan_treatment = 'interpolate', is the default
@@ -274,9 +232,7 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
     # Check if kernel is normalizable
     if normalize_kernel or nan_interpolate:
         kernel_sum = kernel_internal.sum()
-        kernel_sums_to_zero = np.isclose(kernel_sum, 0, atol=normalization_zero_tol)
-
-        if kernel_sum < 1. / MAX_NORMALIZATION or kernel_sums_to_zero:
+        if kernel_sum < 1. / MAX_NORMALIZATION:
             raise ValueError("The kernel can't be normalized, because its sum is "
                              "close to zero. The sum of the given kernel is < {}"
                              .format(1. / MAX_NORMALIZATION))
@@ -291,6 +247,10 @@ def convolve(array, kernel, boundary='fill', fill_value=0.,
     # Avoid any memory allocation within the C code. Allocate output array
     # here and pass through instead.
     result = np.zeros(array_internal.shape, dtype=float, order='C')
+
+    array_shape = np.array(array_internal.shape)
+    kernel_shape = np.array(kernel_internal.shape)
+    pad_width = kernel_shape//2
 
     embed_result_within_padded_region = True
     array_to_convolve = array_internal
