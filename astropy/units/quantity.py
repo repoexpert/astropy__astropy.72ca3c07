@@ -1741,93 +1741,30 @@ class SpecificTypeQuantity(Quantity):
         super()._set_unit(unit)
 
 
-def isclose(a, b, rtol=1.e-5, atol=None, equal_nan=False, **kwargs):
+def isclose(a, b, rtol=1.e-5, atol=None, **kwargs):
     """
-    Return a boolean array where two arrays are element-wise equal
-    within a tolerance.
-
-    Parameters
-    ----------
-    a, b : array_like or :class:`~astropy.units.Quantity`
-        Input values or arrays to compare
-    rtol : array_like or dimensionless :class:`~astropy.units.Quantity`
-        The relative tolerance for the comparison, which defaults to
-        ``1e-5``.  If ``rtol`` is a :class:`~astropy.units.Quantity`,
-        then it must be dimensionless.
-    atol : number or :class:`~astropy.units.Quantity`
-        The absolute tolerance for the comparison.  The units (or lack
-        thereof) of ``a``, ``b``, and ``atol`` must be consistent with
-        each other.  If `None`, ``atol`` defaults to zero in the
-        appropriate units.
-    equal_nan : `bool`
-        Whether to compare NaN’s as equal. If `True`, NaNs in ``a`` will
-        be considered equal to NaN’s in ``b``.
-
     Notes
     -----
+    Returns True if two arrays are element-wise equal within a tolerance.
+
     This is a :class:`~astropy.units.Quantity`-aware version of
-    :func:`numpy.isclose`. However, this differs from the `numpy` function in
-    that the default for the absolute tolerance here is zero instead of
-    ``atol=1e-8`` in `numpy`, as there is no natural way to set a default
-    *absolute* tolerance given two inputs that may have differently scaled
-    units.
-
-    Raises
-    ------
-    UnitsError
-        If the dimensions of ``a``, ``b``, or ``atol`` are incompatible,
-        or if ``rtol`` is not dimensionless.
-
-    See also
-    --------
-    allclose
+    :func:`numpy.isclose`.
     """
-    unquantified_args = _unquantify_allclose_arguments(a, b, rtol, atol)
-    return np.isclose(*unquantified_args, equal_nan=equal_nan, **kwargs)
+    return np.isclose(*_unquantify_allclose_arguments(a, b, rtol, atol),
+                      **kwargs)
 
 
-def allclose(a, b, rtol=1.e-5, atol=None, equal_nan=False, **kwargs) -> bool:
+def allclose(a, b, rtol=1.e-5, atol=None, **kwargs):
     """
-    Whether two arrays are element-wise equal within a tolerance.
-
-    Parameters
-    ----------
-    a, b : array_like or :class:`~astropy.units.Quantity`
-        Input values or arrays to compare
-    rtol : array_like or dimensionless :class:`~astropy.units.Quantity`
-        The relative tolerance for the comparison, which defaults to
-        ``1e-5``.  If ``rtol`` is a :class:`~astropy.units.Quantity`,
-        then it must be dimensionless.
-    atol : number or :class:`~astropy.units.Quantity`
-        The absolute tolerance for the comparison.  The units (or lack
-        thereof) of ``a``, ``b``, and ``atol`` must be consistent with
-        each other.  If `None`, ``atol`` defaults to zero in the
-        appropriate units.
-    equal_nan : `bool`
-        Whether to compare NaN’s as equal. If `True`, NaNs in ``a`` will
-        be considered equal to NaN’s in ``b``.
-
     Notes
     -----
+    Returns True if two arrays are element-wise equal within a tolerance.
+
     This is a :class:`~astropy.units.Quantity`-aware version of
-    :func:`numpy.allclose`. However, this differs from the `numpy` function in
-    that the default for the absolute tolerance here is zero instead of
-    ``atol=1e-8`` in `numpy`, as there is no natural way to set a default
-    *absolute* tolerance given two inputs that may have differently scaled
-    units.
-
-    Raises
-    ------
-    UnitsError
-        If the dimensions of ``a``, ``b``, or ``atol`` are incompatible,
-        or if ``rtol`` is not dimensionless.
-
-    See also
-    --------
-    isclose
+    :func:`numpy.allclose`.
     """
-    unquantified_args = _unquantify_allclose_arguments(a, b, rtol, atol)
-    return np.allclose(*unquantified_args, equal_nan=equal_nan, **kwargs)
+    return np.allclose(*_unquantify_allclose_arguments(a, b, rtol, atol),
+                       **kwargs)
 
 
 def _unquantify_allclose_arguments(actual, desired, rtol, atol):
@@ -1837,31 +1774,26 @@ def _unquantify_allclose_arguments(actual, desired, rtol, atol):
     try:
         desired = desired.to(actual.unit)
     except UnitsError:
-        raise UnitsError(
-            f"Units for 'desired' ({desired.unit}) and 'actual' "
-            f"({actual.unit}) are not convertible"
-        )
+        raise UnitsError("Units for 'desired' ({}) and 'actual' ({}) "
+                         "are not convertible"
+                         .format(desired.unit, actual.unit))
 
     if atol is None:
-        # By default, we assume an absolute tolerance of zero in the
-        # appropriate units.  The default value of None for atol is
-        # needed because the units of atol must be consistent with the
-        # units for a and b.
+        # by default, we assume an absolute tolerance of 0
         atol = Quantity(0)
     else:
         atol = Quantity(atol, subok=True, copy=False)
         try:
             atol = atol.to(actual.unit)
         except UnitsError:
-            raise UnitsError(
-                f"Units for 'atol' ({atol.unit}) and 'actual' "
-                f"({actual.unit}) are not convertible"
-            )
+            raise UnitsError("Units for 'atol' ({}) and 'actual' ({}) "
+                             "are not convertible"
+                             .format(atol.unit, actual.unit))
 
     rtol = Quantity(rtol, subok=True, copy=False)
     try:
         rtol = rtol.to(dimensionless_unscaled)
     except Exception:
-        raise UnitsError("'rtol' should be dimensionless")
+        raise UnitsError("`rtol` should be dimensionless")
 
     return actual.value, desired.value, rtol.value, atol.value
