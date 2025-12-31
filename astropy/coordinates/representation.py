@@ -694,7 +694,10 @@ class BaseRepresentation(BaseRepresentationOrDifferential):
                 raise TypeError("'differentials' argument must be a "
                                 "dictionary-like object")
 
-            diff._check_base(self)
+            if diff.__class__ not in self._compatible_differentials:
+                raise TypeError("Differential '{0}' is not compatible with "
+                                "this representation '{1}'".format(repr(diff),
+                                                                   repr(self)))
 
             if (isinstance(diff, RadialDifferential) and
                     isinstance(self, UnitSphericalRepresentation)):
@@ -2257,9 +2260,10 @@ class BaseDifferential(BaseRepresentationOrDifferential):
 
     @classmethod
     def _check_base(cls, base):
-        if cls not in base._compatible_differentials:
-            raise TypeError(f"Differential class {cls} is not compatible with the "
-                            f"base (representation) class {base.__class__}")
+        if not isinstance(base, cls.base_representation):
+            raise TypeError('need a base of the correct representation type, '
+                            '{0}, not {1}.'.format(cls.base_representation,
+                                                   type(base)))
 
     def _get_deriv_key(self, base):
         """Given a base (representation instance), determine the unit of the
@@ -2269,7 +2273,10 @@ class BaseDifferential(BaseRepresentationOrDifferential):
 
         # This check is just a last resort so we don't return a strange unit key
         # from accidentally passing in the wrong base.
-        self._check_base(base)
+        if self.__class__ not in base._compatible_differentials:
+            raise TypeError("Differential class {0} is not compatible with the "
+                            "base (representation) class {1}"
+                            .format(self.__class__, base.__class__))
 
         for name in base.components:
             comp = getattr(base, name)
