@@ -1669,7 +1669,7 @@ class Header:
         keyword, value, comment = card
 
         # Lookups for existing/known keywords are case-insensitive
-        keyword = keyword.strip().upper()
+        keyword = keyword.upper()
         if keyword.startswith('HIERARCH '):
             keyword = keyword[9:]
 
