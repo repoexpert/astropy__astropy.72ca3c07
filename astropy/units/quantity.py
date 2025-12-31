@@ -1222,10 +1222,9 @@ class Quantity(np.ndarray):
         return self.to_string()
 
     def __repr__(self):
-        prefixstr = '<' + self.__class__.__name__ + ' '
-        arrstr = np.array2string(self.view(np.ndarray), separator=', ',
-                                 prefix=prefixstr)
-        return f'{prefixstr}{arrstr}{self._unitstr:s}>'
+        return "<{0} {1}>".format(
+            self.__class__.__name__,
+            str(self))
 
     def _repr_latex_(self):
         """
