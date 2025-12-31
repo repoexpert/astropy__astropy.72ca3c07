@@ -3067,7 +3067,7 @@ class Table:
 
         self.columns = columns
 
-    def argsort(self, keys=None, kind=None, reverse=False):
+    def argsort(self, keys=None, kind=None):
         """
         Return the indices which would sort the table according to one or
         more key columns.  This simply calls the `numpy.argsort` function on
@@ -3079,8 +3079,6 @@ class Table:
             The column name(s) to order the table by
         kind : {'quicksort', 'mergesort', 'heapsort'}, optional
             Sorting algorithm.
-        reverse : bool
-            Sort in reverse order (default=False)
 
         Returns
         -------
@@ -3096,7 +3094,7 @@ class Table:
             index = get_index(self, names=keys)
             if index is not None:
                 idx = np.asarray(index.sorted_data())
-                return idx[::-1] if reverse else idx
+                return idx
 
         kwargs = {}
         if keys:
@@ -3122,9 +3120,9 @@ class Table:
         # and if that fails cast to an array and try sorting that way.
         idx = np.argsort(data, **kwargs)
 
-        return idx[::-1] if reverse else idx
+        return data.argsort(**kwargs)
 
-    def sort(self, keys=None, reverse=False):
+    def sort(self, keys=None):
         '''
         Sort the table according to one or more keys. This operates
         on the existing table and does not return a new table.
@@ -3135,15 +3133,12 @@ class Table:
             The key(s) to order the table by. If None, use the
             primary index of the Table.
 
-        reverse : bool
-            Sort in reverse order (default=False)
-
         Examples
         --------
         Create a table with 3 columns::
 
-            >>> t = Table([['Max', 'Jo', 'John'], ['Miller', 'Miller', 'Jackson'],
-            ...            [12, 15, 18]], names=('firstname', 'name', 'tel'))
+            >>> t = Table([['Max', 'Jo', 'John'], ['Miller','Miller','Jackson'],
+            ...         [12,15,18]], names=('firstname','name','tel'))
             >>> print(t)
             firstname   name  tel
             --------- ------- ---
@@ -3153,24 +3148,13 @@ class Table:
 
         Sorting according to standard sorting rules, first 'name' then 'firstname'::
 
-            >>> t.sort(['name', 'firstname'])
+            >>> t.sort(['name','firstname'])
             >>> print(t)
             firstname   name  tel
             --------- ------- ---
                  John Jackson  18
                    Jo  Miller  15
                   Max  Miller  12
-
-        Sorting according to standard sorting rules, first 'firstname' then 'tel',
-        in reverse order::
-
-            >>> t.sort(['firstname', 'tel'], reverse=True)
-            >>> print(t)
-            firstname   name  tel
-            --------- ------- ---
-                  Max  Miller  12
-                 John Jackson  18
-                   Jo  Miller  15
         '''
         if keys is None:
             if not self.indices:
@@ -3181,9 +3165,11 @@ class Table:
             keys = [keys]
 
         indexes = self.argsort(keys)
-
-        if reverse:
-            indexes = indexes[::-1]
+        sort_index = get_index(self, names=keys)
+        if sort_index is not None:
+            # avoid inefficient relabelling of sorted index
+            prev_frozen = sort_index._frozen
+            sort_index._frozen = True
 
         with self.index_mode('freeze'):
             for name, col in self.columns.items():
