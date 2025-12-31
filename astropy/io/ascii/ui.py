@@ -533,16 +533,9 @@ def _guess(table, read_kwargs, format, fast_reader):
                 keys_vals.extend([f'{key}: {val!r}' for key, val in kwargs_sorted])
                 lines.append(' '.join(keys_vals))
 
-            msg = ['',
-                   '************************************************************************',
-                   '** ERROR: Unable to guess table format with the guesses listed above. **',
-                   '**                                                                    **',
-                   '** To figure out why the table did not read, use guess=False and      **',
-                   '** fast_reader=False, along with any appropriate arguments to read(). **',
-                   '** In particular specify the format and any known attributes like the **',
-                   '** delimiter.                                                         **',
-                   '************************************************************************']
-            lines.extend(msg)
+            lines.append('ERROR: Unable to guess table format with the guesses listed above.')
+            lines.append('Check the table and try with guess=False '
+                         'and appropriate arguments to read()')
             raise core.InconsistentTableError('\n'.join(lines))
 
 
