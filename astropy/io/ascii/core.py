@@ -890,7 +890,7 @@ class BaseData:
         """
         for col in self.cols:
             if col.info.name in self.formats:
-                col.info.format = self.formats[col.info.name]
+                col.info.format = self.formats[col.name]
 
 
 def convert_numpy(numpy_type):
