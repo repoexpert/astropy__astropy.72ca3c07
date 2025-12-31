@@ -518,10 +518,6 @@ def skycoord_to_pixel(coords, wcs, origin=0, mode='all'):
     -------
     xp, yp : `numpy.ndarray`
         The pixel coordinates
-
-    See Also
-    --------
-    astropy.coordinates.SkyCoord.from_pixel
     """
 
     if _has_distortion(wcs) and wcs.naxis != 2:
@@ -566,10 +562,9 @@ def skycoord_to_pixel(coords, wcs, origin=0, mode='all'):
     return xp, yp
 
 
-def pixel_to_skycoord(xp, yp, wcs, origin=0, mode='all', cls=None):
+def pixel_to_skycoord(xp, yp, wcs, origin=0, mode='all'):
     """
-    Convert a set of pixel coordinates into a `~astropy.coordinates.SkyCoord`
-    coordinate.
+    Convert a set of pixel coordinates into a SkyCoord coordinate.
 
     Parameters
     ----------
@@ -582,35 +577,22 @@ def pixel_to_skycoord(xp, yp, wcs, origin=0, mode='all', cls=None):
     mode : 'all' or 'wcs'
         Whether to do the transformation including distortions (``'all'``) or
         only including only the core WCS transformation (``'wcs'``).
-    cls : class or None
-        The class of object to create.  Should be a
-        `~astropy.coordinates.SkyCoord` subclass.  If None, defaults to
-        `~astropy.coordinates.SkyCoord`.
 
     Returns
     -------
-    coords : Whatever ``cls`` is (a subclass of `~astropy.coordinates.SkyCoord`)
+    coords : `~astropy.coordinates.SkyCoord`
         The celestial coordinates
-
-    See Also
-    --------
-    astropy.coordinates.SkyCoord.from_pixel
     """
 
-    # Import astropy.coordinates here to avoid circular imports
-    from astropy.coordinates import SkyCoord, UnitSphericalRepresentation
+    from .. import units as u
+    from . import WCSSUB_CELESTIAL
+    from ..coordinates import SkyCoord, UnitSphericalRepresentation
 
-    # we have to do this instead of actually setting the default to SkyCoord
-    # because importing SkyCoord at the module-level leads to circular
-    # dependencies.
-    if cls is None:
-        cls = SkyCoord
-
-    if _has_distortion(wcs) and wcs.naxis != 2:
+    if wcs.has_distortion and wcs.naxis != 2:
         raise ValueError("Can only handle WCS with distortions for 2-dimensional WCS")
 
-    # Keep only the celestial part of the axes, also re-orders lon/lat
-    wcs = wcs.sub([WCSSUB_LONGITUDE, WCSSUB_LATITUDE])
+    # Keep only the celestial part of the axes
+    wcs = wcs.sub(WCSSUB_CELESTIAL)
 
     if wcs.naxis != 2:
         raise ValueError("WCS should contain celestial component")
@@ -634,9 +616,9 @@ def pixel_to_skycoord(xp, yp, wcs, origin=0, mode='all', cls=None):
     lon = lon * lon_unit
     lat = lat * lat_unit
 
-    # Create a SkyCoord-like object
+    # Create SkyCoord object
     data = UnitSphericalRepresentation(lon=lon, lat=lat)
-    coords = cls(frame.realize_frame(data))
+    coords = SkyCoord(frame.realize_frame(data))
 
     return coords
 

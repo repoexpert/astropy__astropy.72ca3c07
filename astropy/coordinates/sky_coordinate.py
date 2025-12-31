@@ -1530,103 +1530,6 @@ class SkyCoord(ShapedLikeNDArray):
         # the simpler version below can be used when gh-issue #7028 is resolved
         # return get_constellation(self, short_name, constellation_list)
 
-    # WCS pixel to/from sky conversions
-    def to_pixel(self, wcs, origin=0, mode='all'):
-        """
-        Convert this coordinate to pixel coordinates using a `~astropy.wcs.WCS`
-        object.
-
-        Parameters
-        ----------
-        wcs : `~astropy.wcs.WCS`
-            The WCS to use for convert
-        origin : int
-            Whether to return 0 or 1-based pixel coordinates.
-        mode : 'all' or 'wcs'
-            Whether to do the transformation including distortions (``'all'``) or
-            only including only the core WCS transformation (``'wcs'``).
-
-        Returns
-        -------
-        xp, yp : `numpy.ndarray`
-            The pixel coordinates
-
-        See Also
-        --------
-        astropy.wcs.utils.skycoord_to_pixel : the implementation of this method
-        """
-        from astropy.wcs.utils import skycoord_to_pixel
-        return skycoord_to_pixel(self, wcs=wcs, origin=origin, mode=mode)
-
-    @classmethod
-    def from_pixel(cls, xp, yp, wcs, origin=0, mode='all'):
-        """
-        Create a new `SkyCoord` from pixel coordinates using an
-        `~astropy.wcs.WCS` object.
-
-        Parameters
-        ----------
-        xp, yp : float or `numpy.ndarray`
-            The coordinates to convert.
-        wcs : `~astropy.wcs.WCS`
-            The WCS to use for convert
-        origin : int
-            Whether to return 0 or 1-based pixel coordinates.
-        mode : 'all' or 'wcs'
-            Whether to do the transformation including distortions (``'all'``) or
-            only including only the core WCS transformation (``'wcs'``).
-
-        Returns
-        -------
-        coord : an instance of this class
-            A new object with sky coordinates corresponding to the input ``xp``
-            and ``yp``.
-
-        See Also
-        --------
-        to_pixel : to do the inverse operation
-        astropy.wcs.utils.pixel_to_skycoord : the implementation of this method
-        """
-        from astropy.wcs.utils import pixel_to_skycoord
-        return pixel_to_skycoord(xp, yp, wcs=wcs, origin=origin, mode=mode, cls=cls)
-
-    def contained_by(self, wcs, image=None, **kwargs):
-        """
-        Determines if the SkyCoord is contained in the given wcs footprint.
-
-        Parameters
-        ----------
-        wcs : `~astropy.wcs.WCS`
-            The coordinate to check if it is within the wcs coordinate.
-        image : array
-            Optional.  The image associated with the wcs object that the cooordinate
-            is being checked against. If not given the naxis keywords will be used
-            to determine if the coordinate falls within the wcs footprint.
-        **kwargs :
-           Additional arguments to pass to `~astropy.coordinates.SkyCoord.to_pixel`
-
-        Returns
-        -------
-        response : bool
-           True means the WCS footprint contains the coordinate, False means it does not.
-        """
-
-        if image is not None:
-            ymax, xmax = image.shape
-        else:
-            xmax, ymax = wcs._naxis
-
-        import warnings
-        with warnings.catch_warnings():
-            #  Suppress warnings since they just mean we didn't find the coordinate
-            warnings.simplefilter("ignore")
-            try:
-                x, y = self.to_pixel(wcs, **kwargs)
-            except Exception:
-                return False
-
-        return (x < xmax) & (x > 0) & (y < ymax) & (y > 0)
-
     def radial_velocity_correction(self, kind='barycentric', obstime=None,
                                    location=None):
         """
@@ -1912,7 +1815,7 @@ class SkyCoord(ShapedLikeNDArray):
 
     # Name resolve
     @classmethod
-    def from_name(cls, name, frame='icrs', parse=False, cache=True):
+    def from_name(cls, name, frame='icrs'):
         """
         Given a name, query the CDS name resolver to attempt to retrieve
         coordinate information for that object. The search database, sesame
@@ -1927,18 +1830,6 @@ class SkyCoord(ShapedLikeNDArray):
             The name of the object to get coordinates for, e.g. ``'M42'``.
         frame : str or `BaseCoordinateFrame` class or instance
             The frame to transform the object to.
-        parse: bool
-            Whether to attempt extracting the coordinates from the name by
-            parsing with a regex. For objects catalog names that have
-            J-coordinates embedded in their names, e.g.,
-            'CRTS SSS100805 J194428-420209', this may be much faster than a
-            Sesame query for the same object name. The coordinates extracted
-            in this way may differ from the database coordinates by a few
-            deci-arcseconds, so only use this option if you do not need
-            sub-arcsecond accuracy for coordinates.
-        cache : bool, optional
-            Determines whether to cache the results or not. To update or
-            overwrite an existing value, pass ``cache='update'``.
 
         Returns
         -------
@@ -1948,7 +1839,7 @@ class SkyCoord(ShapedLikeNDArray):
 
         from .name_resolve import get_icrs_coordinates
 
-        icrs_coord = get_icrs_coordinates(name, parse, cache=cache)
+        icrs_coord = get_icrs_coordinates(name)
         icrs_sky_coord = cls(icrs_coord)
         if frame in ('icrs', icrs_coord.__class__):
             return icrs_sky_coord
