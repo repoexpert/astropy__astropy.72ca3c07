@@ -20,7 +20,7 @@ import erfa
 from astropy.time import Time, TimeDelta
 from astropy import config as _config
 from astropy import units as u
-from astropy.table import QTable, MaskedColumn
+from astropy.table import QTable, MaskedColumn, Table
 from astropy.utils.data import (get_pkg_data_filename, clear_download_cache,
                                 is_url_in_cache, get_readable_fileobj)
 from astropy.utils.state import ScienceState
@@ -464,20 +464,16 @@ class IERS_A(IERS):
 
     iers_table = None
 
-    @classmethod
-    def _combine_a_b_columns(cls, iers_a):
-        """
-        Return a new table with appropriate combination of IERS_A and B columns.
-        """
+    def __init__(self, table):
         # IERS A has some rows at the end that hold nothing but dates & MJD
         # presumably to be filled later.  Exclude those a priori -- there
         # should at least be a predicted UT1-UTC and PM!
-        table = iers_a[np.isfinite(iers_a['UT1_UTC_A']) &
-                       (iers_a['PolPMFlag_A'] != '')]
+        table = table[np.isfinite(table['UT1_UTC_A']) &
+                      (table['PolPMFlag_A'] != '')]
 
         # This does nothing for IERS_A, but allows IERS_Auto to ensure the
         # IERS B values in the table are consistent with the true ones.
-        table = cls._substitute_iers_b(table)
+        table = self._substitute_iers_b(table)
 
         # Combine A and B columns, using B where possible.
         b_bad = np.isnan(table['UT1_UTC_B'])
@@ -507,15 +503,10 @@ class IERS_A(IERS):
         table.meta['predictive_index'] = p_index
         table.meta['predictive_mjd'] = table['MJD'][p_index].value
 
-        return table
+        super(IERS_A, self).__init__(table.filled())
 
     @classmethod
-    def _substitute_iers_b(cls, table):
-        # See documentation in IERS_Auto.
-        return table
-
-    @classmethod
-    def read(cls, file=None, readme=None):
+    def read(cls, file=IERS_A_FILE, readme=IERS_A_README):
         """Read IERS-A table from a finals2000a.* file provided by USNO.
 
         Parameters
@@ -529,20 +520,15 @@ class IERS_A(IERS):
 
         Returns
         -------
-        ``IERS_A`` class instance
+        `IERS_A` class instance
         """
-        if file is None:
-            file = IERS_A_FILE
-        if readme is None:
-            readme = IERS_A_README
-
-        iers_a = super().read(file, format='cds', readme=readme)
-
-        # Combine the A and B data for UT1-UTC and PM columns
-        table = cls._combine_a_b_columns(iers_a)
+        iers_a = Table.read(file, format='cds', readme=readme)
+        # IERS A has some rows at the end that hold nothing but dates & MJD
+        # presumably to be filled later.  Exclude those a priori -- there
+        # should at least be a predicted UT1-UTC and PM!
+        table = cls(iers_a)
         table.meta['data_path'] = file
         table.meta['readme_path'] = readme
-
         return table
 
     def ut1_utc_source(self, i):
@@ -584,7 +570,7 @@ class IERS_B(IERS):
     iers_table = None
 
     @classmethod
-    def read(cls, file=None, readme=None, data_start=14):
+    def read(cls, file=IERS_B_FILE, readme=IERS_B_README, data_start=14):
         """Read IERS-B table from a eopc04_iau2000.* file provided by IERS.
 
         Parameters
@@ -600,16 +586,13 @@ class IERS_B(IERS):
 
         Returns
         -------
-        ``IERS_B`` class instance
+        `IERS_B` class instance
         """
-        if file is None:
-            file = IERS_B_FILE
-        if readme is None:
-            readme = IERS_B_README
-
-        table = super().read(file, format='cds', readme=readme,
-                             data_start=data_start)
-
+        # can this be done more elegantly, initialising directly, without
+        # passing a Table to the Table initialiser?
+        iers_b = Table.read(file, format='cds', readme=readme,
+                            data_start=data_start)
+        table = cls(iers_b)
         table.meta['data_path'] = file
         table.meta['readme_path'] = readme
         return table
