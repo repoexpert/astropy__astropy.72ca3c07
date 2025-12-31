@@ -770,7 +770,7 @@ def poisson_conf_interval(n, interval='root-n', sigma=1, background=0,
     return conf_interval
 
 
-def median_absolute_deviation(data, axis=None, func=None, ignore_nan=False):
+def median_absolute_deviation(a, axis=None):
     """
     Calculate the median absolute deviation (MAD).
 
@@ -778,19 +778,11 @@ def median_absolute_deviation(data, axis=None, func=None, ignore_nan=False):
 
     Parameters
     ----------
-    data : array_like
+    a : array-like
         Input array or object that can be converted to an array.
-    axis : `None`, int, or tuple of ints, optional
-        The axis or axes along which the MADs are computed.  The default
-        (`None`) is to compute the MAD of the flattened array.
-    func : callable, optional
-        The function used to compute the median. Defaults to `numpy.ma.median`
-        for masked arrays, otherwise to `numpy.median`.
-    ignore_nan : bool
-        Ignore NaN values (treat them as if they are not in the array) when
-        computing the median.  This will use `numpy.ma.median` if ``axis`` is
-        specified, or `numpy.nanmedian` if ``axis==None`` and numpy's version
-        is >1.10 because nanmedian is slightly faster in this case.
+    axis : int, optional
+        Axis along which the MADs are computed.  The default (`None`) is
+        to compute the MAD of the flattened array.
 
     Returns
     -------
@@ -817,48 +809,26 @@ def median_absolute_deviation(data, axis=None, func=None, ignore_nan=False):
     mad_std
     """
 
-    if func is None:
-        # Check if the array has a mask and if so use np.ma.median
-        # See https://github.com/numpy/numpy/issues/7330 why using np.ma.median
-        # for normal arrays should not be done (summary: np.ma.median always
-        # returns an masked array even if the result should be scalar). (#4658)
-        if isinstance(data, np.ma.MaskedArray):
-            is_masked = True
-            func = np.ma.median
-            if ignore_nan:
-                data = np.ma.masked_where(np.isnan(data), data, copy=True)
-        elif ignore_nan:
-            is_masked = False
-            func = np.nanmedian
-        else:
-            is_masked = False
-            func = np.median
+    # Check if the array has a mask and if so use np.ma.median
+    # See https://github.com/numpy/numpy/issues/7330 why using np.ma.median
+    # for normal arrays should not be done (summary: np.ma.median always
+    # returns an masked array even if the result should be scalar). (#4658)
+    if isinstance(a, np.ma.MaskedArray):
+        func = np.ma.median
     else:
-        is_masked = None
+        func = np.median
 
-    data = np.asanyarray(data)
-    # np.nanmedian has `keepdims`, which is a good option if we're not allowing
-    # user-passed functions here
-    data_median = func(data, axis=axis)
+    a = np.asanyarray(a)
+    a_median = func(a, axis=axis)
 
     # broadcast the median array before subtraction
     if axis is not None:
-        data_median = _expand_dims(data_median, axis=axis)  # NUMPY_LT_1_18
+        a_median = np.expand_dims(a_median, axis=axis)
 
-    result = func(np.abs(data - data_median), axis=axis, overwrite_input=True)
-
-    if axis is None and np.ma.isMaskedArray(result):
-        # return scalar version
-        result = result.item()
-    elif np.ma.isMaskedArray(result) and not is_masked:
-        # if the input array was not a masked array, we don't want to return a
-        # masked array
-        result = result.filled(fill_value=np.nan)
-
-    return result
+    return func(np.abs(a - a_median), axis=axis)
 
 
-def mad_std(data, axis=None, func=None, ignore_nan=False):
+def mad_std(data, axis=None):
     r"""
     Calculate a robust standard deviation using the `median absolute
     deviation (MAD)
@@ -876,20 +846,12 @@ def mad_std(data, axis=None, func=None, ignore_nan=False):
 
     Parameters
     ----------
-    data : array_like
+    data : array-like
         Data array or object that can be converted to an array.
-    axis : `None`, int, or tuple of ints, optional
-        The axis or axes along which the robust standard deviations are
-        computed.  The default (`None`) is to compute the robust
-        standard deviation of the flattened array.
-    func : callable, optional
-        The function used to compute the median. Defaults to `numpy.ma.median`
-        for masked arrays, otherwise to `numpy.median`.
-    ignore_nan : bool
-        Ignore NaN values (treat them as if they are not in the array) when
-        computing the median.  This will use `numpy.ma.median` if ``axis`` is
-        specified, or `numpy.nanmedian` if ``axis=None`` and numpy's version is
-        >1.10 because nanmedian is slightly faster in this case.
+    axis : int, optional
+        Axis along which the robust standard deviations are computed.
+        The default (`None`) is to compute the robust standard deviation
+        of the flattened array.
 
     Returns
     -------
@@ -913,9 +875,7 @@ def mad_std(data, axis=None, func=None, ignore_nan=False):
     """
 
     # NOTE: 1. / scipy.stats.norm.ppf(0.75) = 1.482602218505602
-    MAD = median_absolute_deviation(
-        data, axis=axis, func=func, ignore_nan=ignore_nan)
-    return MAD * 1.482602218505602
+    return median_absolute_deviation(data, axis=axis) * 1.482602218505602
 
 
 def signal_to_noise_oir_ccd(t, source_eps, sky_eps, dark_eps, rd, npix,
